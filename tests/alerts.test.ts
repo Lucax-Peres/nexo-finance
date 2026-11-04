@@ -1,0 +1,51 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { emptyState } from "../lib/domain";
+import { emptyPlanning } from "../lib/planning";
+import { financialAlerts } from "../lib/alerts";
+test("alertas ignoram transferências e contas pagas; vencimento no dia 31 ajusta fevereiro", () => {
+  const s = emptyState();
+  s.budgets.food = 10000;
+  s.transactions.push(
+    {
+      id: "1",
+      description: "Mercado",
+      date: "2027-02-01",
+      amount: -8000,
+      category: "food",
+      owner: "shared",
+      account: "Conta",
+    },
+    {
+      id: "2",
+      description: "Transferência",
+      date: "2027-02-01",
+      amount: -90000,
+      category: "food",
+      owner: "shared",
+      account: "Conta",
+      kind: "transfer",
+    },
+  );
+  s.planning = emptyPlanning();
+  s.planning.bills.push(
+    {
+      id: "due",
+      name: "Conta fim do mês",
+      amount: 5000,
+      day: 31,
+      paidMonths: [],
+    },
+    {
+      id: "paid",
+      name: "Já paga",
+      amount: 5000,
+      day: 1,
+      paidMonths: ["2027-02"],
+    },
+  );
+  const alerts = financialAlerts(s, "2027-02-23");
+  assert.equal(alerts.length, 2);
+  assert.match(alerts[0].text, /80%/);
+  assert.match(alerts[1].text, /5 dia/);
+});

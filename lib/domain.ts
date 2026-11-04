@@ -1,0 +1,208 @@
+import { z } from "zod";
+
+export const categorySchema = z.object({
+  id: z.string().min(1).max(80),
+  name: z.string().trim().min(1).max(50),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+});
+export const dateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((v) => {
+    const d = new Date(v + "T12:00:00Z");
+    return !isNaN(+d) && d.toISOString().slice(0, 10) === v;
+  }, "Data inválida");
+export const transactionSchema = z.object({
+  id: z.string().max(100),
+  date: dateSchema,
+  description: z.string().trim().min(1).max(200),
+  amount: z
+    .number()
+    .int()
+    .safe()
+    .refine((v) => v !== 0 && Math.abs(v) <= 100000000000, "Valor inválido"),
+  category: z.string().max(80),
+  owner: z.enum(["me", "partner", "shared"]),
+  account: z.string().trim().min(1).max(80),
+  kind: z
+    .enum(["income", "expense", "transfer", "card_purchase", "card_payment"])
+    .optional(),
+  cardId: z.string().max(100).optional(),
+  installment: z.number().int().min(1).max(48).optional(),
+  installments: z.number().int().min(1).max(48).optional(),
+  statementMonth: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+    .optional(),
+  paidBy: z.union([z.literal(1), z.literal(2)]).optional(),
+  reconciliationId: z.string().max(100).optional(),
+  recurringBillId: z.string().max(100).optional(),
+  externalId: z.string().max(150).optional(),
+  statementBalance: z
+    .number()
+    .int()
+    .safe()
+    .refine((v) => Math.abs(v) <= 100000000000, "Saldo inválido")
+    .optional(),
+});
+export type Transaction = z.infer<typeof transactionSchema>;
+export type Category = z.infer<typeof categorySchema>;
+export type Rule = { id: string; keyword: string; category: string };
+export type State = {
+  transactions: Transaction[];
+  categories: Category[];
+  budgets: Record<string, number>;
+  rules: Rule[];
+  planning?: import("./planning").Planning;
+  importProfiles?: import("./preferences").ImportProfile[];
+  settlements?: import("zod").infer<
+    typeof import("./preferences").settlementSchema
+  >[];
+  viewerSlot?: number;
+  notificationSettings?: { emailAlerts: boolean; monthlySummary: boolean };
+};
+export const categories: Category[] = [
+  { id: "home", name: "Moradia", color: "#7c91ff" },
+  { id: "food", name: "Alimentação", color: "#22d3c5" },
+  { id: "transport", name: "Transporte", color: "#f8b86c" },
+  { id: "shopping", name: "Compras", color: "#c28bfa" },
+  { id: "leisure", name: "Lazer", color: "#f47ba0" },
+  { id: "health", name: "Saúde", color: "#6ca7f8" },
+  { id: "income", name: "Rendimentos", color: "#47d9a3" },
+  { id: "other", name: "Outros", color: "#7f91ac" },
+];
+export const defaultRules: Rule[] = [
+  { id: "r1", keyword: "mercado", category: "food" },
+  { id: "r2", keyword: "uber", category: "transport" },
+  { id: "r3", keyword: "aluguel", category: "home" },
+  { id: "r4", keyword: "salário", category: "income" },
+  { id: "r5", keyword: "netflix", category: "leisure" },
+];
+export function normalize(v: string) {
+  return v
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+export function classify(description: string, rules: Rule[]) {
+  return (
+    rules.find((r) => normalize(description).includes(normalize(r.keyword)))
+      ?.category ?? "other"
+  );
+}
+export function fingerprint(t: Transaction) {
+  return JSON.stringify([
+    t.account,
+    t.owner,
+    t.externalId
+      ? `id:${t.externalId}`
+      : `row:${t.date}:${t.amount}:${normalize(t.description)}${t.statementBalance === undefined ? "" : `:balance:${t.statementBalance}`}`,
+  ]);
+}
+export function deduplicate(incoming: Transaction[], existing: Transaction[]) {
+  const seen = new Set(existing.map(fingerprint));
+  const fresh: Transaction[] = [];
+  let duplicates = 0;
+  for (const t of incoming) {
+    const key = fingerprint(t);
+    if (seen.has(key)) duplicates++;
+    else {
+      seen.add(key);
+      fresh.push(t);
+    }
+  }
+  return { fresh, duplicates };
+}
+export function isEconomic(t: Transaction) {
+  return t.kind !== "transfer" && t.kind !== "card_payment";
+}
+export function summarize(txs: Transaction[]) {
+  txs = txs.filter(isEconomic);
+  const income = txs
+    .filter((t) => t.amount > 0)
+    .reduce((s, t) => s + t.amount, 0);
+  const expenses = Math.abs(
+    txs.filter((t) => t.amount < 0).reduce((s, t) => s + t.amount, 0),
+  );
+  return {
+    income,
+    expenses,
+    balance: income - expenses,
+    savings: income ? Math.round(((income - expenses) / income) * 100) : 0,
+  };
+}
+export function emptyState(): State {
+  return {
+    transactions: [],
+    categories: categories.map((c) => ({ ...c })),
+    rules: defaultRules.map((rule) => ({ ...rule })),
+    budgets: {},
+  };
+}
+export function demoState(): State {
+  const rows: [string, string, number, string, Transaction["owner"]][] = [
+    ["01", "Salário · Você", 850000, "income", "me"],
+    ["02", "Salário · Cônjuge", 620000, "income", "shared"],
+    ["03", "Aluguel do apartamento", -280000, "home", "shared"],
+    ["04", "Mercado Natural", -43890, "food", "shared"],
+    ["05", "Internet fibra", -12990, "home", "shared"],
+    ["06", "Café do centro", -3250, "food", "me"],
+    ["07", "Uber · viagem", -2870, "transport", "me"],
+    ["08", "Farmácia Bem Viver", -15680, "health", "shared"],
+    ["09", "Restaurante Quintal", -18600, "food", "shared"],
+    ["10", "Livraria Cultura", -8990, "shopping", "me"],
+    ["11", "Mercado Natural", -32780, "food", "shared"],
+    ["12", "Cinema · dois ingressos", -7800, "leisure", "shared"],
+    ["13", "Energia elétrica", -24780, "home", "shared"],
+    ["14", "Combustível", -22000, "transport", "shared"],
+    ["15", "Netflix", -5590, "leisure", "shared"],
+    ["16", "Academia", -14990, "health", "me"],
+    ["17", "Mercado Natural", -28950, "food", "shared"],
+    ["18", "Jantar em casa", -13200, "food", "shared"],
+    ["19", "Tênis de corrida", -32990, "shopping", "me"],
+    ["20", "Uber · viagem", -3460, "transport", "me"],
+    ["21", "Spotify Duo", -3490, "leisure", "shared"],
+    ["22", "Feira orgânica", -12800, "food", "shared"],
+    ["23", "Padaria artesanal", -4670, "food", "shared"],
+    ["24", "Freelance · projeto", 125000, "income", "me"],
+    ["25", "Restaurante Quintal", -21800, "food", "shared"],
+    ["26", "Mercado Natural", -36750, "food", "shared"],
+    ["27", "Consulta médica", -25000, "health", "shared"],
+    ["28", "Estacionamento", -1800, "transport", "me"],
+  ];
+  const transactions: Transaction[] = rows.map((r, i) => ({
+    id: `demo-${i}`,
+    date: `2026-10-${r[0]}`,
+    description: r[1],
+    amount: r[2],
+    category: r[3],
+    owner: r[4],
+    account: "Conta principal",
+  }));
+  for (let m = 5; m <= 9; m++)
+    for (const [i, r] of rows.entries())
+      transactions.push({
+        id: `demo-${m}-${i}`,
+        date: `2026-${String(m).padStart(2, "0")}-${r[0]}`,
+        description: r[1],
+        amount: Math.round(r[2] * (r[2] > 0 ? 0.94 : 0.82 + (m % 3) * 0.08)),
+        category: r[3],
+        owner: r[4],
+        account: "Conta principal",
+      });
+  return {
+    transactions,
+    categories: [...categories],
+    rules: [...defaultRules],
+    budgets: {
+      home: 380000,
+      food: 200000,
+      transport: 60000,
+      shopping: 70000,
+      leisure: 35000,
+      health: 70000,
+    },
+  };
+}

@@ -1,0 +1,233 @@
+import {
+  isEconomic,
+  normalize,
+  summarize,
+  type State,
+  type Transaction,
+} from "./domain";
+import { addMonths, emptyPlanning, proportionalSplit } from "./planning";
+export function transferCandidates(rows: Transaction[]) {
+  const candidates: {
+    outgoing: Transaction;
+    incoming: Transaction;
+    confidence: "alta" | "revisar";
+  }[] = [];
+  for (const outgoing of rows.filter(
+    (t) =>
+      t.amount < 0 &&
+      !t.reconciliationId &&
+      t.kind !== "card_purchase" &&
+      t.kind !== "card_payment",
+  )) {
+    const matches = rows.filter(
+      (t) =>
+        t.amount === -outgoing.amount &&
+        t.account !== outgoing.account &&
+        t.owner === outgoing.owner &&
+        !t.reconciliationId &&
+        t.kind !== "card_purchase" &&
+        t.kind !== "card_payment" &&
+        Math.abs(Date.parse(t.date) - Date.parse(outgoing.date)) <=
+          3 * 86400000,
+    );
+    if (matches.length === 1) {
+      const incoming = matches[0],
+        reverse = rows.filter(
+          (t) =>
+            t.amount === outgoing.amount &&
+            t.account !== incoming.account &&
+            t.owner === incoming.owner &&
+            !t.reconciliationId &&
+            Math.abs(Date.parse(t.date) - Date.parse(incoming.date)) <=
+              3 * 86400000,
+        );
+      candidates.push({
+        outgoing,
+        incoming,
+        confidence:
+          reverse.length === 1 &&
+          /transfer|pix|ted|doc/i.test(
+            outgoing.description + " " + incoming.description,
+          )
+            ? "alta"
+            : "revisar",
+      });
+    }
+  }
+  return candidates;
+}
+export function categorySuggestion(description: string, state: State) {
+  const rule = state.rules.find((r) =>
+    normalize(description).includes(normalize(r.keyword)),
+  );
+  if (rule)
+    return {
+      category: rule.category,
+      confidence: "alta",
+      reason: `Regra: ${rule.keyword}`,
+    };
+  const matches = state.transactions.filter(
+    (t) => normalize(t.description) === normalize(description) && isEconomic(t),
+  );
+  const categories = new Set(matches.map((t) => t.category));
+  if (matches.length >= 2 && categories.size === 1)
+    return {
+      category: matches[0].category,
+      confidence: "média",
+      reason: "Estabelecimento já classificado por você",
+    };
+  return {
+    category: "other",
+    confidence: "revisar",
+    reason: "Sem correspondência confiável",
+  };
+}
+export function monthComparison(state: State, month: string) {
+  const previous = addMonths(month + "-01", -1).slice(0, 7),
+    current = state.transactions.filter((t) => t.date.startsWith(month)),
+    before = state.transactions.filter((t) => t.date.startsWith(previous));
+  const categories = state.categories
+    .map((c) => {
+      const expense = (rows: Transaction[]) =>
+        Math.abs(
+          rows
+            .filter((t) => t.category === c.id && t.amount < 0 && isEconomic(t))
+            .reduce((sum, t) => sum + t.amount, 0),
+        );
+      const now = expense(current),
+        past = expense(before);
+      return {
+        ...c,
+        current: now,
+        previous: past,
+        difference: now - past,
+        percent: past ? Math.round(((now - past) / past) * 100) : null,
+      };
+    })
+    .filter((c) => c.current || c.previous)
+    .sort((a, b) => Math.abs(b.difference) - Math.abs(a.difference));
+  return {
+    month,
+    previous,
+    current: summarize(current),
+    before: summarize(before),
+    categories,
+  };
+}
+export function forecast(
+  state: State,
+  startMonth: string,
+  expectedIncome: number,
+  months = 6,
+) {
+  const p = state.planning ?? emptyPlanning();
+  return Array.from({ length: months }, (_, i) => {
+    const month = addMonths(startMonth + "-01", i).slice(0, 7),
+      rows = state.transactions.filter(
+        (t) => t.date.startsWith(month) && isEconomic(t),
+      );
+    const registered = Math.abs(
+        rows.filter((t) => t.amount < 0).reduce((s, t) => s + t.amount, 0),
+      ),
+      income = rows
+        .filter((t) => t.amount > 0)
+        .reduce((s, t) => s + t.amount, 0);
+    const recurring = p.bills
+      .filter(
+        (b) =>
+          !b.paidMonths.includes(month) &&
+          !rows.some((t) => t.recurringBillId === b.id),
+      )
+      .reduce((s, b) => s + b.amount, 0);
+    return {
+      month,
+      registered,
+      income,
+      recurring,
+      expectedIncome,
+      projected: Math.max(income, expectedIncome) - registered - recurring,
+    };
+  });
+}
+export function householdSettlement(state: State, month: string) {
+  const rows = state.transactions.filter(
+    (t) =>
+      t.owner === "shared" &&
+      t.date.startsWith(month) &&
+      t.amount < 0 &&
+      isEconomic(t),
+  );
+  const total = Math.abs(rows.reduce((s, t) => s + t.amount, 0)),
+    shares = proportionalSplit(total, state.planning?.incomes ?? [0, 0]);
+  const paid: [number, number] = [0, 0];
+  let unassigned = 0;
+  for (const tx of rows)
+    if (tx.paidBy) paid[tx.paidBy - 1] += -tx.amount;
+    else unassigned += -tx.amount;
+  const settlements =
+    state.settlements?.filter((s) => s.date.startsWith(month)) ?? [];
+  // A transfer from member 1 to member 2 increases member 1's contribution.
+  const adjustment = settlements.reduce(
+    (sum, s) => sum + (s.from === 1 ? s.amount : -s.amount),
+    0,
+  );
+  return {
+    total,
+    shares,
+    paid,
+    unassigned,
+    memberOneOwes: shares[0] - paid[0] - adjustment,
+  };
+}
+export function closingReport(state: State, month: string) {
+  const comparison = monthComparison(state, month);
+  const p = state.planning ?? emptyPlanning();
+  return {
+    ...comparison,
+    unclassified: state.transactions.filter(
+      (t) =>
+        t.date.startsWith(month) && t.category === "other" && isEconomic(t),
+    ).length,
+    upcomingInstallments: Math.abs(
+      state.transactions
+        .filter((t) => t.date.slice(0, 7) > month && t.kind === "card_purchase")
+        .reduce((s, t) => s + t.amount, 0),
+    ),
+    goals: p.goals.map((g) => ({
+      ...g,
+      progress: Math.min(100, Math.round((g.saved / g.target) * 100)),
+    })),
+    settlement: householdSettlement(state, month),
+  };
+}
+export function recurringBreakdown(state: State, month: string) {
+  const groups = new Map<string, Transaction[]>();
+  for (const tx of state.transactions.filter(
+    (t) => t.amount < 0 && isEconomic(t) && !t.installments,
+  )) {
+    const key = normalize(tx.description);
+    groups.set(key, [...(groups.get(key) ?? []), tx]);
+  }
+  const recurring = Array.from(groups.values())
+    .filter((rows) => new Set(rows.map((t) => t.date.slice(0, 7))).size >= 3)
+    .map((rows) => ({
+      description: rows[0].description,
+      months: new Set(rows.map((t) => t.date.slice(0, 7))).size,
+      amount: Math.abs(
+        rows
+          .filter((t) => t.date.startsWith(month))
+          .reduce((s, t) => s + t.amount, 0),
+      ),
+    }))
+    .filter((item) => item.amount > 0);
+  const total = recurring.reduce((s, item) => s + item.amount, 0);
+  return {
+    items: recurring,
+    total,
+    occasional: Math.max(
+      0,
+      summarize(state.transactions.filter((t) => t.date.startsWith(month)))
+        .expenses - total,
+    ),
+  };
+}

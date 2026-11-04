@@ -1,0 +1,112 @@
+import { timingSafeEqual } from "node:crypto";
+import { query, execute } from "@/lib/db";
+import { createSnapshot, listSnapshots, readSnapshot } from "@/lib/snapshots";
+import { readStateWithIds, type Membership } from "@/lib/store";
+import { privateJson } from "@/lib/access";
+import { financialAlerts } from "@/lib/alerts";
+import { closingReport } from "@/lib/analysis";
+import { addMonths } from "@/lib/planning";
+import { sendDigest, mailReady } from "@/lib/mail";
+export const dynamic = "force-dynamic";
+export const maxDuration = 300;
+async function job(id: string, run: () => Promise<unknown>) {
+  const claim = await query<{ id: string }>(
+    "INSERT INTO finance_jobs(id,completed_at) VALUES (?,?) ON CONFLICT(id) DO NOTHING RETURNING id",
+    [id, 0],
+  );
+  if (!claim.length) return false;
+  try {
+    await run();
+    await execute("UPDATE finance_jobs SET completed_at=? WHERE id=?", [
+      Date.now(),
+      id,
+    ]);
+    return true;
+  } catch (error) {
+    await execute("DELETE FROM finance_jobs WHERE id=? AND completed_at=0", [
+      id,
+    ]);
+    throw error;
+  }
+}
+export async function GET(request: Request) {
+  const supplied = request.headers.get("authorization") ?? "",
+    expected = `Bearer ${process.env.CRON_SECRET ?? ""}`;
+  if (
+    !process.env.CRON_SECRET ||
+    Buffer.byteLength(supplied) !== Buffer.byteLength(expected) ||
+    !timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))
+  )
+    return privateJson({ error: "Não autorizado." }, 401);
+  const day = new Date().toLocaleDateString("sv-SE", {
+      timeZone: "America/Cuiaba",
+    }),
+    members = await query<Membership>("SELECT * FROM member");
+  let created = 0,
+    verified = 0,
+    emails = 0,
+    failed = 0;
+  for (const member of members) {
+    try {
+      if (
+        await job(`backup:${day}:${member.user_id}`, () =>
+          createSnapshot(member, "automatic"),
+        )
+      )
+        created++;
+      const latest = (await listSnapshots(member))[0];
+      if (latest) {
+        await readSnapshot(member, latest.id);
+        verified++;
+      }
+    } catch {
+      failed++;
+    }
+    try {
+      const state = await readStateWithIds(member);
+      if (!state.notificationSettings || !(await mailReady())) continue;
+      const [user] = await query<{ email: string }>(
+        'SELECT email FROM "user" WHERE id=?',
+        [member.user_id],
+      );
+      if (!user) continue;
+      if (state.notificationSettings.emailAlerts) {
+        const alerts = financialAlerts(state, day);
+        if (
+          alerts.length &&
+          (await job(`alerts:${day}:${member.user_id}`, () =>
+            sendDigest(
+              user.email,
+              "NEXO · Avisos da casa",
+              alerts.map((a) => a.text).join("\n") +
+                "\n\nAbra o NEXO para revisar. Estes avisos não realizam pagamentos.",
+            ),
+          ))
+        )
+          emails++;
+      }
+      if (state.notificationSettings.monthlySummary) {
+        const month = addMonths(day.slice(0, 7) + "-01", -1).slice(0, 7),
+          report = closingReport(state, month),
+          money = (n: number) =>
+            (n / 100).toLocaleString("pt-BR", {
+              style: "currency",
+              currency: "BRL",
+            });
+        if (
+          await job(`closing:${month}:${member.user_id}`, () =>
+            sendDigest(
+              user.email,
+              `NEXO · Fechamento ${month}`,
+              `Resumo dos seus lançamentos visíveis.\nReceitas: ${money(report.current.income)}\nDespesas: ${money(report.current.expenses)}\nResultado: ${money(report.current.balance)}\nLançamentos em Outros para revisar: ${report.unclassified}\n\nAbra o NEXO para comparar categorias e acompanhar metas.`,
+            ),
+          )
+        )
+          emails++;
+      }
+    } catch {
+      failed++;
+    }
+  }
+  return privateJson({ created, verified, emails, failed }, failed ? 503 : 200);
+}

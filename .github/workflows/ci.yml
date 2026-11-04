@@ -1,0 +1,29 @@
+name: Verificação do projeto
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CI: "true"
+      DATABASE_PATH: ./work/ci.sqlite
+      BETTER_AUTH_URL: http://127.0.0.1:3001
+      BETTER_AUTH_SECRET: ci-only-isolated-secret-never-use-in-production-123456789
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run test:api

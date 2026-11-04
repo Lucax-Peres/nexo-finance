@@ -1,0 +1,412 @@
+import { test, expect, request as requestFactory } from "@playwright/test";
+const origin = "http://127.0.0.1:3001";
+test("API: autenticação, privacidade, persistência, deduplicação e logout reais", async ({
+  request,
+}) => {
+  expect((await request.get("/api/finance")).status()).toBe(401);
+  const a = await requestFactory.newContext({
+    baseURL: origin,
+    extraHTTPHeaders: { Origin: origin },
+  });
+  const b = await requestFactory.newContext({
+    baseURL: origin,
+    extraHTTPHeaders: { Origin: origin },
+  });
+  const signIn = async (client: typeof a, email: string) => {
+    const res = await client.post("/api/auth/sign-in/email", {
+      data: { email, password: "TestOnly-Long-Password-2026" },
+    });
+    expect(res.status(), await res.text()).toBe(200);
+  };
+  await signIn(a, "test-a@example.test");
+  await signIn(b, "test-b@example.test");
+  const tx = {
+    id: "api-private",
+    date: "2026-10-23",
+    description: "Somente A · API",
+    amount: -12345,
+    category: "food",
+    owner: "me",
+    account: "API testes",
+    externalId: "api-001",
+  };
+  const added = await a.post("/api/finance", {
+    data: {
+      action: "transactions",
+      transactions: [
+        tx,
+        {
+          ...tx,
+          id: "api-shared",
+          owner: "shared",
+          description: "Casa · API",
+          externalId: "api-002",
+        },
+      ],
+    },
+  });
+  expect(added.status(), await added.text()).toBe(200);
+  expect((await added.json()).inserted).toBe(2);
+  const readA = await (await a.get("/api/finance")).json(),
+    readB = await (await b.get("/api/finance")).json();
+  expect(readA.transactions).toHaveLength(2);
+  expect(readB.transactions).toHaveLength(1);
+  expect(readB.transactions[0].description).toBe("Casa · API");
+  const personal = readA.transactions.find(
+    (t: { owner: string }) => t.owner === "me",
+  );
+  await b.post("/api/finance", { data: { action: "delete", id: personal.id } });
+  expect(
+    (await (await a.get("/api/finance")).json()).transactions,
+  ).toHaveLength(2);
+  const duplicate = await a.post("/api/finance", {
+    data: { action: "transactions", transactions: [tx] },
+  });
+  expect((await duplicate.json()).inserted).toBe(0);
+  const settings = await a.post("/api/finance", {
+    data: { action: "budget", category: "food", amount: 50000 },
+  });
+  expect(settings.status()).toBe(200);
+  expect((await (await b.get("/api/finance")).json()).budgets.food).toBe(50000);
+  expect(
+    (
+      await a.post("/api/finance", {
+        headers: { Origin: "https://evil.example" },
+        data: { action: "delete", id: personal.id },
+      })
+    ).status(),
+  ).toBe(403);
+  expect(
+    (
+      await a.post("/api/finance", {
+        data: {
+          action: "transactions",
+          transactions: [{ ...tx, owner: "partner" }],
+        },
+      })
+    ).status(),
+  ).toBe(400);
+  expect(
+    (
+      await a.post("/api/finance", {
+        data: {
+          action: "transactions",
+          transactions: [{ ...tx, date: "2026-02-31" }],
+        },
+      })
+    ).status(),
+  ).toBe(400);
+  expect(
+    (
+      await a.post("/api/auth/sign-up/email", {
+        data: {
+          email: "third@example.test",
+          password: "Third-long-password-123",
+          name: "Third",
+        },
+      })
+    ).ok(),
+  ).toBeFalsy();
+  const cookies = await a.storageState();
+  expect(cookies.cookies.some((c) => c.httpOnly)).toBeTruthy();
+  for (const transaction of readA.transactions)
+    await a.post("/api/finance", {
+      data: { action: "delete", id: transaction.id },
+    });
+  // Undo and bulk edits cannot expose or alter another member's personal row.
+  await b.post("/api/finance", {
+    data: { action: "restore", id: personal.id },
+  });
+  expect(
+    (await (await a.get("/api/finance")).json()).transactions,
+  ).toHaveLength(0);
+  await a.post("/api/finance", {
+    data: { action: "restore", id: personal.id },
+  });
+  await b.post("/api/finance", {
+    data: {
+      action: "bulk",
+      ids: [personal.id],
+      category: "shopping",
+      kind: "transfer",
+    },
+  });
+  expect(
+    (await (await a.get("/api/finance")).json()).transactions[0].category,
+  ).toBe("food");
+  const bulk = await a.post("/api/finance", {
+    data: {
+      action: "bulk",
+      ids: [personal.id],
+      category: "shopping",
+      kind: "transfer",
+      keyword: "exemplo",
+    },
+  });
+  expect(bulk.status()).toBe(200);
+  expect((await bulk.json()).state.transactions[0].kind).toBe("transfer");
+  const backup = await (await a.get("/api/finance")).json();
+  const restored = await a.post("/api/finance", {
+    data: { action: "backup", state: backup },
+  });
+  expect(restored.status(), await restored.text()).toBe(200);
+  expect((await restored.json()).inserted).toBe(0);
+  expect(
+    (await (await b.get("/api/finance")).json()).transactions,
+  ).toHaveLength(0);
+  await a.post("/api/finance", { data: { action: "delete", id: personal.id } });
+  const pairResult = await a.post("/api/finance", {
+    data: {
+      action: "transactions",
+      transactions: [
+        {
+          ...tx,
+          id: "pair-out",
+          externalId: "transfer-out",
+          date: "2026-11-03",
+          description: "Transferência própria",
+          account: "Conta A",
+          amount: -20000,
+        },
+        {
+          ...tx,
+          id: "pair-in",
+          externalId: "transfer-in",
+          date: "2026-11-03",
+          description: "Transferência própria",
+          account: "Conta B",
+          amount: 20000,
+        },
+      ],
+    },
+  });
+  expect(pairResult.status(), await pairResult.text()).toBe(200);
+  const pairState = (await pairResult.json()).state,
+    pairOut = pairState.transactions.find(
+      (t: { amount: number }) => t.amount < 0,
+    ),
+    pairIn = pairState.transactions.find(
+      (t: { amount: number }) => t.amount > 0,
+    );
+  const reconciled = await a.post("/api/finance", {
+    data: { action: "reconcile", outgoing: pairOut.id, incoming: pairIn.id },
+  });
+  expect(reconciled.status(), await reconciled.text()).toBe(200);
+  expect(
+    (await reconciled.json()).state.transactions.every(
+      (t: { kind: string }) => t.kind === "transfer",
+    ),
+  ).toBe(true);
+  const history = (await (await a.get("/api/history")).json()).events,
+    entry = history.find((e: { action: string }) => e.action === "reconcile");
+  expect(entry).toBeTruthy();
+  expect(
+    (await (await b.get("/api/history")).json()).events.some(
+      (e: { id: string }) => e.id === entry.id,
+    ),
+  ).toBe(false);
+  expect(
+    (
+      await b.post("/api/finance", {
+        data: { action: "undoHistory", id: entry.id },
+      })
+    ).status(),
+  ).toBe(409);
+  expect(
+    (
+      await a.post("/api/finance", {
+        data: { action: "undoHistory", id: entry.id },
+      })
+    ).status(),
+  ).toBe(200);
+  expect(
+    (await (await a.get("/api/finance")).json()).transactions.every(
+      (t: { kind: string }) => t.kind !== "transfer",
+    ),
+  ).toBe(true);
+  const sharedAdd = await a.post("/api/finance", {
+    data: {
+      action: "transactions",
+      transactions: [
+        {
+          ...tx,
+          id: "shared-paid",
+          owner: "shared",
+          externalId: "shared-paid",
+          amount: -30000,
+          description: "Despesa compartilhada",
+          date: "2026-11-03",
+        },
+      ],
+    },
+  });
+  expect(sharedAdd.status()).toBe(200);
+  const sharedId = (await sharedAdd.json()).state.transactions.find(
+    (t: { owner: string }) => t.owner === "shared",
+  ).id;
+  expect(
+    (
+      await a.post("/api/finance", {
+        data: { action: "payer", id: sharedId, paidBy: 2 },
+      })
+    ).status(),
+  ).toBe(200);
+  expect(
+    (await (await b.get("/api/finance")).json()).transactions[0].paidBy,
+  ).toBe(2);
+  expect(
+    (
+      await a.post("/api/finance", {
+        data: {
+          action: "importProfile",
+          profile: {
+            id: "profile-a",
+            name: "Banco privado",
+            account: "A",
+            headers: ["Quando", "Descrição", "Montante"],
+            columns: { date: 0, description: 1, amount: 2 },
+          },
+        },
+      })
+    ).status(),
+  ).toBe(200);
+  expect(
+    (await (await b.get("/api/finance")).json()).importProfiles,
+  ).toHaveLength(0);
+  expect(
+    (
+      await a.post("/api/finance", {
+        data: {
+          action: "notificationSettings",
+          settings: { emailAlerts: false, monthlySummary: true },
+        },
+      })
+    ).status(),
+  ).toBe(200);
+  expect(
+    (await (await b.get("/api/finance")).json()).notificationSettings
+      .monthlySummary,
+  ).toBe(false);
+  expect(
+    (
+      await b.post("/api/mail-settings", {
+        data: { appPassword: "abcdefghijklmnop" },
+      })
+    ).status(),
+  ).toBe(403);
+  expect(
+    (
+      await a.post("/api/mail-settings", { data: { appPassword: "invalid" } })
+    ).status(),
+  ).toBe(400);
+  expect((await a.get("/api/maintenance")).status()).toBe(401);
+  if (process.env.BLOB_READ_WRITE_TOKEN && process.env.BACKUP_ENCRYPTION_KEY) {
+    const snapshotResponse = await a.post("/api/snapshots", { data: {} });
+    expect(snapshotResponse.status(), await snapshotResponse.text()).toBe(200);
+    const snapshot = (await snapshotResponse.json()).snapshot;
+    expect((await b.get("/api/snapshots?id=" + snapshot.id)).status()).toBe(
+      404,
+    );
+    const preview = (
+      await (await a.get("/api/snapshots?id=" + snapshot.id)).json()
+    ).state;
+    expect(preview.transactions).toHaveLength(3);
+    expect(preview.importProfiles).toHaveLength(1);
+    await a.post("/api/finance", {
+      data: { action: "delete", id: pairOut.id },
+    });
+    const restoredSnapshot = await a.post("/api/finance", {
+      data: { action: "restoreSnapshot", id: snapshot.id },
+    });
+    expect(restoredSnapshot.status(), await restoredSnapshot.text()).toBe(200);
+    expect((await restoredSnapshot.json()).state.transactions).toHaveLength(3);
+    const restoredAgain = await a.post("/api/finance", {
+      data: { action: "restoreSnapshot", id: snapshot.id },
+    });
+    expect(restoredAgain.status()).toBe(200);
+    expect((await restoredAgain.json()).state.transactions).toHaveLength(3);
+  }
+  for (const row of (await (await a.get("/api/finance")).json()).transactions)
+    await a.post("/api/finance", { data: { action: "delete", id: row.id } });
+  await a.post("/api/auth/sign-out", { data: {} });
+  expect((await a.get("/api/finance")).status()).toBe(401);
+  await a.dispose();
+  await b.dispose();
+});
+
+test("API: 2FA exige segundo fator e código de recuperação não pode ser reutilizado", async () => {
+  const { createHmac } = await import("node:crypto");
+  const client = await requestFactory.newContext({
+    baseURL: origin,
+    extraHTTPHeaders: { Origin: origin },
+  });
+  const password = "TestOnly-Long-Password-2026",
+    email = "test-a@example.test";
+  expect(
+    (
+      await client.post("/api/auth/sign-in/email", {
+        data: { email, password },
+      })
+    ).status(),
+  ).toBe(200);
+  const response = await client.post("/api/auth/two-factor/enable", {
+    data: { password },
+  });
+  expect(response.status(), await response.text()).toBe(200);
+  const setup = await response.json();
+  const secret = new URL(setup.totpURI).searchParams.get("secret")!;
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const char of secret.replace(/=+$/, "").toUpperCase())
+    bits += alphabet.indexOf(char).toString(2).padStart(5, "0");
+  const key = Buffer.from(
+    Array.from({ length: Math.floor(bits.length / 8) }, (_, i) =>
+      parseInt(bits.slice(i * 8, i * 8 + 8), 2),
+    ),
+  );
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+  const hash = createHmac("sha1", key).update(counter).digest(),
+    offset = hash[hash.length - 1] & 15;
+  const code = String(
+    (hash.readUInt32BE(offset) & 0x7fffffff) % 1000000,
+  ).padStart(6, "0");
+  const verified = await client.post("/api/auth/two-factor/verify-totp", {
+    data: { code },
+  });
+  expect(verified.status(), await verified.text()).toBe(200);
+  const challenge = await requestFactory.newContext({
+    baseURL: origin,
+    extraHTTPHeaders: { Origin: origin },
+  });
+  const login = await challenge.post("/api/auth/sign-in/email", {
+    data: { email, password },
+  });
+  expect((await login.json()).twoFactorRedirect).toBe(true);
+  expect((await challenge.get("/api/finance")).status()).toBe(401);
+  const recovery = await challenge.post(
+    "/api/auth/two-factor/verify-backup-code",
+    { data: { code: setup.backupCodes[0] } },
+  );
+  expect(recovery.status(), await recovery.text()).toBe(200);
+  expect((await challenge.get("/api/finance")).status()).toBe(200);
+  await challenge.post("/api/auth/sign-out", { data: {} });
+  await challenge.post("/api/auth/sign-in/email", {
+    data: { email, password },
+  });
+  expect(
+    (
+      await challenge.post("/api/auth/two-factor/verify-backup-code", {
+        data: { code: setup.backupCodes[0] },
+      })
+    ).ok(),
+  ).toBeFalsy();
+  expect((await challenge.get("/api/finance")).status()).toBe(401);
+  expect(
+    (
+      await client.post("/api/auth/two-factor/disable", { data: { password } })
+    ).status(),
+  ).toBe(200);
+  await client.dispose();
+  await challenge.dispose();
+});

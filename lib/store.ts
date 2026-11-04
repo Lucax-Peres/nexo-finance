@@ -1,0 +1,192 @@
+import { query, execute, transaction, type Connection } from "./db";
+import {
+  emptyState,
+  fingerprint,
+  type Transaction,
+  type State,
+} from "./domain";
+export type Membership = {
+  user_id: string;
+  household_id: string;
+  slot: number;
+};
+export async function membership(userId: string) {
+  return (
+    await query<Membership>("SELECT * FROM member WHERE user_id=?", [userId])
+  )[0];
+}
+export async function readStateWithIds(
+  member: Membership,
+  connection?: Connection,
+): Promise<State> {
+  const [settings] = await query<{ payload: string }>(
+    "SELECT payload FROM household_settings WHERE household_id=?",
+    [member.household_id],
+    connection,
+  );
+  const config = {
+    ...emptyState(),
+    ...(settings ? JSON.parse(settings.payload) : {}),
+  };
+  const rows = await query<{
+    id: string;
+    payload: string;
+    owner_id: string | null;
+  }>(
+    "SELECT id,payload,owner_id FROM finance_transaction WHERE household_id=? AND (owner_id IS NULL OR owner_id=?) AND deleted_at=0",
+    [member.household_id, member.user_id],
+    connection,
+  );
+  const preferences = (
+    await query<{ payload: string }>(
+      "SELECT payload FROM finance_preferences WHERE user_id=? AND household_id=?",
+      [member.user_id, member.household_id],
+      connection,
+    )
+  )[0];
+  return {
+    ...config,
+    importProfiles: preferences
+      ? (JSON.parse(preferences.payload).importProfiles ?? [])
+      : [],
+    notificationSettings: preferences
+      ? (JSON.parse(preferences.payload).notificationSettings ?? {
+          emailAlerts: false,
+          monthlySummary: false,
+        })
+      : { emailAlerts: false, monthlySummary: false },
+    viewerSlot: member.slot,
+    transactions: rows.map((r) => ({
+      ...JSON.parse(r.payload),
+      id: r.id,
+      owner: r.owner_id === null ? "shared" : "me",
+    })),
+  };
+}
+export const readState = readStateWithIds;
+export async function insertTransactions(
+  member: Membership,
+  txs: Transaction[],
+  existingConnection?: Connection,
+) {
+  const write = async (connection: Connection) => {
+    let inserted = 0;
+    for (const tx of txs) {
+      const owner = tx.owner === "shared" ? null : member.user_id;
+      const key = fingerprint({ ...tx, owner: "me" }) + `:${owner ?? "shared"}`;
+      const id = crypto.randomUUID();
+      const rows = await query<{ id: string }>(
+        "INSERT INTO finance_transaction(id,household_id,owner_id,fingerprint,payload) VALUES (?,?,?,?,?) ON CONFLICT(household_id,fingerprint) DO NOTHING RETURNING id",
+        [
+          id,
+          member.household_id,
+          owner,
+          key,
+          JSON.stringify({ ...tx, id: undefined }),
+        ],
+        connection,
+      );
+      inserted += rows.some((row) => row.id === id) ? 1 : 0;
+    }
+    return inserted;
+  };
+  return existingConnection ? write(existingConnection) : transaction(write);
+}
+export async function saveSettings(
+  member: Membership,
+  state: State,
+  connection?: Connection,
+) {
+  const {
+    transactions: _,
+    importProfiles: _profiles,
+    viewerSlot: _slot,
+    notificationSettings: _notifications,
+    ...settings
+  } = state;
+  await execute(
+    "INSERT INTO household_settings(household_id,payload) VALUES (?,?) ON CONFLICT(household_id) DO UPDATE SET payload=excluded.payload",
+    [member.household_id, JSON.stringify(settings)],
+    connection,
+  );
+}
+export async function setDeleted(
+  member: Membership,
+  id: string,
+  deleted: boolean,
+  connection?: Connection,
+) {
+  return execute(
+    "UPDATE finance_transaction SET deleted_at=? WHERE id=? AND household_id=? AND (owner_id IS NULL OR owner_id=?)",
+    [deleted ? Date.now() : 0, id, member.household_id, member.user_id],
+    connection,
+  );
+}
+export async function savePreferences(
+  member: Membership,
+  patch: Record<string, unknown>,
+  connection?: Connection,
+) {
+  const [old] = await query<{ payload: string }>(
+    "SELECT payload FROM finance_preferences WHERE user_id=? AND household_id=?",
+    [member.user_id, member.household_id],
+    connection,
+  );
+  await execute(
+    "INSERT INTO finance_preferences(user_id,household_id,payload) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET payload=excluded.payload",
+    [
+      member.user_id,
+      member.household_id,
+      JSON.stringify({ ...(old ? JSON.parse(old.payload) : {}), ...patch }),
+    ],
+    connection,
+  );
+}
+export async function restoreTransactions(
+  member: Membership,
+  txs: Transaction[],
+  connection: Connection,
+) {
+  let inserted = 0;
+  for (const tx of txs) {
+    const owner = tx.owner === "shared" ? null : member.user_id,
+      key = fingerprint({ ...tx, owner: "me" }) + `:${owner ?? "shared"}`;
+    const [existing] = await query<{ id: string }>(
+      "SELECT id FROM finance_transaction WHERE household_id=? AND fingerprint=? AND (owner_id IS NULL OR owner_id=?)",
+      [member.household_id, key, member.user_id],
+      connection,
+    );
+    if (existing)
+      await execute(
+        "UPDATE finance_transaction SET payload=?,deleted_at=0 WHERE id=? AND household_id=? AND (owner_id IS NULL OR owner_id=?)",
+        [
+          JSON.stringify({ ...tx, id: undefined }),
+          existing.id,
+          member.household_id,
+          member.user_id,
+        ],
+        connection,
+      );
+    else inserted += await insertTransactions(member, [tx], connection);
+  }
+  return inserted;
+}
+// Retain identities introduced after a snapshot: another member's private rows may reference them.
+export function restoreConfiguration(current: State, snapshot: State): State {
+  const keep = <T extends { id: string }>(restored: T[], present: T[]) => [
+    ...restored,
+    ...present.filter((item) => !restored.some((old) => old.id === item.id)),
+  ];
+  return {
+    ...current,
+    ...snapshot,
+    categories: keep(snapshot.categories, current.categories),
+    planning: snapshot.planning
+      ? {
+          ...snapshot.planning,
+          cards: keep(snapshot.planning.cards, current.planning?.cards ?? []),
+          bills: keep(snapshot.planning.bills, current.planning?.bills ?? []),
+        }
+      : current.planning,
+  };
+}

@@ -1,0 +1,40 @@
+import { betterAuth } from "better-auth";
+import { twoFactor } from "better-auth/plugins";
+import { sendPasswordLink } from "./mail";
+import { nextCookies } from "better-auth/next-js";
+import { getAuthDatabase } from "./db";
+
+export function createAuth(bootstrap = false) {
+  const secret = process.env.BETTER_AUTH_SECRET;
+  if (!secret || secret.length < 32 || secret.startsWith("replace-"))
+    throw Error(
+      "Configure BETTER_AUTH_SECRET com pelo menos 32 caracteres aleatórios. Execute npm run setup.",
+    );
+  return betterAuth({
+    database: getAuthDatabase(),
+    secret,
+    baseURL: process.env.BETTER_AUTH_URL || "http://127.0.0.1:3000",
+    emailAndPassword: {
+      enabled: true,
+      disableSignUp: !bootstrap,
+      minPasswordLength: 12,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, url }) =>
+        sendPasswordLink(user.email, url),
+    },
+    session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24 },
+    rateLimit: {
+      enabled: true,
+      storage: "database",
+      window: 60,
+      max: 60,
+      customRules: { "/sign-in/email": { window: 60, max: 5 } },
+    },
+    advanced: {
+      useSecureCookies:
+        process.env.BETTER_AUTH_URL?.startsWith("https://") ?? false,
+    },
+    plugins: [twoFactor({ issuer: "NEXO Finance" }), nextCookies()],
+  });
+}
+export const auth = createAuth();

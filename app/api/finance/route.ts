@@ -1,0 +1,376 @@
+import { auth } from "@/lib/auth";
+import {
+  membership,
+  readStateWithIds,
+  insertTransactions,
+  saveSettings,
+  setDeleted,
+  savePreferences,
+  restoreTransactions,
+  restoreConfiguration,
+} from "@/lib/store";
+import {
+  categorySchema,
+  transactionSchema,
+  dateSchema,
+  type State,
+} from "@/lib/domain";
+import { backupStateSchema } from "@/lib/backup";
+import { planningSchema } from "@/lib/planning";
+import { execute, query, transaction } from "@/lib/db";
+import { z } from "zod";
+import { recordChanges, undoHistory, HistoryConflict } from "@/lib/history";
+import { importProfileSchema, settlementSchema } from "@/lib/preferences";
+import { transferCandidates } from "@/lib/analysis";
+import { readSnapshot } from "@/lib/snapshots";
+export const dynamic = "force-dynamic";
+async function authorize(req: Request) {
+  const session = await auth.api.getSession({ headers: req.headers });
+  return session ? membership(session.user.id) : undefined;
+}
+const json = (data: unknown, status = 200) =>
+  Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
+export async function GET(req: Request) {
+  const member = await authorize(req);
+  if (!member)
+    return json({ error: "Faça login para acessar o espaço privado." }, 401);
+  return json(await readStateWithIds(member));
+}
+const mutation = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("notificationSettings"),
+    settings: z.object({
+      emailAlerts: z.boolean(),
+      monthlySummary: z.boolean(),
+    }),
+  }),
+  z.object({ action: z.literal("undoHistory"), id: z.string().max(100) }),
+  z.object({ action: z.literal("restoreSnapshot"), id: z.string().max(100) }),
+  z.object({
+    action: z.literal("importProfile"),
+    profile: importProfileSchema,
+  }),
+  z.object({ action: z.literal("settlement"), settlement: settlementSchema }),
+  z.object({
+    action: z.literal("matchBill"),
+    id: z.string().max(100),
+    billId: z.string().max(100),
+  }),
+  z.object({
+    action: z.literal("payer"),
+    id: z.string().max(100),
+    paidBy: z.union([z.literal(1), z.literal(2)]),
+  }),
+  z.object({
+    action: z.literal("reconcile"),
+    outgoing: z.string().max(100),
+    incoming: z.string().max(100),
+  }),
+  z.object({
+    action: z.literal("matchInvoice"),
+    id: z.string().max(100),
+    cardId: z.string().max(100),
+    month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  }),
+  z.object({ action: z.literal("backup"), state: backupStateSchema }),
+  z.object({ action: z.literal("planning"), planning: planningSchema }),
+  z.object({
+    action: z.literal("bulk"),
+    ids: z.array(z.string().max(100)).min(1).max(5000),
+    category: z.string().max(80),
+    kind: z
+      .enum(["income", "expense", "transfer", "card_purchase", "card_payment"])
+      .optional(),
+    keyword: z.string().trim().min(1).max(80).optional(),
+  }),
+  z.object({
+    action: z.literal("transactions"),
+    transactions: z
+      .array(transactionSchema.extend({ owner: z.enum(["me", "shared"]) }))
+      .min(1)
+      .max(5000),
+  }),
+  z.object({ action: z.literal("delete"), id: z.string().max(100) }),
+  z.object({ action: z.literal("restore"), id: z.string().max(100) }),
+  z.object({
+    action: z.literal("budget"),
+    category: z.string().max(80),
+    amount: z.number().int().min(0).max(100000000000),
+  }),
+  z.object({ action: z.literal("category"), category: categorySchema }),
+  z.object({
+    action: z.literal("rule"),
+    rule: z.object({
+      id: z.string().max(100),
+      keyword: z.string().trim().min(1).max(80),
+      category: z.string().max(80),
+    }),
+  }),
+]);
+export async function POST(req: Request) {
+  const origin = req.headers.get("origin");
+  if (
+    !origin ||
+    origin !== new URL(process.env.BETTER_AUTH_URL || req.url).origin
+  )
+    return json({ error: "Origem inválida." }, 403);
+  const member = await authorize(req);
+  if (!member) return json({ error: "Sessão inválida." }, 401);
+  if (Number(req.headers.get("content-length") || 0) > 3000000)
+    return json({ error: "Solicitação muito grande." }, 413);
+  try {
+    const body = mutation.parse(await req.json());
+    const snapshot =
+      body.action === "restoreSnapshot"
+        ? await readSnapshot(member, body.id)
+        : null;
+    return await transaction(async (connection) => {
+      if (process.env.DATABASE_URL)
+        await query(
+          "SELECT id FROM household WHERE id=? FOR UPDATE",
+          [member.household_id],
+          connection,
+        );
+      let state: State = await readStateWithIds(member, connection);
+      const before = structuredClone(state);
+      let inserted = 0;
+      if (body.action === "restoreSnapshot") {
+        if (!snapshot) throw Error("Backup indisponível.");
+        for (const tx of state.transactions)
+          await setDeleted(member, tx.id, true, connection);
+        inserted = await restoreTransactions(
+          member,
+          snapshot.transactions,
+          connection,
+        );
+        await saveSettings(
+          member,
+          restoreConfiguration(state, snapshot),
+          connection,
+        );
+        if (snapshot.importProfiles)
+          await savePreferences(
+            member,
+            { importProfiles: snapshot.importProfiles },
+            connection,
+          );
+      } else if (body.action === "undoHistory") {
+        await undoHistory(member, body.id, connection);
+      } else if (body.action === "notificationSettings") {
+        await savePreferences(
+          member,
+          { notificationSettings: body.settings },
+          connection,
+        );
+      } else if (body.action === "importProfile") {
+        const profiles = [
+          ...(state.importProfiles ?? []).filter(
+            (p) => p.id !== body.profile.id && p.name !== body.profile.name,
+          ),
+          body.profile,
+        ];
+        if (profiles.length > 50)
+          return json({ error: "Limite de 50 padrões." }, 400);
+        await savePreferences(member, { importProfiles: profiles }, connection);
+      } else if (body.action === "settlement") {
+        if (!dateSchema.safeParse(body.settlement.date).success)
+          return json({ error: "Data inválida." }, 400);
+        state.settlements = [...(state.settlements ?? []), body.settlement];
+        await saveSettings(member, state, connection);
+      } else if (
+        body.action === "payer" ||
+        body.action === "matchInvoice" ||
+        body.action === "matchBill"
+      ) {
+        const tx = state.transactions.find((t) => t.id === body.id);
+        if (!tx) return json({ error: "Lançamento não encontrado." }, 404);
+        if (body.action === "payer" && tx.owner !== "shared")
+          return json({ error: "Apenas despesas compartilhadas." }, 400);
+        if (
+          body.action === "matchInvoice" &&
+          (!state.planning?.cards.some((c) => c.id === body.cardId) ||
+            tx.amount >= 0)
+        )
+          return json({ error: "Cartão ou valor inválido." }, 400);
+        if (
+          body.action === "matchBill" &&
+          (!state.planning?.bills.some((b) => b.id === body.billId) ||
+            tx.amount >= 0)
+        )
+          return json({ error: "Conta recorrente inválida." }, 400);
+        const next =
+          body.action === "matchBill"
+            ? { ...tx, recurringBillId: body.billId }
+            : body.action === "payer"
+              ? { ...tx, paidBy: body.paidBy }
+              : {
+                  ...tx,
+                  kind: "card_payment",
+                  cardId: body.cardId,
+                  statementMonth: body.month,
+                };
+        await execute(
+          "UPDATE finance_transaction SET payload=? WHERE id=? AND household_id=? AND (owner_id IS NULL OR owner_id=?)",
+          [
+            JSON.stringify({ ...next, id: undefined }),
+            tx.id,
+            member.household_id,
+            member.user_id,
+          ],
+          connection,
+        );
+      } else if (body.action === "reconcile") {
+        const match = transferCandidates(state.transactions).find(
+          (p) =>
+            p.outgoing.id === body.outgoing && p.incoming.id === body.incoming,
+        );
+        if (!match)
+          return json(
+            {
+              error:
+                "Par não corresponde aos valores, contas e datas esperados.",
+            },
+            400,
+          );
+        const reconciliationId = crypto.randomUUID();
+        for (const tx of [match.outgoing, match.incoming])
+          await execute(
+            "UPDATE finance_transaction SET payload=? WHERE id=? AND household_id=? AND (owner_id IS NULL OR owner_id=?)",
+            [
+              JSON.stringify({
+                ...tx,
+                id: undefined,
+                kind: "transfer",
+                reconciliationId,
+              }),
+              tx.id,
+              member.household_id,
+              member.user_id,
+            ],
+            connection,
+          );
+      } else if (body.action === "backup") {
+        {
+          const incoming = body.state;
+          const config = {
+            ...state,
+            categories: [
+              ...state.categories,
+              ...incoming.categories.filter(
+                (c) => !state.categories.some((e) => e.id === c.id),
+              ),
+            ],
+            rules: [
+              ...incoming.rules,
+              ...state.rules.filter(
+                (r) => !incoming.rules.some((i) => i.id === r.id),
+              ),
+            ],
+            budgets: { ...state.budgets, ...incoming.budgets },
+            planning: incoming.planning ?? state.planning,
+            settlements: incoming.settlements ?? state.settlements,
+          };
+          await saveSettings(
+            member,
+            restoreConfiguration(state, config),
+            connection,
+          );
+          if (incoming.importProfiles)
+            await savePreferences(
+              member,
+              { importProfiles: incoming.importProfiles },
+              connection,
+            );
+          inserted = await insertTransactions(
+            member,
+            incoming.transactions,
+            connection,
+          );
+        }
+      } else if (body.action === "bulk") {
+        if (!state.categories.some((c) => c.id === body.category))
+          return json({ error: "Categoria inválida." }, 400);
+        {
+          for (const tx of state.transactions.filter((t) =>
+            body.ids.includes(t.id),
+          )) {
+            const updated = {
+              ...tx,
+              category: body.category,
+              ...(body.kind ? { kind: body.kind } : {}),
+            };
+            await execute(
+              "UPDATE finance_transaction SET payload=? WHERE id=? AND household_id=? AND (owner_id IS NULL OR owner_id=?)",
+              [
+                JSON.stringify({ ...updated, id: undefined }),
+                tx.id,
+                member.household_id,
+                member.user_id,
+              ],
+              connection,
+            );
+          }
+          if (body.keyword) {
+            state.rules.unshift({
+              id: crypto.randomUUID(),
+              keyword: body.keyword,
+              category: body.category,
+            });
+            await saveSettings(member, state, connection);
+          }
+        }
+      } else if (body.action === "planning") {
+        state.planning = restoreConfiguration(state, {
+          ...state,
+          planning: body.planning,
+        }).planning;
+        await saveSettings(member, state, connection);
+      } else if (body.action === "transactions") {
+        if (
+          body.transactions.some(
+            (t) => !state.categories.some((c) => c.id === t.category),
+          )
+        )
+          return json({ error: "Categoria inválida." }, 400);
+        inserted = await insertTransactions(
+          member,
+          body.transactions,
+          connection,
+        );
+      } else if (body.action === "delete" || body.action === "restore")
+        await setDeleted(member, body.id, body.action === "delete", connection);
+      else {
+        if (body.action === "category") {
+          if (
+            state.categories.some(
+              (c) =>
+                c.id === body.category.id ||
+                c.name.toLowerCase() === body.category.name.toLowerCase(),
+            )
+          )
+            return json({ error: "Categoria já existe." }, 400);
+          state.categories.push(body.category);
+        } else {
+          const category =
+            body.action === "rule" ? body.rule.category : body.category;
+          if (!state.categories.some((c) => c.id === category))
+            return json({ error: "Categoria inválida." }, 400);
+          if (body.action === "budget")
+            state.budgets[body.category] = body.amount;
+          else state.rules.unshift(body.rule);
+        }
+        await saveSettings(member, state, connection);
+      }
+      state = await readStateWithIds(member, connection);
+      await recordChanges(member, before, state, body.action, connection);
+      return json({ state, inserted });
+    });
+  } catch (error) {
+    if (error instanceof HistoryConflict)
+      return json({ error: error.message }, 409);
+    return json(
+      { error: "Dados inválidos. Revise os campos e tente novamente." },
+      400,
+    );
+  }
+}

@@ -1,0 +1,34 @@
+import FinanceApp from "@/components/finance-app";
+import AccessScreen from "@/components/access-screen";
+import { headers } from "next/headers";
+import { auth } from "@/lib/auth";
+import { membership, readStateWithIds } from "@/lib/store";
+import { mailReady } from "@/lib/mail";
+export const dynamic = "force-dynamic";
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
+  const params = await searchParams;
+  // Browser-only mode is available in local development, never on Vercel.
+  if (!process.env.VERCEL && !process.env.DATABASE_URL && !params.private)
+    return <FinanceApp />;
+  const session = await auth.api.getSession({ headers: await headers() });
+  const member = session ? await membership(session.user.id) : undefined;
+  if (!session || !member)
+    return (
+      <AccessScreen
+        recoveryAvailable={await mailReady()}
+        challenge={params.challenge === "1"}
+        reset={Boolean(params.token)}
+      />
+    );
+  return (
+    <FinanceApp
+      initialState={await readStateWithIds(member)}
+      initialUser={session.user.name}
+      privateOnly
+    />
+  );
+}

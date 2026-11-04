@@ -1,0 +1,2854 @@
+"use client";
+
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type FormEvent,
+} from "react";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  PieChart,
+  Pie,
+  Cell,
+} from "recharts";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  ArrowRight,
+  ArrowLeft,
+  ChevronDown,
+  ChevronRight,
+  LayoutDashboard,
+  ArrowLeftRight,
+  Upload,
+  ChartNoAxesCombined,
+  Wallet,
+  Tags,
+  Sparkles,
+  Settings,
+  LogOut,
+  Plus,
+  Search,
+  Download,
+  Bell,
+  ShieldCheck,
+  Users,
+  Check,
+  CheckCircle2,
+  FileSpreadsheet,
+  X,
+  Menu,
+  LockKeyhole,
+  TrendingUp,
+  House,
+  Utensils,
+  Car,
+  ShoppingBag,
+  Heart,
+  Ellipsis,
+  CalendarDays,
+  Info,
+  RotateCcw,
+  LoaderCircle,
+} from "lucide-react";
+import { Button, cn } from "./ui/button";
+import {
+  demoState,
+  emptyState,
+  deduplicate,
+  summarize,
+  transactionSchema,
+  type Transaction,
+  type State,
+} from "@/lib/domain";
+import {
+  parseOFX,
+  parseAmount,
+  parseRows,
+  readCSVRows,
+  findHeaderRow,
+  parseMappedRows,
+  detectColumns,
+} from "@/lib/import";
+import { authClient } from "@/lib/auth-client";
+import { financialAlerts } from "@/lib/alerts";
+import AdvancedTools from "./advanced-tools";
+import MobileTools from "./mobile-tools";
+import { categorySuggestion } from "@/lib/analysis";
+import { profileHeader, type ImportProfile } from "@/lib/preferences";
+import PlanningTools from "./planning-tools";
+import SecurityTools from "./security-tools";
+import { isEconomic } from "@/lib/domain";
+import { toCSV } from "@/lib/export";
+
+const money = (n: number) =>
+  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
+    (n || 0) / 100,
+  );
+const monthLabel = (m: string) =>
+  new Date(`${m}-15T12:00:00`).toLocaleDateString("pt-BR", {
+    month: "long",
+    year: "numeric",
+  });
+const nav = [
+  { id: "overview", label: "Visão geral", icon: LayoutDashboard },
+  { id: "transactions", label: "Transações", icon: ArrowLeftRight },
+  { id: "import", label: "Importar extrato", icon: Upload },
+  { id: "planning", label: "Planejamento e cartões", icon: Wallet },
+  { id: "budgets", label: "Orçamentos", icon: Wallet },
+  { id: "categories", label: "Categorias e regras", icon: Tags },
+  { id: "insights", label: "Insights", icon: Sparkles },
+  { id: "workspace", label: "Central NEXO", icon: ChartNoAxesCombined },
+];
+const categoryIcons: Record<string, typeof House> = {
+  home: House,
+  food: Utensils,
+  transport: Car,
+  shopping: ShoppingBag,
+  health: Heart,
+  leisure: Sparkles,
+};
+const storageKey = "nexo-local-v1";
+const currentMonth = () =>
+  new Date()
+    .toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" })
+    .slice(0, 7);
+type Preview = {
+  rows: Transaction[];
+  name: string;
+  profile?: { headers: string[]; columns: ImportProfile["columns"] };
+};
+
+function Dialog({
+  title,
+  children,
+  onClose,
+}: {
+  title: string;
+  children: ReactNode;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement;
+    const node = ref.current;
+    node?.querySelector<HTMLElement>("input,button,select")?.focus();
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "Tab") {
+        const els = node?.querySelectorAll<HTMLElement>(
+          "button:not(:disabled),input,select,a[href]",
+        );
+        if (!els?.length) return;
+        const first = els[0],
+          last = els[els.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", handler);
+    return () => {
+      document.removeEventListener("keydown", handler);
+      previous?.focus();
+    };
+  }, [onClose]);
+  return (
+    <div
+      className="modal-backdrop"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={ref}
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="dialog-title"
+      >
+        <header>
+          <div>
+            <span className="eyebrow">NEXO FINANCE</span>
+            <h2 id="dialog-title">{title}</h2>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Fechar"
+            onClick={onClose}
+          >
+            <X size={20} />
+          </Button>
+        </header>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export default function FinanceApp({
+  initialState,
+  initialUser,
+  privateOnly = false,
+}: { initialState?: State; initialUser?: string; privateOnly?: boolean } = {}) {
+  const [state, setState] = useState<State>(initialState ?? emptyState);
+  const [ready, setReady] = useState(privateOnly);
+  const [mode, setMode] = useState<"local" | "private">(
+    privateOnly ? "private" : "local",
+  );
+  const [page, setPage] = useState("overview");
+  const [month, setMonth] = useState(currentMonth);
+  const [owner, setOwner] = useState("all");
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("all");
+  const [sidebar, setSidebar] = useState(false);
+  const [modal, setModal] = useState<
+    "transaction" | "login" | "category" | "budget" | "rule" | "reset" | null
+  >(null);
+  const [toast, setToast] = useState("");
+  const [undo, setUndo] = useState<Transaction | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [error, setError] = useState("");
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [pendingSheet, setPendingSheet] = useState<{
+    name: string;
+    rows: unknown[][];
+    header: number;
+  } | null>(null);
+  const [importOwner, setImportOwner] = useState<"me" | "shared">("shared");
+  const [account, setAccount] = useState("Conta principal");
+  const [importProfile, setImportProfile] = useState("");
+  const [currentUser, setCurrentUser] = useState(initialUser ?? "Você");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { data: session } = authClient.useSession();
+  useEffect(() => {
+    if (privateOnly) return;
+    try {
+      localStorage.removeItem("nexo-demo-v1");
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (
+          Array.isArray(parsed.transactions) &&
+          Array.isArray(parsed.categories) &&
+          parsed.budgets &&
+          Array.isArray(parsed.rules)
+        )
+          setState(parsed);
+      }
+    } catch {
+      /* A disabled browser store does not block local use. */
+    }
+    setReady(true);
+  }, [privateOnly]);
+  useEffect(() => {
+    if (ready && mode === "local") {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(state));
+      } catch {
+        /* UI remains usable without storage. */
+      }
+    }
+  }, [state, ready, mode]);
+  useEffect(() => {
+    if (toast && !(undo && toast === "Lançamento excluído.")) {
+      const timer = setTimeout(() => setToast(""), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [toast, undo]);
+  const months = useMemo(
+    () =>
+      [
+        ...new Set([
+          ...state.transactions.map((t) => t.date.slice(0, 7)),
+          month,
+        ]),
+      ]
+        .sort()
+        .reverse(),
+    [state.transactions, month],
+  );
+  const visible = useMemo(
+    () =>
+      state.transactions.filter(
+        (t) =>
+          t.date.startsWith(month) && (owner === "all" || t.owner === owner),
+      ),
+    [state.transactions, month, owner],
+  );
+  const filtered = useMemo(
+    () =>
+      visible
+        .filter(
+          (t) =>
+            (category === "all" || t.category === category) &&
+            t.description
+              .toLocaleLowerCase("pt-BR")
+              .includes(query.toLocaleLowerCase("pt-BR")),
+        )
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    [visible, category, query],
+  );
+  const totals = summarize(visible);
+  const expenses = state.categories
+    .map((c) => ({
+      ...c,
+      value: -visible
+        .filter((t) => t.category === c.id && t.amount < 0 && isEconomic(t))
+        .reduce((a, t) => a + t.amount, 0),
+    }))
+    .filter((c) => c.value > 0)
+    .sort((a, b) => b.value - a.value);
+  const chart = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(`${month}-15T12:00:00`);
+    d.setMonth(d.getMonth() - 5 + i);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const s = summarize(
+      state.transactions.filter(
+        (t) => t.date.startsWith(key) && (owner === "all" || t.owner === owner),
+      ),
+    );
+    return {
+      name: d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", ""),
+      Receitas: s.income / 100,
+      Despesas: s.expenses / 100,
+    };
+  });
+  const budgetSpent = (id: string) =>
+    -state.transactions
+      .filter(
+        (t) =>
+          t.date.startsWith(month) &&
+          t.owner === "shared" &&
+          t.category === id &&
+          t.amount < 0 &&
+          isEconomic(t),
+      )
+      .reduce((s, t) => s + t.amount, 0);
+  const planned = Object.values(state.budgets).reduce((a, b) => a + b, 0);
+  const sharedExpenses = summarize(
+    state.transactions.filter(
+      (t) => t.date.startsWith(month) && t.owner === "shared",
+    ),
+  ).expenses;
+  const duplicatePreview = preview
+    ? deduplicate(preview.rows, state.transactions)
+    : null;
+  const previewTotals = duplicatePreview
+    ? summarize(duplicatePreview.fresh)
+    : null;
+  const showModal = (value: typeof modal) => {
+    setError("");
+    setModal(value);
+  };
+  const go = (id: string) => {
+    setPage(id);
+    setSidebar(false);
+    setQuery("");
+    setCategory("all");
+    setError("");
+  };
+  async function mutate(
+    action: Record<string, unknown>,
+    update: (s: State) => State,
+    onResult?: (result: { inserted?: number }) => void,
+  ) {
+    setBusy(true);
+    setError("");
+    try {
+      if (mode === "local") setState((s) => update(s));
+      else {
+        const res = await fetch("/api/finance", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(action),
+        });
+        const result = await res.json();
+        if (!res.ok) throw Error(result.error || "Não foi possível salvar.");
+        setState(result.state);
+        onResult?.(result);
+      }
+      return true;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Erro ao salvar.");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function enterPrivate() {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/finance", { cache: "no-store" });
+      const result = await res.json();
+      if (!res.ok) throw Error(result.error);
+      setState(result);
+      setMode("private");
+      setCurrentUser(session?.user.name || "Você");
+      setMonth(
+        new Date()
+          .toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" })
+          .slice(0, 7),
+      );
+      setPreview(null);
+      setPendingSheet(null);
+      setOwner("all");
+      setModal(null);
+      setToast("Você entrou no espaço privado.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível entrar.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function login(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    setBusy(true);
+    setError("");
+    try {
+      const result = await authClient.signIn.email({
+        email: String(form.get("email")),
+        password: String(form.get("password")),
+      });
+      if (result.error)
+        throw Error(
+          "E-mail ou senha inválidos. Verifique se os dois acessos já foram configurados.",
+        );
+      if (
+        result.data &&
+        "twoFactorRedirect" in result.data &&
+        result.data.twoFactorRedirect
+      ) {
+        window.location.assign("/?private=1&challenge=1");
+        return;
+      }
+      await enterPrivate();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível entrar.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function logout() {
+    setBusy(true);
+    try {
+      await authClient.signOut();
+      if (privateOnly) {
+        window.location.reload();
+        return;
+      }
+      setMode("local");
+      try {
+        const saved = localStorage.getItem(storageKey);
+        setState(saved ? JSON.parse(saved) : emptyState());
+      } catch {
+        setState(emptyState());
+      }
+      setMonth(currentMonth());
+      setPreview(null);
+      setPendingSheet(null);
+      setPage("overview");
+      setToast("Sessão encerrada. Você está no espaço local.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function readFile(file?: File) {
+    if (!file) return;
+    setBusy(true);
+    setError("");
+    setPreview(null);
+    setPendingSheet(null);
+    try {
+      if (file.size > 2 * 1024 * 1024)
+        throw Error("O arquivo deve ter até 2 MB. Divida extratos maiores.");
+      if (!account.trim())
+        throw Error("Informe um nome para identificar a conta.");
+      const options = {
+        owner: importOwner,
+        account: account.trim(),
+        rules: state.rules,
+      };
+      let rows: Transaction[];
+      let profile: Preview["profile"];
+      if (/\.ofx$/i.test(file.name))
+        rows = parseOFX(await file.text(), options);
+      else {
+        let raw: unknown[][];
+        if (/\.csv$/i.test(file.name)) raw = readCSVRows(await file.text());
+        else if (/\.xlsx$/i.test(file.name)) {
+          const { readXLSXRows } = await import("@/lib/xlsx");
+          raw = await readXLSXRows(await file.arrayBuffer());
+        } else throw Error("Escolha um arquivo OFX, CSV ou Excel (.xlsx).");
+        if (raw.length < 2) throw Error("Arquivo vazio ou sem lançamentos.");
+        const savedProfile = state.importProfiles?.find(
+          (p) => p.id === importProfile,
+        );
+        const savedHeader = savedProfile
+          ? profileHeader(raw, savedProfile)
+          : -1;
+        if (savedProfile && savedHeader < 0)
+          throw Error(
+            "O cabeçalho não corresponde ao padrão salvo. Escolha Detecção automática para revisar o arquivo.",
+          );
+        if (findHeaderRow(raw) < 0 && savedHeader < 0) {
+          setPendingSheet({ name: file.name, rows: raw, header: 0 });
+          setToast("Indique as colunas do arquivo para gerar a prévia.");
+          return;
+        }
+        const header = savedHeader >= 0 ? savedHeader : findHeaderRow(raw);
+        const columns = savedProfile?.columns ?? detectColumns(raw[header]);
+        rows =
+          savedHeader >= 0
+            ? parseMappedRows(
+                raw.slice(savedHeader),
+                options,
+                savedProfile!.columns,
+              )
+            : parseRows(raw, options);
+        if (columns)
+          profile = {
+            headers: raw[header].map((v) => String(v ?? "")),
+            columns,
+          };
+      }
+      if (!rows.length) throw Error("Nenhum lançamento válido encontrado.");
+      rows = rows.map((t) => {
+        const suggestion = categorySuggestion(t.description, state);
+        return t.category === "other"
+          ? { ...t, category: suggestion.category }
+          : t;
+      });
+      setPreview({ rows, name: file.name, profile });
+      setToast("Arquivo analisado. Revise antes de confirmar.");
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Não foi possível ler este arquivo.",
+      );
+    } finally {
+      setBusy(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+  function mapColumns(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!pendingSheet) return;
+    const form = new FormData(event.currentTarget);
+    try {
+      const id = String(form.get("id") ?? "");
+      const columns = {
+        date: Number(form.get("date")),
+        description: Number(form.get("description")),
+        amount: Number(form.get("amount")),
+        id: id === "" ? undefined : Number(id),
+      };
+      const rows = parseMappedRows(
+        pendingSheet.rows.slice(pendingSheet.header),
+        { owner: importOwner, account: account.trim(), rules: state.rules },
+        {
+          date: Number(form.get("date")),
+          description: Number(form.get("description")),
+          amount: Number(form.get("amount")),
+          id: id === "" ? undefined : Number(id),
+        },
+      );
+      if (!rows.length) throw Error("Nenhum lançamento encontrado.");
+      setPreview({
+        rows: rows.map((t) => {
+          const suggestion = categorySuggestion(t.description, state);
+          return t.category === "other"
+            ? { ...t, category: suggestion.category }
+            : t;
+        }),
+        name: pendingSheet.name,
+        profile: {
+          headers: pendingSheet.rows[pendingSheet.header].map((v) =>
+            String(v ?? ""),
+          ),
+          columns,
+        },
+      });
+      setPendingSheet(null);
+      setError("");
+      setToast("Colunas reconhecidas. Revise os lançamentos.");
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Revise as colunas selecionadas.",
+      );
+    }
+  }
+  async function confirmImport() {
+    if (!duplicatePreview?.fresh.length) return;
+    const rows = duplicatePreview.fresh;
+    let confirmed = rows.length;
+    const count = preview!.rows.length;
+    const ok = await mutate(
+      { action: "transactions", transactions: rows },
+      (s) => ({
+        ...s,
+        transactions: [
+          ...s.transactions,
+          ...deduplicate(rows, s.transactions).fresh,
+        ],
+      }),
+      (result) => {
+        confirmed = result.inserted ?? confirmed;
+      },
+    );
+    if (ok) {
+      setMonth(rows[0].date.slice(0, 7));
+      setPreview(null);
+      setPendingSheet(null);
+      setToast(
+        `Importação concluída: ${confirmed} salvos, ${count - confirmed} ignorados por duplicação ou exclusão anterior.`,
+      );
+      go("transactions");
+    }
+  }
+  function downloadFile(blob: Blob, filename: string) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  function exportCSV() {
+    downloadFile(
+      new Blob([toCSV(filtered, state.categories)], {
+        type: "text/csv;charset=utf-8",
+      }),
+      `nexo-${mode}-${month}.csv`,
+    );
+    setToast("CSV exportado com os filtros atuais.");
+  }
+  async function exportExcel(template = false) {
+    setExporting(true);
+    setError("");
+    try {
+      const { createXLSX } = await import("@/lib/xlsx");
+      const demo = template ? demoState() : null;
+      const buffer = await createXLSX(
+        demo ? demo.transactions.slice(0, 4) : filtered,
+        demo ? demo.categories : state.categories,
+      );
+      downloadFile(
+        new Blob([new Uint8Array(buffer)], {
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        }),
+        template ? "modelo-nexo.xlsx" : `nexo-${mode}-${month}.xlsx`,
+      );
+      setToast(
+        template
+          ? "Modelo Excel baixado. Substitua os exemplos pelos seus lançamentos."
+          : "Excel exportado com os filtros atuais.",
+      );
+    } catch {
+      setError("Não foi possível gerar o Excel. Tente novamente.");
+    } finally {
+      setExporting(false);
+    }
+  }
+  function chooseFile(extension: string) {
+    if (inputRef.current) {
+      inputRef.current.accept = extension;
+      inputRef.current.click();
+    }
+  }
+  async function addTransaction(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    try {
+      const cents = parseAmount(f.get("amount"));
+      if (cents <= 0) throw Error("Informe um valor positivo.");
+      const tx = transactionSchema.parse({
+        id: crypto.randomUUID(),
+        date: f.get("date"),
+        description: f.get("description"),
+        amount: f.get("type") === "income" ? cents : -cents,
+        kind: f.get("type"),
+        category: f.get("category"),
+        owner: f.get("owner"),
+        account: "Conta principal",
+      });
+      if (
+        await mutate({ action: "transactions", transactions: [tx] }, (s) => ({
+          ...s,
+          transactions: [...s.transactions, tx],
+        }))
+      ) {
+        setModal(null);
+        setMonth(tx.date.slice(0, 7));
+        setToast("Lançamento adicionado.");
+      }
+    } catch {
+      setError("Revise o valor, a descrição e a data.");
+    }
+  }
+  async function saveCategory(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const category = {
+      id: crypto.randomUUID(),
+      name: String(f.get("name")).trim(),
+      color: String(f.get("color")),
+    };
+    if (
+      state.categories.some(
+        (c) => c.name.toLowerCase() === category.name.toLowerCase(),
+      )
+    ) {
+      setError("Esta categoria já existe.");
+      return;
+    }
+    if (
+      await mutate({ action: "category", category }, (s) => ({
+        ...s,
+        categories: [...s.categories, category],
+      }))
+    ) {
+      setModal(null);
+      setToast("Categoria criada.");
+    }
+  }
+  async function saveBudget(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    try {
+      const amount = parseAmount(f.get("amount"));
+      if (amount < 0) throw Error();
+      const category = String(f.get("category"));
+      if (
+        await mutate({ action: "budget", category, amount }, (s) => ({
+          ...s,
+          budgets: { ...s.budgets, [category]: amount },
+        }))
+      ) {
+        setModal(null);
+        setToast("Limite mensal atualizado.");
+      }
+    } catch {
+      setError("Informe um limite válido.");
+    }
+  }
+  async function saveRule(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const rule = {
+      id: crypto.randomUUID(),
+      keyword: String(f.get("keyword")).trim(),
+      category: String(f.get("category")),
+    };
+    if (
+      await mutate({ action: "rule", rule }, (s) => ({
+        ...s,
+        rules: [rule, ...s.rules],
+      }))
+    ) {
+      setModal(null);
+      setToast("Regra criada. Será aplicada nas próximas importações.");
+    }
+  }
+  const categorySelect = (name = "category") => (
+    <label>
+      Categoria
+      <select name={name} required>
+        {state.categories.map((c) => (
+          <option value={c.id} key={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  function transactionsTable(txs: Transaction[], limit?: number) {
+    return (
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              {!limit && (
+                <th>
+                  <input
+                    type="checkbox"
+                    aria-label="Selecionar lançamentos visíveis"
+                    checked={
+                      txs.length > 0 &&
+                      txs.every((t) => selected.includes(t.id))
+                    }
+                    onChange={(e) =>
+                      setSelected(e.target.checked ? txs.map((t) => t.id) : [])
+                    }
+                  />
+                </th>
+              )}
+              <th>Descrição</th>
+              <th>Categoria</th>
+              <th>Visibilidade</th>
+              <th>Data</th>
+              <th className="align-right">Valor</th>
+              {!limit && (
+                <th>
+                  <span className="sr-only">Ações</span>
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {txs.slice(0, limit).map((t) => {
+              const c = state.categories.find((c) => c.id === t.category);
+              const Icon = categoryIcons[t.category] ?? Tags;
+              return (
+                <tr key={t.id}>
+                  {!limit && (
+                    <td>
+                      <input
+                        type="checkbox"
+                        aria-label={`Selecionar ${t.description}`}
+                        checked={selected.includes(t.id)}
+                        onChange={(e) =>
+                          setSelected(
+                            e.target.checked
+                              ? [...selected, t.id]
+                              : selected.filter((id) => id !== t.id),
+                          )
+                        }
+                      />
+                    </td>
+                  )}
+                  <td>
+                    <div className="transaction-name">
+                      <span
+                        className="transaction-icon"
+                        style={{
+                          color: c?.color,
+                          background: `${c?.color ?? "#8899aa"}12`,
+                        }}
+                      >
+                        <Icon size={17} />
+                      </span>
+                      <div>
+                        <strong>{t.description}</strong>
+                        <small>
+                          {t.account}
+                          {!isEconomic(t)
+                            ? " · Fora de receitas e despesas"
+                            : ""}
+                        </small>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span className="category-pill">
+                      <i style={{ background: c?.color }} />
+                      {c?.name ?? "Outros"}
+                    </span>
+                  </td>
+                  <td>
+                    <span
+                      className={cn(
+                        "owner-pill",
+                        t.owner === "shared" && "shared",
+                      )}
+                    >
+                      {t.owner === "shared" ? (
+                        <Users size={12} />
+                      ) : (
+                        <span className="tiny-avatar">V</span>
+                      )}
+                      {t.owner === "shared" ? "Compartilhado" : "Pessoal"}
+                    </span>
+                  </td>
+                  <td className="muted">
+                    {t.date.slice(8, 10)}/{t.date.slice(5, 7)}
+                  </td>
+                  <td
+                    className={cn(
+                      "align-right amount",
+                      t.amount > 0 && "positive",
+                    )}
+                  >
+                    {t.amount > 0 ? "+ " : ""}
+                    {money(t.amount)}
+                  </td>
+                  {!limit && (
+                    <td>
+                      <button
+                        className="delete-button"
+                        title="Excluir lançamento"
+                        aria-label={`Excluir ${t.description}`}
+                        disabled={busy}
+                        onClick={async () => {
+                          if (
+                            await mutate(
+                              { action: "delete", id: t.id },
+                              (s) => ({
+                                ...s,
+                                transactions: s.transactions.filter(
+                                  (x) => x.id !== t.id,
+                                ),
+                              }),
+                            )
+                          ) {
+                            setUndo(t);
+                            setToast("Lançamento excluído.");
+                          }
+                        }}
+                      >
+                        <X size={14} />
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {!txs.length && (
+          <div className="empty">
+            <Search size={28} />
+            <h3>Nenhum lançamento por aqui</h3>
+            <p>Experimente outro período ou adicione uma transação.</p>
+            <Button variant="outline" onClick={() => showModal("transaction")}>
+              <Plus size={15} />
+              Adicionar lançamento
+            </Button>
+          </div>
+        )}
+      </div>
+    );
+  }
+  const insightCards = [
+    {
+      label: "SEU RITMO",
+      title:
+        totals.balance >= 0
+          ? "Há espaço para o próximo passo."
+          : "Hora de ajustar a rota.",
+      text: totals.income
+        ? `Você reservou ${totals.savings}% das receitas neste período. ${totals.balance > 0 ? `Separar ${money(Math.round(totals.balance * 0.2))} deixaria 20% desse saldo para uma meta.` : "Revise despesas e limites para recuperar o equilíbrio."}`
+        : "Importe suas receitas e despesas para começar a entender seu ritmo.",
+      icon: TrendingUp,
+      color: "cyan",
+    },
+    {
+      label: "MAIOR CATEGORIA",
+      title: expenses[0]
+        ? `${expenses[0].name} em primeiro lugar.`
+        : "Cada gasto conta uma história.",
+      text: expenses[0]
+        ? `${money(expenses[0].value)} em ${expenses[0].name.toLowerCase()}: ${Math.round((expenses[0].value / Math.max(totals.expenses, 1)) * 100)}% das despesas visíveis. Reduzir 10% liberaria ${money(Math.round(expenses[0].value * 0.1))} no período.`
+        : "As sugestões aparecem depois dos primeiros lançamentos.",
+      icon: ChartNoAxesCombined,
+      color: "purple",
+    },
+    {
+      label: "PLANEJAMENTO A DOIS",
+      title: planned ? "De olho nos combinados." : "Um plano para a casa.",
+      text: planned
+        ? `${money(sharedExpenses)} em despesas compartilhadas, para ${money(planned)} de limites mensais. Confira cada categoria antes de fazer a próxima compra.`
+        : "Defina limites mensais para as categorias e acompanhe os gastos compartilhados da casa.",
+      icon: Users,
+      color: "amber",
+    },
+  ];
+  return (
+    <div className="app-shell">
+      {sidebar && (
+        <div className="sidebar-overlay" onClick={() => setSidebar(false)} />
+      )}
+      <aside className={cn("sidebar", sidebar && "open")}>
+        <a
+          href="#"
+          className="brand"
+          onClick={(e) => {
+            e.preventDefault();
+            go("overview");
+          }}
+          aria-label="NEXO Finance início"
+        >
+          <span className="brand-mark">
+            n<span>↗</span>
+          </span>
+          <span>
+            NEXO<span className="brand-finance">FINANCE</span>
+          </span>
+        </a>
+        <div className="household-card">
+          <div className="household-icon">
+            <House size={18} />
+          </div>
+          <div>
+            <strong>Nossa casa</strong>
+            <span>Espaço do casal</span>
+          </div>
+          <ChevronDown size={14} />
+        </div>
+        <span className="nav-heading">PRINCIPAL</span>
+        <nav aria-label="Navegação principal">
+          {nav.map((n) => (
+            <button
+              key={n.id}
+              onClick={() => go(n.id)}
+              className={cn("nav-item", page === n.id && "active")}
+            >
+              <n.icon size={19} />
+              <span>{n.label}</span>
+              {n.id === "insights" && <span className="new-dot" />}
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="together-card">
+            <div className="avatar-stack">
+              <span>V</span>
+              <span>C</span>
+              <i>
+                <Heart size={10} />
+              </i>
+            </div>
+            <strong>O futuro fica melhor a dois.</strong>
+            <p>
+              Mais clareza. Mais conquistas.
+              <br />
+              Um plano em comum.
+            </p>
+          </div>
+          <button
+            className={cn("nav-item", page === "settings" && "active")}
+            onClick={() => go("settings")}
+          >
+            <Settings size={18} />
+            Configurações
+          </button>
+          <button
+            className="profile"
+            onClick={() =>
+              mode === "local" ? showModal("login") : go("settings")
+            }
+          >
+            <span className="avatar">
+              {mode === "local" ? "V" : currentUser[0]}
+            </span>
+            <span>
+              <strong>{mode === "local" ? "Você" : currentUser}</strong>
+              <small>
+                {mode === "local" ? "Dados neste navegador" : "Espaço privado"}
+              </small>
+            </span>
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      </aside>
+      <div className="workspace">
+        <header className="topbar">
+          <div className="breadcrumb">
+            <Button
+              className="mobile-menu"
+              variant="ghost"
+              size="icon"
+              onClick={() => setSidebar(true)}
+              aria-label="Abrir menu"
+            >
+              <Menu size={21} />
+            </Button>
+            <House size={15} />
+            <span>Nossa casa</span>
+            <ChevronRight size={12} />
+            <strong>
+              {nav.find((n) => n.id === page)?.label ?? "Configurações"}
+            </strong>
+          </div>
+          <div className="topbar-right">
+            <span className="private-badge">
+              <ShieldCheck size={13} />
+              {mode === "local" ? "Armazenamento local" : "Acesso privado"}
+            </span>
+            <button
+              className="notification"
+              aria-label="Ver insights"
+              onClick={() => go("insights")}
+            >
+              <Bell size={18} />
+              <i />
+            </button>
+            <span className="avatar avatar-small">V</span>
+          </div>
+        </header>
+        <main>
+          <div className="demo-banner">
+            <span>
+              <span className="status-dot" />
+              {mode === "local" ? (
+                <>
+                  <strong>Espaço local</strong>
+                  <span className="banner-detail">
+                    {" "}
+                    · Seus dados ficam neste navegador. Acesse sua conta para
+                    usar o espaço privado.
+                  </span>
+                </>
+              ) : (
+                <>
+                  <strong>Espaço privado</strong>
+                  <span className="banner-detail">
+                    {" "}
+                    · Seus lançamentos pessoais e os da casa.
+                  </span>
+                </>
+              )}
+            </span>
+            {mode === "local" ? (
+              <button onClick={() => showModal("login")}>
+                Acessar minha conta <ArrowRight size={14} />
+              </button>
+            ) : (
+              <button disabled={busy} onClick={logout}>
+                Sair <LogOut size={14} />
+              </button>
+            )}
+          </div>
+          <div className="page-heading">
+            <div>
+              <div className="eyebrow">SUAS FINANÇAS, EM SINTONIA</div>
+              <h1>
+                {page === "overview" ? (
+                  <>
+                    Uma visão clara.
+                    <span className="heading-light"> Um futuro juntos.</span>
+                  </>
+                ) : page === "transactions" ? (
+                  "Cada movimento, no seu lugar."
+                ) : page === "import" ? (
+                  "Do extrato à clareza."
+                ) : page === "budgets" ? (
+                  "Planos que cabem na vida."
+                ) : page === "categories" ? (
+                  "Organize do seu jeito."
+                ) : page === "planning" ? (
+                  "Planejamento e cartões"
+                ) : page === "workspace" ? (
+                  "Sua próxima etapa, em um só lugar."
+                ) : page === "insights" ? (
+                  "Pequenas escolhas. Novas possibilidades."
+                ) : (
+                  "Um espaço só de vocês."
+                )}
+              </h1>
+              <p>
+                {page === "overview"
+                  ? "Acompanhe a saúde financeira da casa e dê o próximo passo com confiança."
+                  : page === "transactions"
+                    ? "Receitas e despesas organizadas para entender o que realmente importa."
+                    : page === "import"
+                      ? "Importe, revise e organize seus lançamentos. Você está no controle."
+                      : page === "budgets"
+                        ? "Combinem limites para as despesas compartilhadas de cada mês."
+                        : page === "categories"
+                          ? "Menos trabalho manual, mais tempo para o que importa."
+                          : page === "insights"
+                            ? "Sugestões calculadas a partir dos lançamentos visíveis no período."
+                            : "Privacidade, segurança e clareza em cada detalhe."}
+              </p>
+            </div>
+            <div className="heading-actions">
+              {["overview", "transactions"].includes(page) && (
+                <>
+                  <Button variant="outline" onClick={() => go("import")}>
+                    <Upload size={15} />
+                    Importar extrato
+                  </Button>
+                  <Button onClick={() => showModal("transaction")}>
+                    <Plus size={17} />
+                    Nova transação
+                  </Button>
+                </>
+              )}
+              {page === "budgets" && (
+                <Button onClick={() => showModal("budget")}>
+                  <Plus size={16} />
+                  Definir limite
+                </Button>
+              )}
+              {page === "categories" && (
+                <Button onClick={() => showModal("category")}>
+                  <Plus size={16} />
+                  Nova categoria
+                </Button>
+              )}
+            </div>
+          </div>
+          {[
+            "overview",
+            "transactions",
+            "budgets",
+            "insights",
+            "planning",
+            "workspace",
+          ].includes(page) && (
+            <div className="filter-bar">
+              {page !== "budgets" &&
+              page !== "planning" &&
+              page !== "workspace" ? (
+                <div className="segmented" aria-label="Visibilidade">
+                  {[
+                    { id: "all", name: "Todos visíveis", icon: Users },
+                    { id: "shared", name: "Compartilhados", icon: Users },
+                    { id: "me", name: "Pessoais", icon: LockKeyhole },
+                  ].map((o) => (
+                    <button
+                      className={owner === o.id ? "selected" : ""}
+                      key={o.id}
+                      onClick={() => setOwner(o.id)}
+                    >
+                      <o.icon size={14} />
+                      {o.name}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <span className="muted">
+                  {page === "planning"
+                    ? "Planejamento da casa e faturas visíveis"
+                    : page === "workspace"
+                      ? "Análises dos lançamentos visíveis"
+                      : "Despesas compartilhadas da casa"}
+                </span>
+              )}
+              <label className="month-select">
+                <CalendarDays size={14} />
+                <span className="sr-only">Período</span>
+                <select
+                  aria-label="Período"
+                  value={month}
+                  onChange={(e) => setMonth(e.target.value)}
+                >
+                  {months.map((m) => (
+                    <option key={m} value={m}>
+                      {monthLabel(m)}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={13} />
+              </label>
+            </div>
+          )}
+          {error && (
+            <div className="error-message" role="alert">
+              <Info size={16} />
+              {error}
+            </div>
+          )}
+          {page === "overview" &&
+            financialAlerts(
+              state,
+              new Date().toLocaleDateString("sv-SE", {
+                timeZone: "America/Cuiaba",
+              }),
+            ).length > 0 && (
+              <section
+                className="panel settings-card"
+                aria-label="Alertas da casa"
+              >
+                <h2>Para acompanhar hoje</h2>
+                <p>
+                  Vencimentos e orçamentos do mês atual. Avisos dentro do app.
+                </p>
+                {financialAlerts(
+                  state,
+                  new Date().toLocaleDateString("sv-SE", {
+                    timeZone: "America/Cuiaba",
+                  }),
+                ).map((alert) => (
+                  <p key={alert.id}>
+                    <button
+                      className="text-button"
+                      onClick={() => go(alert.page)}
+                    >
+                      {alert.text}
+                    </button>
+                  </p>
+                ))}
+              </section>
+            )}
+          {page === "overview" && (
+            <>
+              <section className="stats-grid" aria-label="Resumo financeiro">
+                <Stat
+                  label="Saldo do período"
+                  value={money(totals.balance)}
+                  hint="Receitas menos despesas"
+                  icon={<Wallet size={18} />}
+                  accent
+                />
+                <Stat
+                  label="Receitas"
+                  value={money(totals.income)}
+                  hint={`${visible.filter((t) => t.amount > 0).length} entradas no período`}
+                  icon={<ArrowDownLeft size={18} />}
+                  tone="green"
+                />
+                <Stat
+                  label="Despesas"
+                  value={money(totals.expenses)}
+                  hint={`${visible.filter((t) => t.amount < 0).length} saídas no período`}
+                  icon={<ArrowUpRight size={18} />}
+                  tone="rose"
+                />
+                <Stat
+                  label="Taxa de economia"
+                  value={`${totals.savings}%`}
+                  hint={
+                    totals.income
+                      ? "Das receitas do período"
+                      : "Adicione receitas para calcular"
+                  }
+                  icon={<TrendingUp size={18} />}
+                  tone="purple"
+                />
+              </section>
+              <div className="chart-grid">
+                <section className="panel evolution">
+                  <div className="panel-heading">
+                    <div>
+                      <h2>Evolução financeira</h2>
+                      <p>Um olhar sobre os últimos seis meses</p>
+                    </div>
+                    <span className="subtle-chip">
+                      Mensal <ChevronDown size={12} />
+                    </span>
+                  </div>
+                  <div className="chart-legend">
+                    <span>
+                      <i className="cyan-dot" />
+                      Receitas
+                    </span>
+                    <span>
+                      <i className="purple-dot" />
+                      Despesas
+                    </span>
+                  </div>
+                  <div className="area-chart">
+                    {ready && (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart
+                          data={chart}
+                          margin={{ top: 10, right: 12, left: 2, bottom: 0 }}
+                        >
+                          <defs>
+                            <linearGradient
+                              id="income-fill"
+                              x1="0"
+                              y1="0"
+                              x2="0"
+                              y2="1"
+                            >
+                              <stop
+                                offset="0%"
+                                stopColor="#25d5cb"
+                                stopOpacity={0.19}
+                              />
+                              <stop
+                                offset="95%"
+                                stopColor="#25d5cb"
+                                stopOpacity={0}
+                              />
+                            </linearGradient>
+                            <linearGradient
+                              id="expense-fill"
+                              x1="0"
+                              y1="0"
+                              x2="0"
+                              y2="1"
+                            >
+                              <stop
+                                offset="0%"
+                                stopColor="#8f8ae8"
+                                stopOpacity={0.11}
+                              />
+                              <stop
+                                offset="95%"
+                                stopColor="#8f8ae8"
+                                stopOpacity={0}
+                              />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid
+                            stroke="#233044"
+                            strokeDasharray="3 5"
+                            vertical={false}
+                          />
+                          <XAxis
+                            dataKey="name"
+                            axisLine={false}
+                            tickLine={false}
+                            tick={{ fill: "#7b8ba3", fontSize: 12 }}
+                            dy={10}
+                          />
+                          <Tooltip
+                            contentStyle={{
+                              background: "#131f31",
+                              border: "1px solid #2a3b52",
+                              borderRadius: 10,
+                              color: "#eaf2ff",
+                            }}
+                            formatter={(v) => money(Number(v) * 100)}
+                          />
+                          <Area
+                            type="monotone"
+                            dataKey="Receitas"
+                            stroke="#28d8ca"
+                            strokeWidth={2.5}
+                            fill="url(#income-fill)"
+                          />
+                          <Area
+                            type="monotone"
+                            dataKey="Despesas"
+                            stroke="#9790ef"
+                            strokeWidth={2.5}
+                            fill="url(#expense-fill)"
+                          />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    )}
+                  </div>
+                  <div className="chart-footer">
+                    <span>
+                      <span className="status-dot" />
+                      Receitas e despesas por mês
+                    </span>
+                    <span>BRL · R$</span>
+                  </div>
+                </section>
+                <section className="panel spending">
+                  <div className="panel-heading">
+                    <div>
+                      <h2>Para onde vai seu dinheiro</h2>
+                      <p>Despesas por categoria</p>
+                    </div>
+                    <button
+                      className="icon-plain"
+                      aria-label="Ver categorias"
+                      onClick={() => go("categories")}
+                    >
+                      <Ellipsis size={20} />
+                    </button>
+                  </div>
+                  <div className="donut-wrap">
+                    <div className="donut">
+                      {ready && (
+                        <ResponsiveContainer width="100%" height="100%">
+                          <PieChart>
+                            <Pie
+                              data={expenses}
+                              dataKey="value"
+                              innerRadius={69}
+                              outerRadius={87}
+                              paddingAngle={4}
+                              stroke="none"
+                              cornerRadius={4}
+                            >
+                              {expenses.map((c) => (
+                                <Cell key={c.id} fill={c.color} />
+                              ))}
+                            </Pie>
+                            <Tooltip
+                              contentStyle={{
+                                background: "#131f31",
+                                border: "1px solid #2a3b52",
+                                borderRadius: 10,
+                              }}
+                              formatter={(v) => money(Number(v))}
+                            />
+                          </PieChart>
+                        </ResponsiveContainer>
+                      )}
+                      <div className="donut-center">
+                        <small>Total de despesas</small>
+                        <strong>{money(totals.expenses)}</strong>
+                        <span>{monthLabel(month).split(" de ")[0]}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="category-legend">
+                    {expenses.slice(0, 4).map((c) => (
+                      <div key={c.id}>
+                        <span>
+                          <i style={{ background: c.color }} />
+                          {c.name}
+                        </span>
+                        <strong>{money(c.value)}</strong>
+                        <small>
+                          {Math.round(
+                            (c.value / Math.max(totals.expenses, 1)) * 100,
+                          )}
+                          %
+                        </small>
+                      </div>
+                    ))}
+                    {!expenses.length && (
+                      <p className="muted">
+                        Adicione despesas para ver o gráfico.
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    className="panel-link"
+                    onClick={() => go("transactions")}
+                  >
+                    Explorar todas as despesas <ArrowRight size={14} />
+                  </button>
+                </section>
+              </div>
+              <div className="bottom-grid">
+                <section className="panel recent">
+                  <div className="panel-heading">
+                    <div>
+                      <h2>Últimas transações</h2>
+                      <p>Os movimentos mais recentes da casa</p>
+                    </div>
+                    <button
+                      className="text-button"
+                      onClick={() => go("transactions")}
+                    >
+                      Ver todas <ArrowRight size={14} />
+                    </button>
+                  </div>
+                  {transactionsTable(
+                    [...visible].sort((a, b) => b.date.localeCompare(a.date)),
+                    5,
+                  )}
+                </section>
+                <section className="panel insight-panel">
+                  <div className="panel-heading">
+                    <h2>
+                      <Sparkles size={17} /> Um novo olhar
+                    </h2>
+                    <span className="insight-label">INSIGHT NEXO</span>
+                  </div>
+                  <span className="insight-orb">
+                    <Sparkles size={25} />
+                  </span>
+                  <h3>{insightCards[0].title}</h3>
+                  <p>{insightCards[0].text}</p>
+                  <button
+                    className="text-button"
+                    onClick={() => go("insights")}
+                  >
+                    Descobrir meus insights <ArrowRight size={15} />
+                  </button>
+                  <div className="insight-note">
+                    <ShieldCheck size={13} />
+                    Clareza para decidir. O controle é seu.
+                  </div>
+                </section>
+              </div>
+            </>
+          )}
+          {page === "transactions" && (
+            <section className="panel">
+              <div className="panel-heading">
+                <div>
+                  <h2>
+                    Lançamentos do período{" "}
+                    <span className="count-badge">{filtered.length}</span>
+                  </h2>
+                  <p>
+                    {money(summarize(filtered).expenses)} em despesas nos
+                    resultados
+                  </p>
+                </div>
+                <div className="file-actions">
+                  <Button variant="outline" size="sm" onClick={exportCSV}>
+                    <Download size={14} />
+                    Exportar CSV
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={exporting}
+                    onClick={() => void exportExcel()}
+                  >
+                    <FileSpreadsheet size={14} />
+                    {exporting ? "Gerando Excel..." : "Exportar Excel"}
+                  </Button>
+                </div>
+              </div>
+              <div className="table-filters">
+                <label className="search-box">
+                  <Search size={16} />
+                  <input
+                    aria-label="Buscar transações"
+                    placeholder="Buscar uma transação..."
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                </label>
+                <select
+                  aria-label="Filtrar categoria"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                >
+                  <option value="all">Todas as categorias</option>
+                  {state.categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <form
+                className="bulk-tools"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const f = new FormData(e.currentTarget),
+                    ids = selected.filter((id) =>
+                      filtered.some((t) => t.id === id),
+                    ),
+                    category = String(f.get("bulkCategory")),
+                    kind = String(f.get("bulkKind")),
+                    keyword = String(f.get("keyword") || "").trim();
+                  if (!ids.length) return;
+                  const rule = { id: crypto.randomUUID(), keyword, category };
+                  if (
+                    await mutate(
+                      {
+                        action: "bulk",
+                        ids,
+                        category,
+                        ...(kind ? { kind } : {}),
+                        ...(keyword ? { keyword } : {}),
+                      },
+                      (current) => ({
+                        ...current,
+                        transactions: current.transactions.map((t) =>
+                          ids.includes(t.id)
+                            ? {
+                                ...t,
+                                category,
+                                ...(kind
+                                  ? { kind: kind as Transaction["kind"] }
+                                  : {}),
+                              }
+                            : t,
+                        ),
+                        rules: keyword
+                          ? [rule, ...current.rules]
+                          : current.rules,
+                      }),
+                    )
+                  ) {
+                    setSelected([]);
+                    setToast("Lançamentos atualizados.");
+                  }
+                }}
+              >
+                <div className="bulk-selection">
+                  <strong>Edição em lote</strong>
+                  <span>
+                    {
+                      selected.filter((id) => filtered.some((t) => t.id === id))
+                        .length
+                    }{" "}
+                    selecionados
+                  </span>
+                  <small>Selecione os lançamentos na tabela para editar.</small>
+                </div>
+                <label>
+                  Categoria
+                  <select name="bulkCategory">
+                    {state.categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Tratamento
+                  <select name="bulkKind">
+                    <option value="">Manter tipo</option>
+                    <option value="expense">Despesa/receita normal</option>
+                    <option value="transfer">Transferência</option>
+                    <option value="card_payment">Pagamento de fatura</option>
+                  </select>
+                </label>
+                <label>
+                  Aprender palavra-chave
+                  <input
+                    name="keyword"
+                    maxLength={80}
+                    placeholder="Opcional: ex. padaria"
+                  />
+                </label>
+                <Button
+                  disabled={busy || !selected.length}
+                  variant="outline"
+                  size="sm"
+                >
+                  Aplicar aos selecionados
+                </Button>
+              </form>
+              {transactionsTable(filtered)}
+            </section>
+          )}
+          {page === "import" && (
+            <div className="import-grid">
+              <section className="panel import-panel">
+                <div className="panel-heading">
+                  <div>
+                    <h2>Importar um extrato</h2>
+                    <p>OFX, CSV ou XLSX · até 2 MB e 5.000 linhas</p>
+                  </div>
+                  <ShieldCheck size={20} className="cyan" />
+                </div>
+                <div className="form-grid">
+                  <label>
+                    Padrão de importação
+                    <select
+                      value={importProfile}
+                      onChange={(e) => {
+                        setImportProfile(e.target.value);
+                        const profile = state.importProfiles?.find(
+                          (p) => p.id === e.target.value,
+                        );
+                        if (profile) setAccount(profile.account);
+                        setPreview(null);
+                        setPendingSheet(null);
+                      }}
+                    >
+                      <option value="">Detecção automática</option>
+                      {state.importProfiles?.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Conta de origem
+                    <input
+                      value={account}
+                      maxLength={80}
+                      onChange={(e) => {
+                        setAccount(e.target.value);
+                        setPreview(null);
+                        setPendingSheet(null);
+                      }}
+                      placeholder="Ex.: Conta principal"
+                    />
+                  </label>
+                  <label>
+                    Visibilidade dos lançamentos
+                    <select
+                      value={importOwner}
+                      onChange={(e) => {
+                        setImportOwner(e.target.value as "me" | "shared");
+                        setPreview(null);
+                        setPendingSheet(null);
+                      }}
+                    >
+                      <option value="shared">
+                        Compartilhados · visíveis para o casal
+                      </option>
+                      <option value="me">
+                        Pessoais · visíveis só para mim
+                      </option>
+                    </select>
+                  </label>
+                </div>
+                <div
+                  className={cn("dropzone", busy && "loading")}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    if (!busy) void readFile(e.dataTransfer.files[0]);
+                  }}
+                >
+                  <div className="upload-icon">
+                    {busy ? (
+                      <LoaderCircle className="spin" size={28} />
+                    ) : (
+                      <Upload size={28} />
+                    )}
+                  </div>
+                  <h3>
+                    {busy
+                      ? "Analisando o extrato..."
+                      : "Seu próximo passo começa aqui."}
+                  </h3>
+                  <p>Exporte seu extrato no banco e envie o arquivo aqui.</p>
+                  <div className="file-actions upload-actions">
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => chooseFile(".csv")}
+                    >
+                      <Upload size={16} />
+                      Enviar CSV
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => chooseFile(".xlsx")}
+                    >
+                      <FileSpreadsheet size={16} />
+                      Enviar Excel
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => chooseFile(".ofx")}
+                    >
+                      Enviar OFX
+                    </Button>
+                  </div>
+                  <input
+                    ref={inputRef}
+                    aria-label="Arquivo de extrato"
+                    type="file"
+                    accept=".csv,.ofx,.xlsx"
+                    hidden
+                    onChange={(e) => void readFile(e.target.files?.[0])}
+                  />
+                  <small>
+                    O arquivo é lido no seu navegador. Você confirma o que será
+                    salvo.
+                  </small>
+                </div>
+                <div className="import-help">
+                  <Info size={17} />
+                  <div>
+                    <strong>Um formato simples, sem complicação.</strong>
+                    <p>
+                      CSV e XLSX: o NEXO localiza Data, Descrição e Valor, mesmo
+                      após os dados da conta. Use valores negativos para
+                      despesas. ID é opcional. Datas em DD/MM/AAAA ou
+                      AAAA-MM-DD. A primeira aba do XLSX será usada.
+                    </p>
+                    <a href="/samples/extrato-exemplo.csv" download>
+                      Baixar exemplo CSV <Download size={12} />
+                    </a>
+                    <button
+                      className="template-download"
+                      disabled={exporting}
+                      onClick={() => void exportExcel(true)}
+                    >
+                      {exporting ? "Gerando modelo..." : "Baixar modelo Excel"}{" "}
+                      <Download size={12} />
+                    </button>
+                    <a href="/samples/extrato-exemplo.ofx" download>
+                      Baixar exemplo OFX <Download size={12} />
+                    </a>
+                  </div>
+                </div>
+              </section>
+              <aside className="panel import-side">
+                <span className="eyebrow">VOCÊ NO CONTROLE</span>
+                <h2>
+                  Organização em
+                  <br />
+                  três passos.
+                </h2>
+                {[
+                  {
+                    n: "01",
+                    title: "Escolha seu extrato",
+                    text: "Exporte o arquivo no aplicativo do seu banco.",
+                  },
+                  {
+                    n: "02",
+                    title: "Revise com calma",
+                    text: "Confira categorias e lançamentos. Duplicatas são identificadas.",
+                  },
+                  {
+                    n: "03",
+                    title: "Veja tudo fazer sentido",
+                    text: "Confirme e acompanhe seus números no painel.",
+                  },
+                ].map((s) => (
+                  <div className="import-step" key={s.n}>
+                    <span>{s.n}</span>
+                    <div>
+                      <strong>{s.title}</strong>
+                      <p>{s.text}</p>
+                    </div>
+                  </div>
+                ))}
+                <div className="connection-note">
+                  <LockKeyhole size={18} />
+                  <strong>Nenhum banco conectado</strong>
+                  <p>
+                    Este MVP usa importação manual. Uma conexão Open Finance
+                    dependerá de integração e autorização futuras.
+                  </p>
+                </div>
+              </aside>
+              {pendingSheet && (
+                <section className="panel preview-panel">
+                  <div className="panel-heading">
+                    <div>
+                      <h2>Quais são as colunas do seu arquivo?</h2>
+                      <p>
+                        {pendingSheet.name} · Indique os campos para o NEXO ler
+                        os lançamentos.
+                      </p>
+                    </div>
+                  </div>
+                  <form className="column-mapping" onSubmit={mapColumns}>
+                    <label>
+                      Linha com os nomes das colunas
+                      <select
+                        aria-label="Linha de cabeçalho"
+                        value={pendingSheet.header}
+                        onChange={(e) =>
+                          setPendingSheet({
+                            ...pendingSheet,
+                            header: Number(e.target.value),
+                          })
+                        }
+                      >
+                        {pendingSheet.rows.slice(0, 10).map((row, i) => (
+                          <option key={i} value={i}>
+                            Linha {i + 1}:{" "}
+                            {row.map(String).join(" · ").slice(0, 120)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <div className="form-grid" key={pendingSheet.header}>
+                      {[
+                        { name: "date", label: "Coluna de data" },
+                        { name: "description", label: "Coluna de descrição" },
+                        { name: "amount", label: "Coluna de valor" },
+                        { name: "id", label: "Coluna de ID (opcional)" },
+                      ].map((field) => (
+                        <label key={field.name}>
+                          {field.label}
+                          <select
+                            name={field.name}
+                            defaultValue=""
+                            required={field.name !== "id"}
+                          >
+                            <option value="">
+                              {field.name === "id"
+                                ? "Sem ID"
+                                : "Selecione uma coluna"}
+                            </option>
+                            {Array.from(
+                              {
+                                length:
+                                  pendingSheet.rows[pendingSheet.header].length,
+                              },
+                              (_, i) => (
+                                <option key={i} value={i}>
+                                  Coluna {i + 1}:{" "}
+                                  {String(
+                                    pendingSheet.rows[pendingSheet.header][i] ??
+                                      "(sem nome)",
+                                  ).slice(0, 80)}
+                                </option>
+                              ),
+                            )}
+                          </select>
+                        </label>
+                      ))}
+                    </div>
+                    <p className="muted">
+                      Valores negativos são despesas e positivos são receitas.
+                      As colunas Conta e Visibilidade do arquivo não alteram a
+                      conta e a visibilidade escolhidas acima.
+                    </p>
+                    <Button type="submit">
+                      <Search size={15} />
+                      Gerar prévia dos lançamentos
+                    </Button>
+                  </form>
+                </section>
+              )}
+              {preview && duplicatePreview && (
+                <section className="panel preview-panel">
+                  <div className="panel-heading">
+                    <div>
+                      <h2>Revise antes de importar</h2>
+                      <p>
+                        {preview.name} · {preview.rows.length} linhas ·{" "}
+                        {duplicatePreview.duplicates} duplicatas ignoradas
+                      </p>
+                    </div>
+                    <Button
+                      disabled={busy || !duplicatePreview.fresh.length}
+                      onClick={confirmImport}
+                    >
+                      <Check size={16} />
+                      Confirmar {duplicatePreview.fresh.length} lançamentos
+                    </Button>
+                  </div>
+                  <p className="preview-note">
+                    O NEXO localiza a tabela automaticamente, mesmo após os
+                    dados da conta. Saldo não é uma entrada ou despesa. A prévia
+                    abaixo ainda não foi salva.
+                  </p>
+                  {preview.profile && (
+                    <form
+                      className="profile-save"
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        const name = String(
+                            new FormData(e.currentTarget).get("profileName"),
+                          ),
+                          profile = {
+                            id: importProfile || crypto.randomUUID(),
+                            name,
+                            account: account.trim(),
+                            ...preview.profile!,
+                          };
+                        if (
+                          await mutate(
+                            { action: "importProfile", profile },
+                            (s) => ({
+                              ...s,
+                              importProfiles: [
+                                ...(s.importProfiles ?? []).filter(
+                                  (p) => p.id !== profile.id && p.name !== name,
+                                ),
+                                profile,
+                              ],
+                            }),
+                          )
+                        )
+                          setToast("Padrão salvo somente para seu acesso.");
+                      }}
+                    >
+                      <label>
+                        Salvar este padrão do banco
+                        <input
+                          name="profileName"
+                          required
+                          maxLength={80}
+                          placeholder="Ex.: Extrato da minha conta"
+                        />
+                      </label>
+                      <Button variant="outline" size="sm" disabled={busy}>
+                        Salvar padrão
+                      </Button>
+                    </form>
+                  )}
+                  {previewTotals && (
+                    <>
+                      <div
+                        className="import-summary"
+                        aria-label="Resumo do arquivo"
+                      >
+                        <div>
+                          <span>Entradas novas</span>
+                          <strong>{money(previewTotals.income)}</strong>
+                        </div>
+                        <div>
+                          <span>Saídas novas</span>
+                          <strong>{money(previewTotals.expenses)}</strong>
+                        </div>
+                        <div>
+                          <span>Variação dos novos movimentos</span>
+                          <strong>{money(previewTotals.balance)}</strong>
+                        </div>
+                        <div>
+                          <span>Novos lançamentos</span>
+                          <strong>{duplicatePreview.fresh.length}</strong>
+                        </div>
+                      </div>
+                      <p className="preview-note">
+                        Resumo de todo o arquivo, após ignorar duplicatas.
+                        Entradas e saídas incluem Pix e transferências; não
+                        representam necessariamente renda e consumo. Revise as
+                        categorias antes de confirmar.
+                        {mode === "local"
+                          ? " Você está no espaço local: os dados serão salvos apenas neste navegador."
+                          : ""}
+                      </p>
+                    </>
+                  )}
+                  <div className="table-scroll">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Data</th>
+                          <th>Descrição</th>
+                          <th>Categoria</th>
+                          <th className="align-right">Valor</th>
+                          {preview.rows.some(
+                            (t) => t.statementBalance !== undefined,
+                          ) && <th className="align-right">Saldo informado</th>}
+                          <th>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {preview.rows.slice(0, 100).map((t) => (
+                          <tr key={t.id}>
+                            <td>{t.date}</td>
+                            <td>{t.description}</td>
+                            <td>
+                              <select
+                                aria-label={`Categoria de ${t.description}`}
+                                value={t.category}
+                                onChange={(e) =>
+                                  setPreview((p) =>
+                                    p
+                                      ? {
+                                          ...p,
+                                          rows: p.rows.map((r) =>
+                                            r.id === t.id
+                                              ? {
+                                                  ...r,
+                                                  category: e.target.value,
+                                                }
+                                              : r,
+                                          ),
+                                        }
+                                      : p,
+                                  )
+                                }
+                              >
+                                {state.categories.map((c) => (
+                                  <option key={c.id} value={c.id}>
+                                    {c.name}
+                                  </option>
+                                ))}
+                              </select>
+                              <small className="suggestion-label">
+                                {(() => {
+                                  const suggestion = categorySuggestion(
+                                    t.description,
+                                    state,
+                                  );
+                                  return suggestion.category === t.category
+                                    ? `${suggestion.confidence} · ${suggestion.reason}`
+                                    : "Revisado manualmente";
+                                })()}
+                              </small>
+                            </td>
+                            <td className="align-right amount">
+                              {money(t.amount)}
+                            </td>
+                            {preview.rows.some(
+                              (row) => row.statementBalance !== undefined,
+                            ) && (
+                              <td className="align-right muted">
+                                {t.statementBalance === undefined
+                                  ? "—"
+                                  : money(t.statementBalance)}
+                              </td>
+                            )}
+                            <td>
+                              <span
+                                className={
+                                  duplicatePreview.fresh.some(
+                                    (r) => r.id === t.id,
+                                  )
+                                    ? "positive"
+                                    : "muted"
+                                }
+                              >
+                                {duplicatePreview.fresh.some(
+                                  (r) => r.id === t.id,
+                                )
+                                  ? "Novo"
+                                  : "Duplicata"}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {preview.rows.length > 100 && (
+                    <p className="preview-note">
+                      Exibindo as primeiras 100 linhas de {preview.rows.length}.
+                      Todas as linhas válidas serão processadas.
+                    </p>
+                  )}
+                </section>
+              )}
+            </div>
+          )}
+          {page === "budgets" && (
+            <>
+              <div className="budget-summary panel">
+                <span className="budget-summary-icon">
+                  <Wallet size={25} />
+                </span>
+                <div>
+                  <small>Planejamento mensal da casa</small>
+                  <h2>
+                    {money(sharedExpenses)} <span>/ {money(planned)}</span>
+                  </h2>
+                  <p>
+                    Limites recorrentes · apenas despesas compartilhadas ·{" "}
+                    {monthLabel(month)}
+                  </p>
+                </div>
+                <span className="subtle-chip">
+                  {planned ? Math.round((sharedExpenses / planned) * 100) : 0}%
+                  utilizado
+                </span>
+              </div>
+              <div className="budget-grid">
+                {state.categories
+                  .filter((c) => c.id !== "income")
+                  .map((c) => {
+                    const spent = budgetSpent(c.id),
+                      limit = state.budgets[c.id] || 0;
+                    const ratio = limit ? spent / limit : 0;
+                    const Icon = categoryIcons[c.id] ?? Tags;
+                    return (
+                      <section key={c.id} className="panel budget-card">
+                        <div className="budget-title">
+                          <span
+                            className="transaction-icon"
+                            style={{
+                              color: c.color,
+                              background: c.color + "15",
+                            }}
+                          >
+                            <Icon size={20} />
+                          </span>
+                          <h2>{c.name}</h2>
+                          <span
+                            className={cn("budget-status", ratio > 1 && "over")}
+                          >
+                            {!limit
+                              ? "Sem limite"
+                              : ratio > 1
+                                ? "Acima do limite"
+                                : "Dentro do plano"}
+                          </span>
+                        </div>
+                        <div className="budget-numbers">
+                          <strong>{money(spent)}</strong>
+                          <span>de {money(limit)}</span>
+                        </div>
+                        <div className="progress-track">
+                          <i
+                            style={{
+                              width: `${Math.min(100, ratio * 100)}%`,
+                              background: ratio > 1 ? "#f47b91" : c.color,
+                            }}
+                          />
+                        </div>
+                        <div className="budget-foot">
+                          <span>
+                            {limit
+                              ? ratio > 1
+                                ? `${money(spent - limit)} acima`
+                                : `${money(limit - spent)} disponíveis`
+                              : "Defina um limite mensal"}
+                          </span>
+                          <button
+                            onClick={() => showModal("budget")}
+                            aria-label={`Editar limite de ${c.name}`}
+                          >
+                            Ajustar <ArrowRight size={13} />
+                          </button>
+                        </div>
+                      </section>
+                    );
+                  })}
+              </div>
+            </>
+          )}
+          {page === "categories" && (
+            <div className="category-grid">
+              <section className="panel">
+                <div className="panel-heading">
+                  <div>
+                    <h2>Suas categorias</h2>
+                    <p>Uma organização que faz sentido para vocês</p>
+                  </div>
+                  <Tags size={19} />
+                </div>
+                <div className="category-list">
+                  {state.categories.map((c) => {
+                    const Icon = categoryIcons[c.id] ?? Tags;
+                    return (
+                      <div key={c.id}>
+                        <span
+                          className="transaction-icon"
+                          style={{ color: c.color, background: c.color + "15" }}
+                        >
+                          <Icon size={18} />
+                        </span>
+                        <strong>{c.name}</strong>
+                        <span className="muted">
+                          {
+                            state.transactions.filter(
+                              (t) => t.category === c.id,
+                            ).length
+                          }{" "}
+                          lançamentos
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+              <section className="panel">
+                <div className="panel-heading">
+                  <div>
+                    <h2>Categorização automática</h2>
+                    <p>Primeira regra correspondente, de cima para baixo</p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => showModal("rule")}
+                  >
+                    <Plus size={14} />
+                    Nova regra
+                  </Button>
+                </div>
+                <div className="rules-list">
+                  {state.rules.map((r) => (
+                    <div key={r.id}>
+                      <span className="rule-icon">
+                        <Sparkles size={16} />
+                      </span>
+                      <div>
+                        <small>Quando a descrição contém</small>
+                        <strong>“{r.keyword}”</strong>
+                      </div>
+                      <ArrowRight size={16} />
+                      <span className="category-pill">
+                        {
+                          state.categories.find((c) => c.id === r.category)
+                            ?.name
+                        }
+                      </span>
+                    </div>
+                  ))}
+                  {!state.rules.length && (
+                    <p className="muted">Crie sua primeira regra.</p>
+                  )}
+                </div>
+                <div className="inline-note">
+                  <Info size={15} />
+                  As regras se aplicam às próximas importações. Você pode
+                  ajustar a categoria na prévia.
+                </div>
+              </section>
+            </div>
+          )}
+          {page === "insights" && (
+            <>
+              <div className="insights-intro">
+                <span className="insight-orb">
+                  <Sparkles size={28} />
+                </span>
+                <div>
+                  <h2>Seus números têm algo a dizer.</h2>
+                  <p>
+                    Leituras simples dos seus dados para ajudar a planejar o
+                    próximo mês.
+                  </p>
+                </div>
+                <span className="subtle-chip">
+                  Análise por regras · sem IA externa
+                </span>
+              </div>
+              <div className="insights-grid">
+                {insightCards.map((c) => (
+                  <section
+                    className={`panel full-insight ${c.color}`}
+                    key={c.label}
+                  >
+                    <span className="insight-card-icon">
+                      <c.icon size={23} />
+                    </span>
+                    <div className="eyebrow">{c.label}</div>
+                    <h2>{c.title}</h2>
+                    <p>{c.text}</p>
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        go(c.color === "amber" ? "budgets" : "transactions")
+                      }
+                    >
+                      {c.color === "amber"
+                        ? "Revisar orçamentos"
+                        : "Explorar lançamentos"}
+                      <ArrowRight size={14} />
+                    </Button>
+                  </section>
+                ))}
+              </div>
+              <div className="inline-note">
+                <Info size={16} />
+                As sugestões usam somente os lançamentos visíveis e não
+                consideram saldo bancário inicial, investimentos ou compromissos
+                futuros.
+              </div>
+            </>
+          )}
+          {page === "planning" && (
+            <PlanningTools
+              state={state}
+              month={month}
+              save={(planning) =>
+                mutate({ action: "planning", planning }, (s) => ({
+                  ...s,
+                  planning,
+                }))
+              }
+              add={(transactions) =>
+                mutate({ action: "transactions", transactions }, (s) => ({
+                  ...s,
+                  transactions: [...s.transactions, ...transactions],
+                }))
+              }
+            />
+          )}
+          {page === "workspace" && (
+            <AdvancedTools
+              state={state}
+              month={month}
+              privateMode={mode === "private"}
+              mutate={mutate}
+            />
+          )}
+          {page === "settings" && (
+            <div className="settings-grid">
+              <SecurityTools
+                state={state}
+                privateMode={mode === "private"}
+                restore={(backup) =>
+                  mutate({ action: "backup", state: backup }, (current) => ({
+                    ...current,
+                    categories: [
+                      ...current.categories,
+                      ...backup.categories.filter(
+                        (c) => !current.categories.some((e) => e.id === c.id),
+                      ),
+                    ],
+                    rules: [
+                      ...backup.rules,
+                      ...current.rules.filter(
+                        (r) => !backup.rules.some((i) => i.id === r.id),
+                      ),
+                    ],
+                    budgets: { ...current.budgets, ...backup.budgets },
+                    planning: backup.planning ?? current.planning,
+                    transactions: [
+                      ...current.transactions,
+                      ...deduplicate(backup.transactions, current.transactions)
+                        .fresh,
+                    ],
+                  }))
+                }
+              />
+              <section className="panel settings-card">
+                <span className="settings-icon">
+                  <Users size={24} />
+                </span>
+                <h2>Uma casa. Dois acessos.</h2>
+                <p>
+                  Cada pessoa tem sua própria conta. Lançamentos pessoais são
+                  visíveis apenas para quem os criou; os compartilhados aparecem
+                  para os dois.
+                </p>
+                <div className="settings-row">
+                  <span>Ambiente atual</span>
+                  <strong>
+                    {mode === "local" ? "Neste navegador" : "Conta privada"}
+                  </strong>
+                </div>
+                <div className="settings-row">
+                  <span>Participantes da casa</span>
+                  <strong>Até 2 pessoas</strong>
+                </div>
+                <div className="settings-row">
+                  <span>Cadastro público</span>
+                  <strong>Desativado</strong>
+                </div>
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() =>
+                    mode === "local" ? showModal("login") : logout()
+                  }
+                >
+                  {mode === "local" ? (
+                    <LockKeyhole size={15} />
+                  ) : (
+                    <LogOut size={15} />
+                  )}{" "}
+                  {mode === "local"
+                    ? "Acessar espaço privado"
+                    : "Encerrar sessão"}
+                </Button>
+              </section>
+              <section className="panel settings-card">
+                <span className="settings-icon">
+                  <ShieldCheck size={24} />
+                </span>
+                <h2>Clareza também na privacidade.</h2>
+                <p>
+                  {mode === "local"
+                    ? "Os dados importados no espaço local ficam somente neste navegador e não são sincronizados entre os dois acessos. Para sincronizar a casa, use o espaço privado."
+                    : "Seus dados são armazenados no banco do servidor e protegidos por sessão e verificação de acesso."}
+                </p>
+                <div className="settings-row">
+                  <span>Conexão com bancos</span>
+                  <strong>Não configurada</strong>
+                </div>
+                <div className="settings-row">
+                  <span>Open Finance</span>
+                  <strong>Integração futura</strong>
+                </div>
+                <div className="settings-row">
+                  <span>Exportação</span>
+                  <strong>CSV disponível</strong>
+                </div>
+                {mode === "local" && (
+                  <Button variant="outline" onClick={() => showModal("reset")}>
+                    <RotateCcw size={15} />
+                    Limpar dados locais
+                  </Button>
+                )}
+              </section>
+            </div>
+          )}
+          <MobileTools
+            state={state}
+            onQuickAdd={modal ? undefined : () => showModal("transaction")}
+          />
+          <footer className="footer">
+            <span>
+              <span className="footer-logo">n↗</span> NEXO Finance <i /> Clareza
+              para construir juntos.
+            </span>
+            <span>
+              <ShieldCheck size={12} />
+              {mode === "local"
+                ? "Dados neste navegador · nenhum banco conectado"
+                : "Espaço privado · nenhum banco conectado"}
+            </span>
+          </footer>
+        </main>
+      </div>
+      {toast && (
+        <div role="status" className="toast">
+          <CheckCircle2 size={18} />
+          {toast}
+          {undo && toast === "Lançamento excluído." && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              onClick={async () => {
+                const tx = undo;
+                if (
+                  await mutate({ action: "restore", id: tx.id }, (s) => ({
+                    ...s,
+                    transactions: [...s.transactions, tx],
+                  }))
+                ) {
+                  setUndo(null);
+                  setToast("Exclusão desfeita.");
+                }
+              }}
+            >
+              Desfazer
+            </Button>
+          )}
+          <button aria-label="Dispensar aviso" onClick={() => setToast("")}>
+            <X size={15} />
+          </button>
+        </div>
+      )}
+      {modal && (
+        <Dialog
+          title={
+            modal === "transaction"
+              ? "Nova transação"
+              : modal === "login"
+                ? "Bem-vindo ao seu espaço."
+                : modal === "category"
+                  ? "Nova categoria"
+                  : modal === "budget"
+                    ? "Definir limite mensal"
+                    : modal === "rule"
+                      ? "Uma regra, menos trabalho."
+                      : "Limpar dados locais"
+          }
+          onClose={() => {
+            if (!busy) setModal(null);
+          }}
+        >
+          {error && (
+            <p className="error-message" role="alert">
+              {error}
+            </p>
+          )}
+          {modal === "transaction" && (
+            <form onSubmit={addTransaction}>
+              <div className="form-grid">
+                <label>
+                  Descrição
+                  <input
+                    name="description"
+                    maxLength={200}
+                    placeholder="Ex.: Mercado da semana"
+                    required
+                  />
+                </label>
+                <label>
+                  Valor (R$)
+                  <input
+                    name="amount"
+                    inputMode="decimal"
+                    placeholder="0,00"
+                    required
+                  />
+                </label>
+                <label>
+                  Tipo
+                  <select name="type">
+                    <option value="expense">Despesa</option>
+                    <option value="income">Receita</option>
+                    <option value="transfer">Transferência de saída</option>
+                    <option value="card_payment">Pagamento de fatura</option>
+                  </select>
+                </label>
+                <label>
+                  Data
+                  <input
+                    type="date"
+                    name="date"
+                    defaultValue={`${month}-23`}
+                    required
+                  />
+                </label>
+                {categorySelect()}
+                <label>
+                  Visibilidade
+                  <select name="owner">
+                    <option value="shared">Compartilhado</option>
+                    <option value="me">Pessoal</option>
+                  </select>
+                </label>
+              </div>
+              <Button className="form-submit" disabled={busy}>
+                Salvar transação <Check size={16} />
+              </Button>
+            </form>
+          )}
+          {modal === "login" && (
+            <>
+              <p className="modal-description">
+                Um lugar privado para você e seu cônjuge. Entre com um dos dois
+                acessos configurados para a casa.
+              </p>
+              {session ? (
+                <div className="session-card">
+                  <ShieldCheck size={24} />
+                  <p>
+                    Sessão ativa como <strong>{session.user.email}</strong>.
+                  </p>
+                  <Button disabled={busy} onClick={enterPrivate}>
+                    Entrar no espaço privado <ArrowRight size={15} />
+                  </Button>
+                </div>
+              ) : (
+                <form onSubmit={login}>
+                  <label>
+                    E-mail
+                    <input
+                      type="email"
+                      name="email"
+                      placeholder="seu@email.com"
+                      autoComplete="email"
+                      required
+                    />
+                  </label>
+                  <label>
+                    Senha
+                    <input
+                      type="password"
+                      name="password"
+                      minLength={12}
+                      autoComplete="current-password"
+                      required
+                    />
+                  </label>
+                  <Button className="form-submit" disabled={busy}>
+                    {busy ? (
+                      <LoaderCircle size={16} className="spin" />
+                    ) : (
+                      <LockKeyhole size={16} />
+                    )}
+                    Entrar com segurança
+                  </Button>
+                </form>
+              )}
+              <div className="inline-note">
+                <Info size={16} />
+                Os acessos privados precisam ser criados na configuração local
+                do projeto. Você já pode importar arquivos no espaço local.
+              </div>
+            </>
+          )}
+          {modal === "category" && (
+            <form onSubmit={saveCategory}>
+              <label>
+                Nome da categoria
+                <input
+                  name="name"
+                  maxLength={50}
+                  required
+                  placeholder="Ex.: Educação"
+                />
+              </label>
+              <label>
+                Cor
+                <input type="color" name="color" defaultValue="#22d3c5" />
+              </label>
+              <Button className="form-submit" disabled={busy}>
+                Criar categoria <Plus size={16} />
+              </Button>
+            </form>
+          )}
+          {modal === "budget" && (
+            <form onSubmit={saveBudget}>
+              <p className="modal-description">
+                O limite se repete mensalmente e considera somente as despesas
+                compartilhadas da categoria.
+              </p>
+              {categorySelect()}
+              <label>
+                Limite mensal (R$)
+                <input
+                  name="amount"
+                  inputMode="decimal"
+                  placeholder="Ex.: 1500,00"
+                  required
+                />
+              </label>
+              <Button className="form-submit" disabled={busy}>
+                Salvar limite <Check size={16} />
+              </Button>
+            </form>
+          )}
+          {modal === "rule" && (
+            <form onSubmit={saveRule}>
+              <label>
+                Se a descrição contém
+                <input
+                  name="keyword"
+                  maxLength={80}
+                  placeholder="Ex.: mercado"
+                  required
+                />
+              </label>
+              {categorySelect()}
+              <p className="modal-description">
+                A nova regra terá prioridade nas próximas importações.
+                Maiúsculas e acentos não fazem diferença.
+              </p>
+              <Button className="form-submit" disabled={busy}>
+                Criar regra <Sparkles size={16} />
+              </Button>
+            </form>
+          )}
+          {modal === "reset" && (
+            <>
+              <p className="modal-description">
+                Isso remove os lançamentos e orçamentos deste navegador e volta
+                às categorias básicas. Os dados e acessos do espaço privado são
+                preservados.
+              </p>
+              <Button
+                className="form-submit"
+                onClick={() => {
+                  setState(emptyState());
+                  setMonth(currentMonth());
+                  setPreview(null);
+                  setPendingSheet(null);
+                  setModal(null);
+                  setToast(
+                    "Dados locais removidos. Pronto para uma nova importação.",
+                  );
+                }}
+              >
+                Limpar e começar vazio <RotateCcw size={16} />
+              </Button>
+            </>
+          )}
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  hint,
+  icon,
+  accent = false,
+  tone = "cyan",
+}: {
+  label: string;
+  value: string;
+  hint: string;
+  icon: ReactNode;
+  accent?: boolean;
+  tone?: string;
+}) {
+  return (
+    <section className={cn("panel stat-card", accent && "stat-accent")}>
+      <div className="stat-top">
+        <span>{label}</span>
+        <span className={`stat-icon ${tone}`}>{icon}</span>
+      </div>
+      <strong className="stat-value">{value}</strong>
+      <span className="stat-hint">
+        {accent ? (
+          <span className="status-dot" />
+        ) : (
+          <span className={`stat-tiny-dot ${tone}`} />
+        )}{" "}
+        {hint}
+      </span>
+      {accent && (
+        <svg className="stat-sparkline" viewBox="0 0 150 40" aria-hidden="true">
+          <path
+            d="M0 38 L15 30 L30 34 L45 18 L60 24 L75 20 L90 25 L110 10 L128 14 L150 0"
+            fill="none"
+            stroke="#26d5c5"
+            strokeWidth="2"
+          />
+        </svg>
+      )}
+    </section>
+  );
+}

@@ -1,0 +1,133 @@
+import { z } from "zod";
+import { dateSchema, type Transaction } from "./domain";
+const cents = z.number().int().safe().min(0).max(100000000000);
+export const planningSchema = z.object({
+  incomes: z.tuple([cents, cents]),
+  expectedIncome: cents.optional(),
+  goals: z
+    .array(
+      z.object({
+        id: z.string().max(100),
+        name: z.string().trim().min(1).max(80),
+        target: cents.refine((v) => v > 0),
+        saved: cents,
+        deadline: dateSchema,
+      }),
+    )
+    .max(100),
+  bills: z
+    .array(
+      z.object({
+        id: z.string().max(100),
+        name: z.string().trim().min(1).max(80),
+        amount: cents.refine((v) => v > 0),
+        day: z.number().int().min(1).max(31),
+        paidMonths: z
+          .array(z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/))
+          .max(1200),
+      }),
+    )
+    .max(100),
+  cards: z
+    .array(
+      z.object({
+        id: z.string().max(100),
+        name: z.string().trim().min(1).max(80),
+        closingDay: z.number().int().min(1).max(31),
+        dueDay: z.number().int().min(1).max(31),
+        limit: cents,
+      }),
+    )
+    .max(20),
+});
+export type Planning = z.infer<typeof planningSchema>;
+export const emptyPlanning = (): Planning => ({
+  incomes: [0, 0],
+  goals: [],
+  bills: [],
+  cards: [],
+});
+export function addMonths(date: string, count: number) {
+  const [year, month, day] = date.split("-").map(Number);
+  const first = new Date(Date.UTC(year, month - 1 + count, 1, 12));
+  const last = new Date(
+    Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  first.setUTCDate(Math.min(day, last));
+  return first.toISOString().slice(0, 10);
+}
+export function statementMonth(date: string, closingDay: number) {
+  return (Number(date.slice(8)) > closingDay ? addMonths(date, 1) : date).slice(
+    0,
+    7,
+  );
+}
+export function cardInstallments(
+  base: Transaction,
+  count: number,
+  closingDay: number,
+): Transaction[] {
+  if (
+    !Number.isInteger(count) ||
+    count < 1 ||
+    count > 48 ||
+    base.amount >= 0 ||
+    Math.abs(base.amount) < count
+  )
+    throw Error("Parcelamento inválido.");
+  const total = -base.amount,
+    each = Math.floor(total / count),
+    remainder = total % count;
+  return Array.from({ length: count }, (_, i) => {
+    const date = addMonths(base.date, i);
+    return {
+      ...base,
+      id: crypto.randomUUID(),
+      date,
+      description: `${base.description} (${i + 1}/${count})`,
+      amount: -(each + (i < remainder ? 1 : 0)),
+      kind: "card_purchase",
+      installment: i + 1,
+      installments: count,
+      statementMonth: statementMonth(date, closingDay),
+    };
+  });
+}
+export function proportionalSplit(
+  amount: number,
+  incomes: [number, number],
+): [number, number] {
+  const sum = incomes[0] + incomes[1];
+  const first = sum
+    ? Math.round((amount * incomes[0]) / sum)
+    : Math.round(amount / 2);
+  return [first, amount - first];
+}
+export function invoice(
+  txs: Transaction[],
+  cardId: string,
+  month: string,
+  closingDay: number,
+) {
+  const purchases = Math.abs(
+    txs
+      .filter(
+        (t) =>
+          t.cardId === cardId &&
+          t.kind === "card_purchase" &&
+          (t.statementMonth ?? statementMonth(t.date, closingDay)) === month,
+      )
+      .reduce((sum, t) => sum + t.amount, 0),
+  );
+  const paid = Math.abs(
+    txs
+      .filter(
+        (t) =>
+          t.cardId === cardId &&
+          t.kind === "card_payment" &&
+          (t.statementMonth ?? t.date.slice(0, 7)) === month,
+      )
+      .reduce((sum, t) => sum + t.amount, 0),
+  );
+  return { purchases, paid, outstanding: Math.max(0, purchases - paid) };
+}
