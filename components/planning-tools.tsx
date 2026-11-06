@@ -90,7 +90,10 @@ export default function PlanningTools({
           card.closingDay,
         );
         if (!name) throw Error("Informe a descrição.");
-        success = await add(rows);
+        // Typed on purpose: identical or previously deleted purchases must not make the save a no-op.
+        success = await add(
+          rows.map((row) => ({ ...row, externalId: `manual:${row.id}` })),
+        );
       } else success = await save(planningSchema.parse(next));
       if (success) {
         form.reset();
@@ -361,6 +364,7 @@ export default function PlanningTools({
                         kind: "card_payment",
                         cardId: c.id,
                         statementMonth: month,
+                        externalId: `manual:${crypto.randomUUID()}`,
                       },
                     ]);
                   } catch {

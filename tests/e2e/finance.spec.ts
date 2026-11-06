@@ -125,7 +125,7 @@ test("mobile sem overflow e API privada rejeita acesso anônimo", async ({
     ),
   ).toBeTruthy();
 });
-test("modo local: alterna a visibilidade sem novo lançamento e recusa duplicata", async ({
+test("modo local: alterna a visibilidade sem novo lançamento", async ({
   page,
 }) => {
   await page.goto("/");
@@ -134,6 +134,9 @@ test("modo local: alterna a visibilidade sem novo lançamento e recusa duplicata
       .getByRole("button", { name: "Nova transação", exact: true })
       .click();
     const d = page.getByRole("dialog");
+    await expect(d.getByLabel("Data")).toHaveValue(
+      new Date().toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" }),
+    );
     await d.getByLabel("Descrição", { exact: true }).fill(description);
     await d.getByLabel("Valor (R$)").fill("10,00");
     await d.getByLabel("Visibilidade").selectOption(owner);
@@ -162,13 +165,6 @@ test("modo local: alterna a visibilidade sem novo lançamento e recusa duplicata
       name: "Assinatura teste: compartilhado. Tornar pessoal",
     }),
   ).toBeVisible();
-  await add("Assinatura teste", "me");
-  await page
-    .getByRole("button", {
-      name: "Assinatura teste: pessoal. Tornar compartilhado",
-    })
-    .click();
-  await expect(page.getByText("Já existe um lançamento igual")).toBeVisible();
 });
 test("login real, persistência privada, isolamento entre os dois membros e origem", async ({
   page,
@@ -200,6 +196,26 @@ test("login real, persistência privada, isolamento entre os dois membros e orig
   await add("Despesa da casa", "shared");
   const before = await (await page.request.get("/api/finance")).json();
   expect(before.transactions).toHaveLength(2);
+  // A typed entry is saved even when identical to an active or a deleted one.
+  const descriptions = async () =>
+    (await (await page.request.get("/api/finance")).json()).transactions
+      .map((t: { description: string }) => t.description)
+      .filter((d: string) => d === "Gasto repetido");
+  await add("Gasto repetido", "shared");
+  await add("Gasto repetido", "shared");
+  await expect.poll(descriptions).toHaveLength(2);
+  await page.getByRole("button", { name: "Transações", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Excluir Gasto repetido" })
+    .first()
+    .click();
+  await expect.poll(descriptions).toHaveLength(1);
+  await page.getByRole("button", { name: "Excluir Gasto repetido" }).click();
+  await expect.poll(descriptions).toHaveLength(0);
+  await add("Gasto repetido", "shared");
+  await expect.poll(descriptions).toHaveLength(1);
+  await page.getByRole("button", { name: "Excluir Gasto repetido" }).click();
+  await expect.poll(descriptions).toHaveLength(0);
   const personal = before.transactions.find(
     (t: { description: string }) => t.description === "Só pessoa A",
   );

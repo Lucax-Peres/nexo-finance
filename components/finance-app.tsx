@@ -118,10 +118,9 @@ const categoryIcons: Record<string, typeof House> = {
   leisure: Sparkles,
 };
 const storageKey = "nexo-local-v1";
-const currentMonth = () =>
-  new Date()
-    .toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" })
-    .slice(0, 7);
+const currentDate = () =>
+  new Date().toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" });
+const currentMonth = () => currentDate().slice(0, 7);
 type Preview = {
   rows: Transaction[];
   name: string;
@@ -735,13 +734,25 @@ export default function FinanceApp({
         category: f.get("category"),
         owner: f.get("owner"),
         account: "Conta principal",
+        // Typed on purpose: identical or previously deleted entries must not make the save a no-op.
+        externalId: `manual:${crypto.randomUUID()}`,
       });
-      if (
-        await mutate({ action: "transactions", transactions: [tx] }, (s) => ({
+      let inserted: number | undefined;
+      const saved = await mutate(
+        { action: "transactions", transactions: [tx] },
+        (s) => ({
           ...s,
           transactions: [...s.transactions, tx],
-        }))
-      ) {
+        }),
+        (result) => {
+          inserted = result.inserted;
+        },
+      );
+      if (saved && inserted === 0) {
+        setError("O lançamento não foi salvo. Tente novamente.");
+        return;
+      }
+      if (saved) {
         setModal(null);
         setMonth(tx.date.slice(0, 7));
         setToast("Lançamento adicionado.");
@@ -2714,7 +2725,9 @@ export default function FinanceApp({
                   <input
                     type="date"
                     name="date"
-                    defaultValue={`${month}-23`}
+                    defaultValue={
+                      month === currentMonth() ? currentDate() : `${month}-01`
+                    }
                     required
                   />
                 </label>

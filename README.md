@@ -31,7 +31,7 @@ Ative o autenticador em Configurações, guarde os códigos de recuperação e c
 - CSV, Excel/XLSX e OFX com prévia, validação, categorias e deduplicação no navegador e no banco.
 - Exportação CSV/Excel com valores numéricos, IDs bancários e metadados de cartão/parcelas.
 - Categorias, regras por palavra-chave e edição em lote com opção de aprender uma regra para as próximas importações.
-- Exclusão recuperável pelo botão Desfazer; no servidor o registro fica desativado e a chave de duplicação é preservada. Reimportar não desfaz uma exclusão.
+- Exclusão recuperável pelo botão Desfazer; no servidor o registro fica desativado e a chave de duplicação é preservada. Reimportar não desfaz uma exclusão. Lançamentos digitados são sempre salvos, mesmo que sejam iguais a outro ativo ou excluído.
 - Transferências e pagamentos de fatura fora das receitas/despesas. Marque o tratamento ao cadastrar ou editar em lote; não há conciliação bancária automática.
 - Cartões por apelido, fechamento, vencimento, faturas por ciclo e parcelas com distribuição exata dos centavos. No fechamento, compras do próprio dia ficam no ciclo atual; compras posteriores passam ao seguinte. O vencimento informado é no mês seguinte ao ciclo. Valores consideram apenas os lançamentos visíveis.
 - Limites mensais de despesas compartilhadas; avisos no app a partir de 80% do orçamento.
