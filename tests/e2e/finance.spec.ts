@@ -125,6 +125,51 @@ test("mobile sem overflow e API privada rejeita acesso anônimo", async ({
     ),
   ).toBeTruthy();
 });
+test("modo local: alterna a visibilidade sem novo lançamento e recusa duplicata", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const add = async (description: string, owner: string) => {
+    await page
+      .getByRole("button", { name: "Nova transação", exact: true })
+      .click();
+    const d = page.getByRole("dialog");
+    await d.getByLabel("Descrição", { exact: true }).fill(description);
+    await d.getByLabel("Valor (R$)").fill("10,00");
+    await d.getByLabel("Visibilidade").selectOption(owner);
+    await d.getByRole("button", { name: "Salvar transação" }).click();
+    await expect(d).not.toBeVisible();
+  };
+  await add("Assinatura teste", "me");
+  await page.getByRole("button", { name: "Transações", exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: "Assinatura teste: pessoal. Tornar compartilhado",
+    })
+    .click();
+  await expect(
+    page.getByRole("button", {
+      name: "Assinatura teste: compartilhado. Tornar pessoal",
+    }),
+  ).toBeVisible();
+  await expect(page.getByText("Assinatura teste", { exact: true })).toHaveCount(
+    1,
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Transações", exact: true }).click();
+  await expect(
+    page.getByRole("button", {
+      name: "Assinatura teste: compartilhado. Tornar pessoal",
+    }),
+  ).toBeVisible();
+  await add("Assinatura teste", "me");
+  await page
+    .getByRole("button", {
+      name: "Assinatura teste: pessoal. Tornar compartilhado",
+    })
+    .click();
+  await expect(page.getByText("Já existe um lançamento igual")).toBeVisible();
+});
 test("login real, persistência privada, isolamento entre os dois membros e origem", async ({
   page,
   browser,
@@ -191,6 +236,35 @@ test("login real, persistência privada, isolamento entre os dois membros e orig
       })
     ).status(),
   ).toBe(403);
+  const seenByOther = async () =>
+    (await (await second.request.get("/api/finance")).json()).transactions.map(
+      (t: { description: string }) => t.description,
+    );
+  await page.getByRole("button", { name: "Transações", exact: true }).click();
+  const makeShared = page.getByRole("button", {
+    name: "Só pessoa A: pessoal. Tornar compartilhado",
+  });
+  const makePersonal = page.getByRole("button", {
+    name: "Só pessoa A: compartilhado. Tornar pessoal",
+  });
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await makeShared.click();
+  await expect(makeShared).toBeEnabled();
+  expect(await seenByOther()).toEqual(["Despesa da casa"]);
+  page.once("dialog", (dialog) => {
+    expect(dialog.message()).toContain("passará a ver");
+    return dialog.accept();
+  });
+  await makeShared.click();
+  await expect(makePersonal).toBeVisible();
+  expect((await seenByOther()).sort()).toEqual([
+    "Despesa da casa",
+    "Só pessoa A",
+  ]);
+  page.once("dialog", (dialog) => dialog.accept());
+  await makePersonal.click();
+  await expect(makeShared).toBeVisible();
+  expect(await seenByOther()).toEqual(["Despesa da casa"]);
   expect(
     (
       await request.post("/api/auth/sign-up/email", {

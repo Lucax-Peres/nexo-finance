@@ -64,6 +64,7 @@ import {
   demoState,
   emptyState,
   deduplicate,
+  fingerprint,
   summarize,
   transactionSchema,
   type Transaction,
@@ -390,6 +391,49 @@ export default function FinanceApp({
     } finally {
       setBusy(false);
     }
+  }
+  async function changeVisibility(t: Transaction) {
+    const owner = t.owner === "shared" ? "me" : "shared";
+    if (t.reconciliationId) {
+      setError(
+        "Este lançamento faz parte de uma transferência conciliada e precisa manter a mesma visibilidade do par.",
+      );
+      return;
+    }
+    if (
+      mode === "local" &&
+      state.transactions.some(
+        (x) =>
+          x.id !== t.id && fingerprint(x) === fingerprint({ ...t, owner }),
+      )
+    ) {
+      setError(
+        "Já existe um lançamento igual com essa visibilidade. Exclua um deles antes de continuar.",
+      );
+      return;
+    }
+    if (
+      mode !== "local" &&
+      !window.confirm(
+        owner === "shared"
+          ? `Compartilhar "${t.description}"? O outro membro da casa passará a ver este lançamento.`
+          : `Tornar "${t.description}" pessoal? O outro membro da casa deixará de ver este lançamento.`,
+      )
+    )
+      return;
+    if (
+      await mutate({ action: "visibility", id: t.id, owner }, (s) => ({
+        ...s,
+        transactions: s.transactions.map((x) =>
+          x.id === t.id ? { ...x, owner } : x,
+        ),
+      }))
+    )
+      setToast(
+        owner === "shared"
+          ? "Lançamento agora é compartilhado."
+          : "Lançamento agora é pessoal.",
+      );
   }
   async function enterPrivate() {
     setBusy(true);
@@ -866,19 +910,45 @@ export default function FinanceApp({
                     </span>
                   </td>
                   <td>
-                    <span
-                      className={cn(
-                        "owner-pill",
-                        t.owner === "shared" && "shared",
-                      )}
-                    >
-                      {t.owner === "shared" ? (
-                        <Users size={12} />
-                      ) : (
-                        <span className="tiny-avatar">V</span>
-                      )}
-                      {t.owner === "shared" ? "Compartilhado" : "Pessoal"}
-                    </span>
+                    {limit ? (
+                      <span
+                        className={cn(
+                          "owner-pill",
+                          t.owner === "shared" && "shared",
+                        )}
+                      >
+                        {t.owner === "shared" ? (
+                          <Users size={12} />
+                        ) : (
+                          <span className="tiny-avatar">V</span>
+                        )}
+                        {t.owner === "shared" ? "Compartilhado" : "Pessoal"}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className={cn(
+                          "owner-pill owner-toggle",
+                          t.owner === "shared" && "shared",
+                        )}
+                        title={
+                          t.owner === "shared"
+                            ? "Tornar pessoal"
+                            : "Tornar compartilhado"
+                        }
+                        aria-label={`${t.description}: ${t.owner === "shared" ? "compartilhado. Tornar pessoal" : "pessoal. Tornar compartilhado"}`}
+                        disabled={busy}
+                        onClick={() => changeVisibility(t)}
+                      >
+                        {t.owner === "shared" ? (
+                          <Users size={12} />
+                        ) : (
+                          <span className="tiny-avatar">V</span>
+                        )}
+                        {t.owner === "shared" ? "Compartilhado" : "Pessoal"}
+                        <ArrowLeftRight size={10} aria-hidden="true" />
+                      </button>
+                    )}
                   </td>
                   <td className="muted">
                     {t.date.slice(8, 10)}/{t.date.slice(5, 7)}

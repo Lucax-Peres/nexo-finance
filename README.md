@@ -27,7 +27,7 @@ Ative o autenticador em Configurações, guarde os códigos de recuperação e c
 ## Recursos
 
 - Painel responsivo, receitas/despesas, resultado do período, gráficos, filtros e insights calculados sem IA externa.
-- Transações pessoais visíveis apenas ao autor; compartilhadas para ambos.
+- Transações pessoais visíveis apenas ao autor; compartilhadas para ambos. A visibilidade pode ser alterada na lista de Transações, sem excluir o lançamento, e a mudança fica no histórico.
 - CSV, Excel/XLSX e OFX com prévia, validação, categorias e deduplicação no navegador e no banco.
 - Exportação CSV/Excel com valores numéricos, IDs bancários e metadados de cartão/parcelas.
 - Categorias, regras por palavra-chave e edição em lote com opção de aprender uma regra para as próximas importações.

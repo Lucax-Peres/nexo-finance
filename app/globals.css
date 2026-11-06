@@ -1063,6 +1063,23 @@ tbody tr:hover {
 .owner-pill.shared {
   color: #8fb7b3;
 }
+.owner-toggle {
+  margin: -4px -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+.owner-toggle:hover:not(:disabled) {
+  background: #1c2c3b;
+  color: #d7e3ef;
+}
+.owner-toggle:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
 .tiny-avatar {
   display: inline-grid;
   place-items: center;

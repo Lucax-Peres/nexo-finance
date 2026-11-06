@@ -757,6 +757,7 @@ export default function AdvancedTools({
                           transactions: "Importação ou cadastro",
                           bulk: "Edição em lote",
                           delete: "Exclusão",
+                          visibility: "Visibilidade alterada",
                           restore: "Restaurado",
                           planning: "Planejamento",
                           payer: "Pagador atribuído",
