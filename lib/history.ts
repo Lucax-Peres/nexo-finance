@@ -1,5 +1,10 @@
 import { query, execute, type Connection } from "./db";
-import { readStateWithIds, saveSettings, type Membership } from "./store";
+import {
+  readStateWithIds,
+  saveSettings,
+  setTransactionOwner,
+  type Membership,
+} from "./store";
 import type { State, Transaction } from "./domain";
 export class HistoryConflict extends Error {}
 export function settingsOf(state: State) {
@@ -197,7 +202,18 @@ export async function undoHistory(
     }
     for (const entry of change.changes) {
       const tx = (entry.after ?? entry.before)!;
-      if (entry.before)
+      if (entry.before && entry.after && entry.before.owner !== entry.after.owner) {
+        const restored = await setTransactionOwner(
+          member,
+          entry.before,
+          entry.before.owner === "shared" ? "shared" : "me",
+          connection,
+        );
+        if (!restored)
+          throw new HistoryConflict(
+            "Já existe um lançamento igual com a visibilidade anterior. O lote não foi revertido.",
+          );
+      } else if (entry.before)
         await execute(
           "UPDATE finance_transaction SET payload=?,deleted_at=0 WHERE id=? AND household_id=? AND (owner_id IS NULL OR owner_id=?)",
           [

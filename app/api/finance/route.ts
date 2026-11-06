@@ -8,6 +8,7 @@ import {
   savePreferences,
   restoreTransactions,
   restoreConfiguration,
+  setTransactionOwner,
 } from "@/lib/store";
 import {
   categorySchema,
@@ -89,6 +90,11 @@ const mutation = z.discriminatedUnion("action", [
       .array(transactionSchema.extend({ owner: z.enum(["me", "shared"]) }))
       .min(1)
       .max(5000),
+  }),
+  z.object({
+    action: z.literal("visibility"),
+    id: z.string().max(100),
+    owner: z.enum(["me", "shared"]),
   }),
   z.object({ action: z.literal("delete"), id: z.string().max(100) }),
   z.object({ action: z.literal("restore"), id: z.string().max(100) }),
@@ -337,6 +343,27 @@ export async function POST(req: Request) {
           body.transactions,
           connection,
         );
+      } else if (body.action === "visibility") {
+        const tx = state.transactions.find((t) => t.id === body.id);
+        if (!tx) return json({ error: "Lançamento não encontrado." }, 404);
+        if (tx.owner !== body.owner) {
+          if (tx.reconciliationId)
+            return json(
+              {
+                error:
+                  "Este lançamento faz parte de uma transferência conciliada e precisa manter a mesma visibilidade do par.",
+              },
+              400,
+            );
+          if (!(await setTransactionOwner(member, tx, body.owner, connection)))
+            return json(
+              {
+                error:
+                  "Já existe um lançamento igual com essa visibilidade. Exclua um deles antes de continuar.",
+              },
+              409,
+            );
+        }
       } else if (body.action === "delete" || body.action === "restore")
         await setDeleted(member, body.id, body.action === "delete", connection);
       else {

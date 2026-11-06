@@ -63,6 +63,21 @@ test("API: autenticação, privacidade, persistência, deduplicação e logout r
     data: { action: "transactions", transactions: [tx] },
   });
   expect((await duplicate.json()).inserted).toBe(0);
+  const changeOwner = (client: typeof a, owner: string) =>
+    client.post("/api/finance", {
+      data: { action: "visibility", id: personal.id, owner },
+    });
+  const visibleToB = async () =>
+    (await (await b.get("/api/finance")).json()).transactions.length;
+  expect((await changeOwner(b, "shared")).status()).toBe(404);
+  expect(await visibleToB()).toBe(1);
+  expect((await changeOwner(a, "partner")).status()).toBe(400);
+  const madeShared = await changeOwner(a, "shared");
+  expect(madeShared.status(), await madeShared.text()).toBe(200);
+  expect(await visibleToB()).toBe(2);
+  const madePersonal = await changeOwner(a, "me");
+  expect(madePersonal.status(), await madePersonal.text()).toBe(200);
+  expect(await visibleToB()).toBe(1);
   const settings = await a.post("/api/finance", {
     data: { action: "budget", category: "food", amount: 50000 },
   });

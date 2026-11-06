@@ -64,6 +64,46 @@ export async function readStateWithIds(
   };
 }
 export const readState = readStateWithIds;
+const identityKey = (tx: Transaction, ownerId: string | null) =>
+  fingerprint({ ...tx, owner: "me" }) + `:${ownerId ?? "shared"}`;
+// Visibility is part of the deduplication identity, so owner_id and fingerprint change together.
+// Returns false, without writing, when an active identical entry already has the target visibility.
+export async function setTransactionOwner(
+  member: Membership,
+  tx: Transaction,
+  owner: "me" | "shared",
+  connection: Connection,
+) {
+  const ownerId = owner === "shared" ? null : member.user_id,
+    key = identityKey(tx, ownerId);
+  const [twin] = await query<{ id: string; deleted_at: number | string }>(
+    "SELECT id,deleted_at FROM finance_transaction WHERE household_id=? AND fingerprint=? AND id<>?",
+    [member.household_id, key, tx.id],
+    connection,
+  );
+  // deleted_at arrives as a string from PostgreSQL BIGINT columns.
+  if (twin && Number(twin.deleted_at) === 0) return false;
+  // A deleted entry must not block the move; it stays restorable under a retired key.
+  if (twin)
+    await execute(
+      "UPDATE finance_transaction SET fingerprint=? WHERE id=? AND household_id=?",
+      [`retired:${twin.id}:${key}`, twin.id, member.household_id],
+      connection,
+    );
+  await execute(
+    "UPDATE finance_transaction SET owner_id=?,fingerprint=?,payload=? WHERE id=? AND household_id=? AND deleted_at=0 AND (owner_id IS NULL OR owner_id=?)",
+    [
+      ownerId,
+      key,
+      JSON.stringify({ ...tx, id: undefined, owner }),
+      tx.id,
+      member.household_id,
+      member.user_id,
+    ],
+    connection,
+  );
+  return true;
+}
 export async function insertTransactions(
   member: Membership,
   txs: Transaction[],
@@ -73,7 +113,7 @@ export async function insertTransactions(
     let inserted = 0;
     for (const tx of txs) {
       const owner = tx.owner === "shared" ? null : member.user_id;
-      const key = fingerprint({ ...tx, owner: "me" }) + `:${owner ?? "shared"}`;
+      const key = identityKey(tx, owner);
       const id = crypto.randomUUID();
       const rows = await query<{ id: string }>(
         "INSERT INTO finance_transaction(id,household_id,owner_id,fingerprint,payload) VALUES (?,?,?,?,?) ON CONFLICT(household_id,fingerprint) DO NOTHING RETURNING id",
@@ -150,7 +190,7 @@ export async function restoreTransactions(
   let inserted = 0;
   for (const tx of txs) {
     const owner = tx.owner === "shared" ? null : member.user_id,
-      key = fingerprint({ ...tx, owner: "me" }) + `:${owner ?? "shared"}`;
+      key = identityKey(tx, owner);
     const [existing] = await query<{ id: string }>(
       "SELECT id FROM finance_transaction WHERE household_id=? AND fingerprint=? AND (owner_id IS NULL OR owner_id=?)",
       [member.household_id, key, member.user_id],
