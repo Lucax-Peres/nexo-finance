@@ -766,6 +766,7 @@ export default function AdvancedTools({
                           backup: "Restauração",
                           restoreSnapshot: "Backup automático restaurado",
                           budget: "Orçamento",
+                          resetBudgets: "Orçamentos zerados",
                           category: "Categoria",
                           rule: "Regra",
                           settlement: "Acerto do casal",

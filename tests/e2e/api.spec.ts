@@ -83,6 +83,25 @@ test("API: autenticação, privacidade, persistência, deduplicação e logout r
   });
   expect(settings.status()).toBe(200);
   expect((await (await b.get("/api/finance")).json()).budgets.food).toBe(50000);
+  const transactionsBeforeReset = (await (await a.get("/api/finance")).json())
+    .transactions;
+  const reset = await a.post("/api/finance", {
+    data: { action: "resetBudgets" },
+  });
+  expect(reset.status(), await reset.text()).toBe(200);
+  const afterReset = await (await b.get("/api/finance")).json();
+  expect(afterReset.budgets).toEqual({});
+  expect((await (await a.get("/api/finance")).json()).transactions).toEqual(
+    transactionsBeforeReset,
+  );
+  const resetEntry = (await (await a.get("/api/history")).json()).events.find(
+    (e: { action: string }) => e.action === "resetBudgets",
+  );
+  const undoReset = await a.post("/api/finance", {
+    data: { action: "undoHistory", id: resetEntry.id },
+  });
+  expect(undoReset.status(), await undoReset.text()).toBe(200);
+  expect((await (await b.get("/api/finance")).json()).budgets.food).toBe(50000);
   expect(
     (
       await a.post("/api/finance", {
