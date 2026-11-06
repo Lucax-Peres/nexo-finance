@@ -787,6 +787,24 @@ export default function FinanceApp({
       setToast("Categoria criada.");
     }
   }
+  async function resetBudgets() {
+    if (
+      !window.confirm(
+        mode === "local"
+          ? "Zerar todos os limites mensais? Seus lançamentos não serão alterados. Esta ação não pode ser desfeita."
+          : "Zerar todos os limites mensais da casa? Isso vale também para o outro membro. Seus lançamentos não serão alterados.",
+      )
+    )
+      return;
+    if (
+      await mutate({ action: "resetBudgets" }, (s) => ({ ...s, budgets: {} }))
+    )
+      setToast(
+        mode === "local"
+          ? "Orçamentos zerados."
+          : "Orçamentos zerados. Para reverter, use o histórico da Central NEXO.",
+      );
+  }
   async function saveBudget(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -1267,10 +1285,22 @@ export default function FinanceApp({
                 </>
               )}
               {page === "budgets" && (
-                <Button onClick={() => showModal("budget")}>
-                  <Plus size={16} />
-                  Definir limite
-                </Button>
+                <>
+                  {planned > 0 && (
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      onClick={resetBudgets}
+                    >
+                      <RotateCcw size={15} />
+                      Zerar orçamentos
+                    </Button>
+                  )}
+                  <Button onClick={() => showModal("budget")}>
+                    <Plus size={16} />
+                    Definir limite
+                  </Button>
+                </>
               )}
               {page === "categories" && (
                 <Button onClick={() => showModal("category")}>

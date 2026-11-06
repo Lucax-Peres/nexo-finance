@@ -166,6 +166,36 @@ test("modo local: alterna a visibilidade sem novo lançamento", async ({
     }),
   ).toBeVisible();
 });
+test("modo local: zera os orçamentos só depois de confirmar", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Orçamentos", exact: true }).click();
+  const reset = page.getByRole("button", { name: "Zerar orçamentos" });
+  await expect(reset).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Definir limite", exact: true })
+    .click();
+  await page.getByRole("dialog").getByLabel("Categoria").selectOption("food");
+  await page.getByLabel("Limite mensal (R$)").fill("2200,00");
+  await page.getByRole("button", { name: "Salvar limite" }).click();
+  await expect(page.getByText("de R$ 2.200,00")).toBeVisible();
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await reset.click();
+  await expect(page.getByText("de R$ 2.200,00")).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
+  await reset.click();
+  await expect(page.getByText("de R$ 2.200,00")).toHaveCount(0);
+  await expect(reset).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: "Orçamentos", exact: true }).click();
+  await expect(page.getByText("de R$ 2.200,00")).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Definir limite", exact: true })
+    .click();
+  await page.getByRole("dialog").getByLabel("Categoria").selectOption("food");
+  await page.getByLabel("Limite mensal (R$)").fill("100,00");
+  await page.getByRole("button", { name: "Salvar limite" }).click();
+  await expect(page.getByText("de R$ 100,00")).toBeVisible();
+});
 test("login real, persistência privada, isolamento entre os dois membros e origem", async ({
   page,
   browser,

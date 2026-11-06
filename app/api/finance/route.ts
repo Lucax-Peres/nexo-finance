@@ -98,6 +98,7 @@ const mutation = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("delete"), id: z.string().max(100) }),
   z.object({ action: z.literal("restore"), id: z.string().max(100) }),
+  z.object({ action: z.literal("resetBudgets") }),
   z.object({
     action: z.literal("budget"),
     category: z.string().max(80),
@@ -343,6 +344,9 @@ export async function POST(req: Request) {
           body.transactions,
           connection,
         );
+      } else if (body.action === "resetBudgets") {
+        state.budgets = {};
+        await saveSettings(member, state, connection);
       } else if (body.action === "visibility") {
         const tx = state.transactions.find((t) => t.id === body.id);
         if (!tx) return json({ error: "Lançamento não encontrado." }, 404);
