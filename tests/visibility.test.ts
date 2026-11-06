@@ -49,8 +49,11 @@ const move = (member: Membership, tx: Transaction, owner: "me" | "shared") =>
     );
     return moved;
   });
-const latestUndo = async (member: Membership) =>
-  (await listHistory(member)).find((e) => e.action === "visibility")!;
+// Entries written in the same millisecond have no stable order, so match by description.
+const latestUndo = async (member: Membership, description: string) =>
+  (await listHistory(member)).find(
+    (e) => e.action === "visibility" && e.description === description,
+  )!;
 
 test("pessoal vira compartilhado sem trocar de identificador e o outro membro passa a ver", async () => {
   const tx = entry("Pessoal para casa", "me");
@@ -129,8 +132,7 @@ test("desfazer devolve a visibilidade, a identidade e a privacidade", async () =
   await insertTransactions(a, [tx]);
   await move(a, (await find(a, tx.description))!, "shared");
   assert.ok(await find(b, tx.description));
-  const undo = await latestUndo(a);
-  assert.equal(undo.description, tx.description);
+  const undo = await latestUndo(a, tx.description);
   await transaction((c) => undoHistory(a, undo.id, c));
   assert.equal((await find(a, tx.description))!.owner, "me");
   assert.equal(await find(b, tx.description), undefined);
@@ -171,7 +173,7 @@ test("desfazer é recusado por inteiro quando já existe um igual na visibilidad
   const tx = entry("Conflito ao desfazer", "me");
   await insertTransactions(a, [tx]);
   await move(a, (await find(a, tx.description))!, "shared");
-  const undo = await latestUndo(a);
+  const undo = await latestUndo(a, tx.description);
   await insertTransactions(a, [tx]);
   await assert.rejects(
     () => transaction((c) => undoHistory(a, undo.id, c)),
