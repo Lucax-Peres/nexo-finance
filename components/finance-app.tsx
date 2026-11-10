@@ -88,6 +88,7 @@ import {
 import { authClient } from "@/lib/auth-client";
 import { financialAlerts } from "@/lib/alerts";
 import { upcomingDues } from "@/lib/reminders";
+import { setCalendarPaid } from "@/lib/calendar";
 import AlertsCenter, {
   unsubscribeDevice,
   useDueNotifications,
@@ -354,7 +355,8 @@ export default function FinanceApp({
       }
     }
   }, [state, ready, mode]);
-  const toastTimed = Boolean(toast) && !(undo && toast === "Lançamento excluído.");
+  const toastTimed =
+    Boolean(toast) && !(undo && toast === "Lançamento excluído.");
   useEffect(() => {
     if (toastTimed) {
       const timer = setTimeout(() => setToast(""), 5000);
@@ -389,7 +391,9 @@ export default function FinanceApp({
       if (page !== "transactions") go("transactions");
       const focus = () =>
         document
-          .querySelector<HTMLInputElement>('input[aria-label="Buscar transações"]')
+          .querySelector<HTMLInputElement>(
+            'input[aria-label="Buscar transações"]',
+          )
           ?.focus();
       requestAnimationFrame(() => requestAnimationFrame(focus));
     };
@@ -564,7 +568,9 @@ export default function FinanceApp({
     return false;
   }
   const typeOf = (t: Transaction) =>
-    t.kind === "transfer" || t.kind === "card_payment" || t.kind === "card_purchase"
+    t.kind === "transfer" ||
+    t.kind === "card_payment" ||
+    t.kind === "card_purchase"
       ? t.kind
       : t.amount > 0
         ? "income"
@@ -626,6 +632,7 @@ export default function FinanceApp({
         setEditing(null);
         setFresh(tx.id);
         setMonth(changes.date.slice(0, 7));
+        if (owner !== "all" && owner !== changes.owner) setOwner("all");
         setToast("Lançamento atualizado.");
       }
     } catch {
@@ -642,7 +649,13 @@ export default function FinanceApp({
       (e.target as HTMLElement).closest("input, select")
     )
       return;
-    swipe.current = { t, el: e.currentTarget, x: e.clientX, y: e.clientY, dx: 0 };
+    swipe.current = {
+      t,
+      el: e.currentTarget,
+      x: e.clientX,
+      y: e.clientY,
+      dx: 0,
+    };
   }
   function moveSwipe(e: ReactPointerEvent<HTMLElement>) {
     const s = swipe.current;
@@ -1047,9 +1060,16 @@ export default function FinanceApp({
         return;
       }
       if (saved) {
+        const hidden = owner !== "all" && owner !== tx.owner;
         setModal(null);
         setMonth(tx.date.slice(0, 7));
-        setToast("Lançamento adicionado.");
+        // A filtered view must not hide the entry just added from the period balance.
+        if (hidden) setOwner("all");
+        setToast(
+          hidden
+            ? "Lançamento adicionado. O filtro voltou para “Todos visíveis” para ele entrar no saldo."
+            : "Lançamento adicionado.",
+        );
         setFresh(tx.externalId ?? "");
       }
     } catch {
@@ -1533,1346 +1553,1409 @@ export default function FinanceApp({
             </div>
           )}
           <div key={page} className="page-view">
-          <div className="page-heading">
-            <div>
-              <div className="eyebrow">SUAS FINANÇAS, EM SINTONIA</div>
-              <h1>
-                {page === "overview" ? (
-                  <>
-                    Uma visão clara.
-                    <span className="heading-light"> Um futuro juntos.</span>
-                  </>
-                ) : page === "transactions" ? (
-                  "Cada movimento, no seu lugar."
-                ) : page === "import" ? (
-                  "Do extrato à clareza."
-                ) : page === "budgets" ? (
-                  "Seu dinheiro, do seu jeito."
-                ) : page === "categories" ? (
-                  "Organize do seu jeito."
-                ) : page === "planning" ? (
-                  "Planejamento e cartões"
-                ) : page === "calendar" ? (
-                  "Cada vencimento no seu tempo."
-                ) : page === "workspace" ? (
-                  "Sua próxima etapa, em um só lugar."
-                ) : page === "insights" ? (
-                  "Pequenas escolhas. Novas possibilidades."
-                ) : (
-                  "Um espaço só de vocês."
+            <div className="page-heading">
+              <div>
+                <div className="eyebrow">SUAS FINANÇAS, EM SINTONIA</div>
+                <h1>
+                  {page === "overview" ? (
+                    <>
+                      Uma visão clara.
+                      <span className="heading-light"> Um futuro juntos.</span>
+                    </>
+                  ) : page === "transactions" ? (
+                    "Cada movimento, no seu lugar."
+                  ) : page === "import" ? (
+                    "Do extrato à clareza."
+                  ) : page === "budgets" ? (
+                    "Seu dinheiro, do seu jeito."
+                  ) : page === "categories" ? (
+                    "Organize do seu jeito."
+                  ) : page === "planning" ? (
+                    "Planejamento e cartões"
+                  ) : page === "calendar" ? (
+                    "Cada vencimento no seu tempo."
+                  ) : page === "workspace" ? (
+                    "Sua próxima etapa, em um só lugar."
+                  ) : page === "insights" ? (
+                    "Pequenas escolhas. Novas possibilidades."
+                  ) : (
+                    "Um espaço só de vocês."
+                  )}
+                </h1>
+                <p>
+                  {page === "overview"
+                    ? "Acompanhe a saúde financeira da casa e dê o próximo passo com confiança."
+                    : page === "transactions"
+                      ? "Receitas e despesas organizadas para entender o que realmente importa."
+                      : page === "import"
+                        ? "Importe, revise e organize seus lançamentos. Você está no controle."
+                        : page === "budgets"
+                          ? "Informe quanto ganha e divida entre necessidades, desejos e metas."
+                          : page === "categories"
+                            ? "Menos trabalho manual, mais tempo para o que importa."
+                            : page === "insights"
+                              ? "Sugestões calculadas a partir dos lançamentos visíveis no período."
+                              : page === "calendar"
+                                ? "Marque pagamentos futuros e acompanhe as contas e faturas da casa."
+                                : "Privacidade, segurança e clareza em cada detalhe."}
+                </p>
+              </div>
+              <div
+                className={cn(
+                  "heading-actions",
+                  ["overview", "transactions"].includes(page) &&
+                    "primary-actions",
                 )}
-              </h1>
-              <p>
-                {page === "overview"
-                  ? "Acompanhe a saúde financeira da casa e dê o próximo passo com confiança."
-                  : page === "transactions"
-                    ? "Receitas e despesas organizadas para entender o que realmente importa."
-                    : page === "import"
-                      ? "Importe, revise e organize seus lançamentos. Você está no controle."
-                      : page === "budgets"
-                        ? "Informe quanto ganha e divida entre necessidades, desejos e metas."
-                        : page === "categories"
-                          ? "Menos trabalho manual, mais tempo para o que importa."
-                          : page === "insights"
-                            ? "Sugestões calculadas a partir dos lançamentos visíveis no período."
-                            : page === "calendar"
-                              ? "Marque pagamentos futuros e acompanhe as contas e faturas da casa."
-                              : "Privacidade, segurança e clareza em cada detalhe."}
-              </p>
-            </div>
-            <div
-              className={cn(
-                "heading-actions",
-                ["overview", "transactions"].includes(page) &&
-                  "primary-actions",
-              )}
-            >
-              {["overview", "transactions"].includes(page) && (
-                <>
-                  <Button variant="outline" onClick={() => go("import")}>
-                    <Upload size={15} />
-                    Importar extrato
+              >
+                {["overview", "transactions"].includes(page) && (
+                  <>
+                    <Button variant="outline" onClick={() => go("import")}>
+                      <Upload size={15} />
+                      Importar extrato
+                    </Button>
+                    <Button onClick={() => showModal("transaction")}>
+                      <Plus size={17} />
+                      Nova transação
+                    </Button>
+                  </>
+                )}
+                {page === "categories" && (
+                  <Button onClick={() => showModal("category")}>
+                    <Plus size={16} />
+                    Nova categoria
                   </Button>
-                  <Button onClick={() => showModal("transaction")}>
-                    <Plus size={17} />
-                    Nova transação
-                  </Button>
-                </>
-              )}
-              {page === "categories" && (
-                <Button onClick={() => showModal("category")}>
-                  <Plus size={16} />
-                  Nova categoria
-                </Button>
-              )}
+                )}
+              </div>
             </div>
-          </div>
-          {[
-            "overview",
-            "transactions",
-            "budgets",
-            "insights",
-            "planning",
-            "calendar",
-            "workspace",
-          ].includes(page) && (
-            <div className="filter-bar">
-              {page !== "budgets" &&
-              page !== "planning" &&
-              page !== "calendar" &&
-              page !== "workspace" ? (
-                <div className="segmented" aria-label="Visibilidade">
-                  {[
-                    { id: "all", name: "Todos visíveis", icon: Users },
-                    { id: "shared", name: "Compartilhados", icon: Users },
-                    { id: "me", name: "Pessoais", icon: LockKeyhole },
-                  ].map((o) => (
-                    <button
-                      className={owner === o.id ? "selected" : ""}
-                      key={o.id}
-                      onClick={() => setOwner(o.id)}
-                    >
-                      <o.icon size={14} />
-                      {o.name}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <span className="muted">
-                  {page === "planning"
-                    ? "Planejamento da casa e faturas visíveis"
-                    : page === "calendar"
-                      ? "Pagamentos da casa"
-                      : page === "workspace"
-                        ? "Análises dos lançamentos visíveis"
-                        : "Mês de referência"}
-                </span>
-              )}
-              <label className="month-select">
-                <CalendarDays size={14} />
-                <span className="sr-only">Período</span>
-                <select
-                  aria-label="Período"
-                  value={month}
-                  onChange={(e) => setMonth(e.target.value)}
-                >
-                  {months.map((m) => (
-                    <option key={m} value={m}>
-                      {monthLabel(m)}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={13} />
-              </label>
-            </div>
-          )}
-          {error && (
-            <div className="error-message" role="alert">
-              <Info size={16} />
-              {error}
-            </div>
-          )}
-          {page === "overview" && (
-            <>
-              <section className="stats-grid" aria-label="Resumo financeiro">
-                <Stat
-                  label="Saldo do período"
-                  value={totals.balance}
-                  format={money}
-                  loading={!ready}
-                  hint="Receitas menos despesas"
-                  icon={<Wallet size={18} />}
-                  accent
-                />
-                <Stat
-                  label="Receitas"
-                  value={totals.income}
-                  format={money}
-                  loading={!ready}
-                  hint={`${visible.filter((t) => t.amount > 0).length} entradas no período`}
-                  icon={<ArrowDownLeft size={18} />}
-                  tone="green"
-                />
-                <Stat
-                  label="Despesas"
-                  value={totals.expenses}
-                  format={money}
-                  loading={!ready}
-                  hint={`${visible.filter((t) => t.amount < 0).length} saídas no período`}
-                  icon={<ArrowUpRight size={18} />}
-                  tone="rose"
-                />
-                <Stat
-                  label="Taxa de economia"
-                  value={totals.savings}
-                  format={(n) => `${n}%`}
-                  loading={!ready}
-                  hint={
-                    totals.income
-                      ? "Das receitas do período"
-                      : "Adicione receitas para calcular"
-                  }
-                  icon={<TrendingUp size={18} />}
-                  tone="purple"
-                />
-              </section>
-              <div className="chart-grid">
-                <section className="panel evolution">
-                  <div className="panel-heading">
-                    <div>
-                      <h2>Evolução financeira</h2>
-                      <p>Um olhar sobre os últimos seis meses</p>
-                    </div>
-                    <span className="subtle-chip">
-                      Mensal <ChevronDown size={12} />
-                    </span>
+            {[
+              "overview",
+              "transactions",
+              "budgets",
+              "insights",
+              "planning",
+              "calendar",
+              "workspace",
+            ].includes(page) && (
+              <div className="filter-bar">
+                {page !== "budgets" &&
+                page !== "planning" &&
+                page !== "calendar" &&
+                page !== "workspace" ? (
+                  <div className="segmented" aria-label="Visibilidade">
+                    {[
+                      { id: "all", name: "Todos visíveis", icon: Users },
+                      { id: "shared", name: "Compartilhados", icon: Users },
+                      { id: "me", name: "Pessoais", icon: LockKeyhole },
+                    ].map((o) => (
+                      <button
+                        className={owner === o.id ? "selected" : ""}
+                        key={o.id}
+                        onClick={() => setOwner(o.id)}
+                      >
+                        <o.icon size={14} />
+                        {o.name}
+                      </button>
+                    ))}
                   </div>
-                  <div className="chart-legend">
-                    <span>
-                      <i className="cyan-dot" />
-                      Receitas
-                    </span>
-                    <span>
-                      <i className="purple-dot" />
-                      Despesas
-                    </span>
-                  </div>
-                  <div className="area-chart">
-                    {!ready && <div className="skeleton skeleton-fill" />}
-                    {ready && (
-                      <ResponsiveContainer width="100%" height="100%">
-                        <AreaChart
-                          data={chart}
-                          margin={{ top: 10, right: 12, left: 2, bottom: 0 }}
-                        >
-                          <defs>
-                            <linearGradient
-                              id="income-fill"
-                              x1="0"
-                              y1="0"
-                              x2="0"
-                              y2="1"
-                            >
-                              <stop
-                                offset="0%"
-                                stopColor="#25d5cb"
-                                stopOpacity={0.19}
-                              />
-                              <stop
-                                offset="95%"
-                                stopColor="#25d5cb"
-                                stopOpacity={0}
-                              />
-                            </linearGradient>
-                            <linearGradient
-                              id="expense-fill"
-                              x1="0"
-                              y1="0"
-                              x2="0"
-                              y2="1"
-                            >
-                              <stop
-                                offset="0%"
-                                stopColor="#8f8ae8"
-                                stopOpacity={0.11}
-                              />
-                              <stop
-                                offset="95%"
-                                stopColor="#8f8ae8"
-                                stopOpacity={0}
-                              />
-                            </linearGradient>
-                          </defs>
-                          <CartesianGrid
-                            stroke="#233044"
-                            strokeDasharray="3 5"
-                            vertical={false}
-                          />
-                          <XAxis
-                            dataKey="name"
-                            axisLine={false}
-                            tickLine={false}
-                            tick={{ fill: "#7b8ba3", fontSize: 12 }}
-                            dy={10}
-                          />
-                          <Tooltip
-                            contentStyle={{
-                              background: "#131f31",
-                              border: "1px solid #2a3b52",
-                              borderRadius: 10,
-                              color: "#eaf2ff",
-                            }}
-                            formatter={(v) => money(Number(v) * 100)}
-                          />
-                          <Area
-                            type="monotone"
-                            dataKey="Receitas"
-                            stroke="#28d8ca"
-                            strokeWidth={2.5}
-                            fill="url(#income-fill)"
-                          />
-                          <Area
-                            type="monotone"
-                            dataKey="Despesas"
-                            stroke="#9790ef"
-                            strokeWidth={2.5}
-                            fill="url(#expense-fill)"
-                          />
-                        </AreaChart>
-                      </ResponsiveContainer>
-                    )}
-                  </div>
-                  <div className="chart-footer">
-                    <span>
-                      <span className="status-dot" />
-                      Receitas e despesas por mês
-                    </span>
-                    <span>BRL · R$</span>
-                  </div>
+                ) : (
+                  <span className="muted">
+                    {page === "planning"
+                      ? "Planejamento da casa e faturas visíveis"
+                      : page === "calendar"
+                        ? "Pagamentos da casa"
+                        : page === "workspace"
+                          ? "Análises dos lançamentos visíveis"
+                          : "Mês de referência"}
+                  </span>
+                )}
+                <label className="month-select">
+                  <CalendarDays size={14} />
+                  <span className="sr-only">Período</span>
+                  <select
+                    aria-label="Período"
+                    value={month}
+                    onChange={(e) => setMonth(e.target.value)}
+                  >
+                    {months.map((m) => (
+                      <option key={m} value={m}>
+                        {monthLabel(m)}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown size={13} />
+                </label>
+              </div>
+            )}
+            {error && (
+              <div className="error-message" role="alert">
+                <Info size={16} />
+                {error}
+              </div>
+            )}
+            {page === "overview" && (
+              <>
+                <section className="stats-grid" aria-label="Resumo financeiro">
+                  <Stat
+                    label="Saldo do período"
+                    value={totals.balance}
+                    format={money}
+                    loading={!ready}
+                    hint="Receitas menos despesas"
+                    icon={<Wallet size={18} />}
+                    accent
+                  />
+                  <Stat
+                    label="Receitas"
+                    value={totals.income}
+                    format={money}
+                    loading={!ready}
+                    hint={`${visible.filter((t) => t.amount > 0).length} entradas no período`}
+                    icon={<ArrowDownLeft size={18} />}
+                    tone="green"
+                  />
+                  <Stat
+                    label="Despesas"
+                    value={totals.expenses}
+                    format={money}
+                    loading={!ready}
+                    hint={`${visible.filter((t) => t.amount < 0).length} saídas no período`}
+                    icon={<ArrowUpRight size={18} />}
+                    tone="rose"
+                  />
+                  <Stat
+                    label="Taxa de economia"
+                    value={totals.savings}
+                    format={(n) => `${n}%`}
+                    loading={!ready}
+                    hint={
+                      totals.income
+                        ? "Das receitas do período"
+                        : "Adicione receitas para calcular"
+                    }
+                    icon={<TrendingUp size={18} />}
+                    tone="purple"
+                  />
                 </section>
-                <section className="panel spending">
-                  <div className="panel-heading">
-                    <div>
-                      <h2>Para onde vai seu dinheiro</h2>
-                      <p>Despesas por categoria</p>
+                <div className="chart-grid">
+                  <section className="panel evolution">
+                    <div className="panel-heading">
+                      <div>
+                        <h2>Evolução financeira</h2>
+                        <p>Um olhar sobre os últimos seis meses</p>
+                      </div>
+                      <span className="subtle-chip">
+                        Mensal <ChevronDown size={12} />
+                      </span>
                     </div>
-                    <button
-                      className="icon-plain"
-                      aria-label="Ver categorias"
-                      onClick={() => go("categories")}
-                    >
-                      <Ellipsis size={20} />
-                    </button>
-                  </div>
-                  <div className="donut-wrap">
-                    <div className="donut">
-                      {!ready && <div className="skeleton skeleton-ring" />}
+                    <div className="chart-legend">
+                      <span>
+                        <i className="cyan-dot" />
+                        Receitas
+                      </span>
+                      <span>
+                        <i className="purple-dot" />
+                        Despesas
+                      </span>
+                    </div>
+                    <div className="area-chart">
+                      {!ready && <div className="skeleton skeleton-fill" />}
                       {ready && (
                         <ResponsiveContainer width="100%" height="100%">
-                          <PieChart>
-                            <Pie
-                              data={expenses}
-                              dataKey="value"
-                              innerRadius={69}
-                              outerRadius={87}
-                              paddingAngle={4}
-                              stroke="none"
-                              cornerRadius={4}
-                            >
-                              {expenses.map((c) => (
-                                <Cell key={c.id} fill={c.color} />
-                              ))}
-                            </Pie>
+                          <AreaChart
+                            data={chart}
+                            margin={{ top: 10, right: 12, left: 2, bottom: 0 }}
+                          >
+                            <defs>
+                              <linearGradient
+                                id="income-fill"
+                                x1="0"
+                                y1="0"
+                                x2="0"
+                                y2="1"
+                              >
+                                <stop
+                                  offset="0%"
+                                  stopColor="#25d5cb"
+                                  stopOpacity={0.19}
+                                />
+                                <stop
+                                  offset="95%"
+                                  stopColor="#25d5cb"
+                                  stopOpacity={0}
+                                />
+                              </linearGradient>
+                              <linearGradient
+                                id="expense-fill"
+                                x1="0"
+                                y1="0"
+                                x2="0"
+                                y2="1"
+                              >
+                                <stop
+                                  offset="0%"
+                                  stopColor="#8f8ae8"
+                                  stopOpacity={0.11}
+                                />
+                                <stop
+                                  offset="95%"
+                                  stopColor="#8f8ae8"
+                                  stopOpacity={0}
+                                />
+                              </linearGradient>
+                            </defs>
+                            <CartesianGrid
+                              stroke="#233044"
+                              strokeDasharray="3 5"
+                              vertical={false}
+                            />
+                            <XAxis
+                              dataKey="name"
+                              axisLine={false}
+                              tickLine={false}
+                              tick={{ fill: "#7b8ba3", fontSize: 12 }}
+                              dy={10}
+                            />
                             <Tooltip
                               contentStyle={{
                                 background: "#131f31",
                                 border: "1px solid #2a3b52",
                                 borderRadius: 10,
+                                color: "#eaf2ff",
                               }}
-                              formatter={(v) => money(Number(v))}
+                              formatter={(v) => money(Number(v) * 100)}
                             />
-                          </PieChart>
+                            <Area
+                              type="monotone"
+                              dataKey="Receitas"
+                              stroke="#28d8ca"
+                              strokeWidth={2.5}
+                              fill="url(#income-fill)"
+                            />
+                            <Area
+                              type="monotone"
+                              dataKey="Despesas"
+                              stroke="#9790ef"
+                              strokeWidth={2.5}
+                              fill="url(#expense-fill)"
+                            />
+                          </AreaChart>
                         </ResponsiveContainer>
                       )}
-                      <div className="donut-center">
-                        <small>Total de despesas</small>
-                        <strong>{money(totals.expenses)}</strong>
-                        <span>{monthLabel(month).split(" de ")[0]}</span>
+                    </div>
+                    <div className="chart-footer">
+                      <span>
+                        <span className="status-dot" />
+                        Receitas e despesas por mês
+                      </span>
+                      <span>BRL · R$</span>
+                    </div>
+                  </section>
+                  <section className="panel spending">
+                    <div className="panel-heading">
+                      <div>
+                        <h2>Para onde vai seu dinheiro</h2>
+                        <p>Despesas por categoria</p>
+                      </div>
+                      <button
+                        className="icon-plain"
+                        aria-label="Ver categorias"
+                        onClick={() => go("categories")}
+                      >
+                        <Ellipsis size={20} />
+                      </button>
+                    </div>
+                    <div className="donut-wrap">
+                      <div className="donut">
+                        {!ready && <div className="skeleton skeleton-ring" />}
+                        {ready && (
+                          <ResponsiveContainer width="100%" height="100%">
+                            <PieChart>
+                              <Pie
+                                data={expenses}
+                                dataKey="value"
+                                innerRadius={69}
+                                outerRadius={87}
+                                paddingAngle={4}
+                                stroke="none"
+                                cornerRadius={4}
+                              >
+                                {expenses.map((c) => (
+                                  <Cell key={c.id} fill={c.color} />
+                                ))}
+                              </Pie>
+                              <Tooltip
+                                contentStyle={{
+                                  background: "#131f31",
+                                  border: "1px solid #2a3b52",
+                                  borderRadius: 10,
+                                }}
+                                formatter={(v) => money(Number(v))}
+                              />
+                            </PieChart>
+                          </ResponsiveContainer>
+                        )}
+                        <div className="donut-center">
+                          <small>Total de despesas</small>
+                          <strong>{money(totals.expenses)}</strong>
+                          <span>{monthLabel(month).split(" de ")[0]}</span>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="category-legend">
-                    {expenses.slice(0, 4).map((c) => (
-                      <div key={c.id}>
-                        <span>
-                          <i style={{ background: c.color }} />
-                          {c.name}
-                        </span>
-                        <strong>{money(c.value)}</strong>
-                        <small>
-                          {Math.round(
-                            (c.value / Math.max(totals.expenses, 1)) * 100,
-                          )}
-                          %
-                        </small>
-                      </div>
-                    ))}
-                    {!expenses.length && (
-                      <p className="muted">
-                        Adicione despesas para ver o gráfico.
-                      </p>
-                    )}
-                  </div>
-                  <button
-                    className="panel-link"
-                    onClick={() => go("transactions")}
-                  >
-                    Explorar todas as despesas <ArrowRight size={14} />
-                  </button>
-                </section>
-              </div>
-              <div className="bottom-grid">
-                <section className="panel recent">
-                  <div className="panel-heading">
-                    <div>
-                      <h2>Últimas transações</h2>
-                      <p>Os movimentos mais recentes da casa</p>
+                    <div className="category-legend">
+                      {expenses.slice(0, 4).map((c) => (
+                        <div key={c.id}>
+                          <span>
+                            <i style={{ background: c.color }} />
+                            {c.name}
+                          </span>
+                          <strong>{money(c.value)}</strong>
+                          <small>
+                            {Math.round(
+                              (c.value / Math.max(totals.expenses, 1)) * 100,
+                            )}
+                            %
+                          </small>
+                        </div>
+                      ))}
+                      {!expenses.length && (
+                        <p className="muted">
+                          Adicione despesas para ver o gráfico.
+                        </p>
+                      )}
                     </div>
                     <button
-                      className="text-button"
+                      className="panel-link"
                       onClick={() => go("transactions")}
                     >
-                      Ver todas <ArrowRight size={14} />
+                      Explorar todas as despesas <ArrowRight size={14} />
                     </button>
-                  </div>
-                  {transactionsTable(
-                    [...visible].sort((a, b) => b.date.localeCompare(a.date)),
-                    5,
-                  )}
-                </section>
-                <section className="panel insight-panel">
-                  <div className="panel-heading">
+                  </section>
+                </div>
+                <div className="bottom-grid">
+                  <section className="panel recent">
+                    <div className="panel-heading">
+                      <div>
+                        <h2>Últimas transações</h2>
+                        <p>Os movimentos mais recentes da casa</p>
+                      </div>
+                      <button
+                        className="text-button"
+                        onClick={() => go("transactions")}
+                      >
+                        Ver todas <ArrowRight size={14} />
+                      </button>
+                    </div>
+                    {transactionsTable(
+                      [...visible].sort((a, b) => b.date.localeCompare(a.date)),
+                      5,
+                    )}
+                  </section>
+                  <section className="panel insight-panel">
+                    <div className="panel-heading">
+                      <h2>
+                        <Sparkles size={17} /> Um novo olhar
+                      </h2>
+                      <span className="insight-label">INSIGHT NEXO</span>
+                    </div>
+                    <span className="insight-orb">
+                      <Sparkles size={25} />
+                    </span>
+                    <h3>{insightCards[0].title}</h3>
+                    <p>{insightCards[0].text}</p>
+                    <button
+                      className="text-button"
+                      onClick={() => go("insights")}
+                    >
+                      Descobrir meus insights <ArrowRight size={15} />
+                    </button>
+                    <div className="insight-note">
+                      <ShieldCheck size={13} />
+                      Clareza para decidir. O controle é seu.
+                    </div>
+                  </section>
+                </div>
+              </>
+            )}
+            {page === "transactions" && (
+              <section className="panel tx-panel">
+                <div className="panel-heading">
+                  <div>
                     <h2>
-                      <Sparkles size={17} /> Um novo olhar
+                      Lançamentos do período{" "}
+                      <span className="count-badge">{filtered.length}</span>
                     </h2>
-                    <span className="insight-label">INSIGHT NEXO</span>
+                    <p>
+                      {money(summarize(filtered).expenses)} em despesas nos
+                      resultados
+                    </p>
                   </div>
-                  <span className="insight-orb">
-                    <Sparkles size={25} />
-                  </span>
-                  <h3>{insightCards[0].title}</h3>
-                  <p>{insightCards[0].text}</p>
-                  <button
-                    className="text-button"
-                    onClick={() => go("insights")}
-                  >
-                    Descobrir meus insights <ArrowRight size={15} />
-                  </button>
-                  <div className="insight-note">
-                    <ShieldCheck size={13} />
-                    Clareza para decidir. O controle é seu.
+                  <div className="file-actions">
+                    <Button variant="outline" size="sm" onClick={exportCSV}>
+                      <Download size={14} />
+                      Exportar CSV
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={exporting}
+                      onClick={() => void exportExcel()}
+                    >
+                      <FileSpreadsheet size={14} />
+                      {exporting ? "Gerando Excel..." : "Exportar Excel"}
+                    </Button>
                   </div>
-                </section>
-              </div>
-            </>
-          )}
-          {page === "transactions" && (
-            <section className="panel tx-panel">
-              <div className="panel-heading">
-                <div>
-                  <h2>
-                    Lançamentos do período{" "}
-                    <span className="count-badge">{filtered.length}</span>
-                  </h2>
-                  <p>
-                    {money(summarize(filtered).expenses)} em despesas nos
-                    resultados
-                  </p>
                 </div>
-                <div className="file-actions">
-                  <Button variant="outline" size="sm" onClick={exportCSV}>
-                    <Download size={14} />
-                    Exportar CSV
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={exporting}
-                    onClick={() => void exportExcel()}
+                <div className="table-filters">
+                  <label className="search-box">
+                    <Search size={16} />
+                    <input
+                      aria-label="Buscar transações"
+                      placeholder="Buscar uma transação..."
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                    />
+                  </label>
+                  <select
+                    aria-label="Filtrar categoria"
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
                   >
-                    <FileSpreadsheet size={14} />
-                    {exporting ? "Gerando Excel..." : "Exportar Excel"}
-                  </Button>
-                </div>
-              </div>
-              <div className="table-filters">
-                <label className="search-box">
-                  <Search size={16} />
-                  <input
-                    aria-label="Buscar transações"
-                    placeholder="Buscar uma transação..."
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                </label>
-                <select
-                  aria-label="Filtrar categoria"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                >
-                  <option value="all">Todas as categorias</option>
-                  {state.categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {selectedCount > 0 && (
-              <form
-                className="bulk-tools"
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const f = new FormData(e.currentTarget),
-                    ids = selected.filter((id) =>
-                      filtered.some((t) => t.id === id),
-                    ),
-                    category = String(f.get("bulkCategory")),
-                    kind = String(f.get("bulkKind")),
-                    keyword = String(f.get("keyword") || "").trim();
-                  if (!ids.length) return;
-                  const rule = { id: crypto.randomUUID(), keyword, category };
-                  if (
-                    await mutate(
-                      {
-                        action: "bulk",
-                        ids,
-                        category,
-                        ...(kind ? { kind } : {}),
-                        ...(keyword ? { keyword } : {}),
-                      },
-                      (current) => ({
-                        ...current,
-                        transactions: current.transactions.map((t) =>
-                          ids.includes(t.id)
-                            ? {
-                                ...t,
-                                category,
-                                ...(kind
-                                  ? { kind: kind as Transaction["kind"] }
-                                  : {}),
-                              }
-                            : t,
-                        ),
-                        rules: keyword
-                          ? [rule, ...current.rules]
-                          : current.rules,
-                      }),
-                    )
-                  ) {
-                    setSelected([]);
-                    setToast("Lançamentos atualizados.");
-                  }
-                }}
-              >
-                <div className="bulk-selection">
-                  <strong>Edição em lote</strong>
-                  <span>
-                    {selectedCount}{" "}
-                    {selectedCount === 1 ? "selecionado" : "selecionados"}
-                  </span>
-                  <button
-                    type="button"
-                    className="text-button bulk-clear"
-                    onClick={() => setSelected([])}
-                  >
-                    Limpar seleção
-                  </button>
-                </div>
-                <label>
-                  Categoria
-                  <select name="bulkCategory">
+                    <option value="all">Todas as categorias</option>
                     {state.categories.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
                       </option>
                     ))}
                   </select>
-                </label>
-                <label>
-                  Tratamento
-                  <select name="bulkKind">
-                    <option value="">Manter tipo</option>
-                    <option value="expense">Despesa/receita normal</option>
-                    <option value="transfer">Transferência</option>
-                    <option value="card_payment">Pagamento de fatura</option>
-                  </select>
-                </label>
-                <label>
-                  Aprender palavra-chave
-                  <input
-                    name="keyword"
-                    maxLength={80}
-                    placeholder="Opcional: ex. padaria"
-                  />
-                </label>
-                <Button
-                  disabled={busy || !selected.length}
-                  variant="outline"
-                  size="sm"
-                >
-                  Aplicar aos selecionados
-                </Button>
-              </form>
-              )}
-              {transactionsTable(filtered)}
-            </section>
-          )}
-          {page === "import" && (
-            <div className="import-grid">
-              <section className="panel import-panel">
-                <div className="panel-heading">
-                  <div>
-                    <h2>Importar um extrato</h2>
-                    <p>OFX, CSV ou XLSX · até 2 MB e 5.000 linhas</p>
-                  </div>
-                  <ShieldCheck size={20} className="cyan" />
                 </div>
-                <div className="form-grid">
-                  <label>
-                    Padrão de importação
-                    <select
-                      value={importProfile}
-                      onChange={(e) => {
-                        setImportProfile(e.target.value);
-                        const profile = state.importProfiles?.find(
-                          (p) => p.id === e.target.value,
-                        );
-                        if (profile) setAccount(profile.account);
-                        setPreview(null);
-                        setPendingSheet(null);
-                      }}
-                    >
-                      <option value="">Detecção automática</option>
-                      {state.importProfiles?.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Conta de origem
-                    <input
-                      value={account}
-                      maxLength={80}
-                      onChange={(e) => {
-                        setAccount(e.target.value);
-                        setPreview(null);
-                        setPendingSheet(null);
-                      }}
-                      placeholder="Ex.: Conta principal"
-                    />
-                  </label>
-                  <label>
-                    Visibilidade dos lançamentos
-                    <select
-                      value={importOwner}
-                      onChange={(e) => {
-                        setImportOwner(e.target.value as "me" | "shared");
-                        setPreview(null);
-                        setPendingSheet(null);
-                      }}
-                    >
-                      <option value="shared">
-                        Compartilhados · visíveis para o casal
-                      </option>
-                      <option value="me">
-                        Pessoais · visíveis só para mim
-                      </option>
-                    </select>
-                  </label>
-                </div>
-                <div
-                  className={cn("dropzone", busy && "loading")}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    if (!busy) void readFile(e.dataTransfer.files[0]);
-                  }}
-                >
-                  <div className="upload-icon">
-                    {busy ? (
-                      <LoaderCircle className="spin" size={28} />
-                    ) : (
-                      <Upload size={28} />
-                    )}
-                  </div>
-                  <h3>
-                    {busy
-                      ? "Analisando o extrato..."
-                      : "Seu próximo passo começa aqui."}
-                  </h3>
-                  <p>Exporte seu extrato no banco e envie o arquivo aqui.</p>
-                  <div className="file-actions upload-actions">
-                    <Button
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => chooseFile(".csv")}
-                    >
-                      <Upload size={16} />
-                      Enviar CSV
-                    </Button>
-                    <Button
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => chooseFile(".xlsx")}
-                    >
-                      <FileSpreadsheet size={16} />
-                      Enviar Excel
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      disabled={busy}
-                      onClick={() => chooseFile(".ofx")}
-                    >
-                      Enviar OFX
-                    </Button>
-                  </div>
-                  <input
-                    ref={inputRef}
-                    aria-label="Arquivo de extrato"
-                    type="file"
-                    accept=".csv,.ofx,.xlsx"
-                    hidden
-                    onChange={(e) => void readFile(e.target.files?.[0])}
-                  />
-                  <small>
-                    O arquivo é lido no seu navegador. Você confirma o que será
-                    salvo.
-                  </small>
-                </div>
-                <div className="import-help">
-                  <Info size={17} />
-                  <div>
-                    <strong>Um formato simples, sem complicação.</strong>
-                    <p>
-                      CSV e XLSX: o NEXO localiza Data, Descrição e Valor, mesmo
-                      após os dados da conta. Use valores negativos para
-                      despesas. ID é opcional. Datas em DD/MM/AAAA ou
-                      AAAA-MM-DD. A primeira aba do XLSX será usada.
-                    </p>
-                    <a href="/samples/extrato-exemplo.csv" download>
-                      Baixar exemplo CSV <Download size={12} />
-                    </a>
-                    <button
-                      className="template-download"
-                      disabled={exporting}
-                      onClick={() => void exportExcel(true)}
-                    >
-                      {exporting ? "Gerando modelo..." : "Baixar modelo Excel"}{" "}
-                      <Download size={12} />
-                    </button>
-                    <a href="/samples/extrato-exemplo.ofx" download>
-                      Baixar exemplo OFX <Download size={12} />
-                    </a>
-                  </div>
-                </div>
-              </section>
-              <aside className="panel import-side">
-                <span className="eyebrow">VOCÊ NO CONTROLE</span>
-                <h2>
-                  Organização em
-                  <br />
-                  três passos.
-                </h2>
-                {[
-                  {
-                    n: "01",
-                    title: "Escolha seu extrato",
-                    text: "Exporte o arquivo no aplicativo do seu banco.",
-                  },
-                  {
-                    n: "02",
-                    title: "Revise com calma",
-                    text: "Confira categorias e lançamentos. Duplicatas são identificadas.",
-                  },
-                  {
-                    n: "03",
-                    title: "Veja tudo fazer sentido",
-                    text: "Confirme e acompanhe seus números no painel.",
-                  },
-                ].map((s) => (
-                  <div className="import-step" key={s.n}>
-                    <span>{s.n}</span>
-                    <div>
-                      <strong>{s.title}</strong>
-                      <p>{s.text}</p>
-                    </div>
-                  </div>
-                ))}
-                <div className="connection-note">
-                  <LockKeyhole size={18} />
-                  <strong>Nenhum banco conectado</strong>
-                  <p>
-                    Este MVP usa importação manual. Uma conexão Open Finance
-                    dependerá de integração e autorização futuras.
-                  </p>
-                </div>
-              </aside>
-              {pendingSheet && (
-                <section className="panel preview-panel">
-                  <div className="panel-heading">
-                    <div>
-                      <h2>Quais são as colunas do seu arquivo?</h2>
-                      <p>
-                        {pendingSheet.name} · Indique os campos para o NEXO ler
-                        os lançamentos.
-                      </p>
-                    </div>
-                  </div>
-                  <form className="column-mapping" onSubmit={mapColumns}>
-                    <label>
-                      Linha com os nomes das colunas
-                      <select
-                        aria-label="Linha de cabeçalho"
-                        value={pendingSheet.header}
-                        onChange={(e) =>
-                          setPendingSheet({
-                            ...pendingSheet,
-                            header: Number(e.target.value),
-                          })
-                        }
+                {selectedCount > 0 && (
+                  <form
+                    className="bulk-tools"
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const f = new FormData(e.currentTarget),
+                        ids = selected.filter((id) =>
+                          filtered.some((t) => t.id === id),
+                        ),
+                        category = String(f.get("bulkCategory")),
+                        kind = String(f.get("bulkKind")),
+                        keyword = String(f.get("keyword") || "").trim();
+                      if (!ids.length) return;
+                      const rule = {
+                        id: crypto.randomUUID(),
+                        keyword,
+                        category,
+                      };
+                      if (
+                        await mutate(
+                          {
+                            action: "bulk",
+                            ids,
+                            category,
+                            ...(kind ? { kind } : {}),
+                            ...(keyword ? { keyword } : {}),
+                          },
+                          (current) => ({
+                            ...current,
+                            transactions: current.transactions.map((t) =>
+                              ids.includes(t.id)
+                                ? {
+                                    ...t,
+                                    category,
+                                    ...(kind
+                                      ? { kind: kind as Transaction["kind"] }
+                                      : {}),
+                                  }
+                                : t,
+                            ),
+                            rules: keyword
+                              ? [rule, ...current.rules]
+                              : current.rules,
+                          }),
+                        )
+                      ) {
+                        setSelected([]);
+                        setToast("Lançamentos atualizados.");
+                      }
+                    }}
+                  >
+                    <div className="bulk-selection">
+                      <strong>Edição em lote</strong>
+                      <span>
+                        {selectedCount}{" "}
+                        {selectedCount === 1 ? "selecionado" : "selecionados"}
+                      </span>
+                      <button
+                        type="button"
+                        className="text-button bulk-clear"
+                        onClick={() => setSelected([])}
                       >
-                        {pendingSheet.rows.slice(0, 10).map((row, i) => (
-                          <option key={i} value={i}>
-                            Linha {i + 1}:{" "}
-                            {row.map(String).join(" · ").slice(0, 120)}
+                        Limpar seleção
+                      </button>
+                    </div>
+                    <label>
+                      Categoria
+                      <select name="bulkCategory">
+                        {state.categories.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
                           </option>
                         ))}
                       </select>
                     </label>
-                    <div className="form-grid" key={pendingSheet.header}>
-                      {[
-                        { name: "date", label: "Coluna de data" },
-                        { name: "description", label: "Coluna de descrição" },
-                        { name: "amount", label: "Coluna de valor" },
-                        { name: "id", label: "Coluna de ID (opcional)" },
-                      ].map((field) => (
-                        <label key={field.name}>
-                          {field.label}
-                          <select
-                            name={field.name}
-                            defaultValue=""
-                            required={field.name !== "id"}
-                          >
-                            <option value="">
-                              {field.name === "id"
-                                ? "Sem ID"
-                                : "Selecione uma coluna"}
-                            </option>
-                            {Array.from(
-                              {
-                                length:
-                                  pendingSheet.rows[pendingSheet.header].length,
-                              },
-                              (_, i) => (
-                                <option key={i} value={i}>
-                                  Coluna {i + 1}:{" "}
-                                  {String(
-                                    pendingSheet.rows[pendingSheet.header][i] ??
-                                      "(sem nome)",
-                                  ).slice(0, 80)}
-                                </option>
-                              ),
-                            )}
-                          </select>
-                        </label>
-                      ))}
-                    </div>
-                    <p className="muted">
-                      Valores negativos são despesas e positivos são receitas.
-                      As colunas Conta e Visibilidade do arquivo não alteram a
-                      conta e a visibilidade escolhidas acima.
-                    </p>
-                    <Button type="submit">
-                      <Search size={15} />
-                      Gerar prévia dos lançamentos
+                    <label>
+                      Tratamento
+                      <select name="bulkKind">
+                        <option value="">Manter tipo</option>
+                        <option value="expense">Despesa/receita normal</option>
+                        <option value="transfer">Transferência</option>
+                        <option value="card_payment">
+                          Pagamento de fatura
+                        </option>
+                      </select>
+                    </label>
+                    <label>
+                      Aprender palavra-chave
+                      <input
+                        name="keyword"
+                        maxLength={80}
+                        placeholder="Opcional: ex. padaria"
+                      />
+                    </label>
+                    <Button
+                      disabled={busy || !selected.length}
+                      variant="outline"
+                      size="sm"
+                    >
+                      Aplicar aos selecionados
                     </Button>
                   </form>
-                </section>
-              )}
-              {preview && duplicatePreview && (
-                <section className="panel preview-panel">
+                )}
+                {transactionsTable(filtered)}
+              </section>
+            )}
+            {page === "import" && (
+              <div className="import-grid">
+                <section className="panel import-panel">
                   <div className="panel-heading">
                     <div>
-                      <h2>Revise antes de importar</h2>
-                      <p>
-                        {preview.name} · {preview.rows.length} linhas ·{" "}
-                        {duplicatePreview.duplicates} duplicatas ignoradas
-                      </p>
+                      <h2>Importar um extrato</h2>
+                      <p>OFX, CSV ou XLSX · até 2 MB e 5.000 linhas</p>
                     </div>
-                    <Button
-                      disabled={busy || !duplicatePreview.fresh.length}
-                      onClick={confirmImport}
-                    >
-                      <Check size={16} />
-                      Confirmar {duplicatePreview.fresh.length} lançamentos
-                    </Button>
+                    <ShieldCheck size={20} className="cyan" />
                   </div>
-                  <p className="preview-note">
-                    O NEXO localiza a tabela automaticamente, mesmo após os
-                    dados da conta. Saldo não é uma entrada ou despesa. A prévia
-                    abaixo ainda não foi salva.
-                  </p>
-                  {preview.profile && (
-                    <form
-                      className="profile-save"
-                      onSubmit={async (e) => {
-                        e.preventDefault();
-                        const name = String(
-                            new FormData(e.currentTarget).get("profileName"),
-                          ),
-                          profile = {
-                            id: importProfile || crypto.randomUUID(),
-                            name,
-                            account: account.trim(),
-                            ...preview.profile!,
-                          };
-                        if (
-                          await mutate(
-                            { action: "importProfile", profile },
-                            (s) => ({
-                              ...s,
-                              importProfiles: [
-                                ...(s.importProfiles ?? []).filter(
-                                  (p) => p.id !== profile.id && p.name !== name,
-                                ),
-                                profile,
-                              ],
-                            }),
-                          )
-                        )
-                          setToast("Padrão salvo somente para seu acesso.");
-                      }}
-                    >
-                      <label>
-                        Salvar este padrão do banco
-                        <input
-                          name="profileName"
-                          required
-                          maxLength={80}
-                          placeholder="Ex.: Extrato da minha conta"
-                        />
-                      </label>
-                      <Button variant="outline" size="sm" disabled={busy}>
-                        Salvar padrão
-                      </Button>
-                    </form>
-                  )}
-                  {previewTotals && (
-                    <>
-                      <div
-                        className="import-summary"
-                        aria-label="Resumo do arquivo"
+                  <div className="form-grid">
+                    <label>
+                      Padrão de importação
+                      <select
+                        value={importProfile}
+                        onChange={(e) => {
+                          setImportProfile(e.target.value);
+                          const profile = state.importProfiles?.find(
+                            (p) => p.id === e.target.value,
+                          );
+                          if (profile) setAccount(profile.account);
+                          setPreview(null);
+                          setPendingSheet(null);
+                        }}
                       >
-                        <div>
-                          <span>Entradas novas</span>
-                          <strong>{money(previewTotals.income)}</strong>
-                        </div>
-                        <div>
-                          <span>Saídas novas</span>
-                          <strong>{money(previewTotals.expenses)}</strong>
-                        </div>
-                        <div>
-                          <span>Variação dos novos movimentos</span>
-                          <strong>{money(previewTotals.balance)}</strong>
-                        </div>
-                        <div>
-                          <span>Novos lançamentos</span>
-                          <strong>{duplicatePreview.fresh.length}</strong>
-                        </div>
-                      </div>
-                      <p className="preview-note">
-                        Resumo de todo o arquivo, após ignorar duplicatas.
-                        Entradas e saídas incluem Pix e transferências; não
-                        representam necessariamente renda e consumo. Revise as
-                        categorias antes de confirmar.
-                        {mode === "local"
-                          ? " Você está no espaço local: os dados serão salvos apenas neste navegador."
-                          : ""}
-                      </p>
-                    </>
-                  )}
-                  <div className="table-scroll">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Data</th>
-                          <th>Descrição</th>
-                          <th>Categoria</th>
-                          <th className="align-right">Valor</th>
-                          {preview.rows.some(
-                            (t) => t.statementBalance !== undefined,
-                          ) && <th className="align-right">Saldo informado</th>}
-                          <th>Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {preview.rows.slice(0, 100).map((t) => (
-                          <tr key={t.id}>
-                            <td>{t.date}</td>
-                            <td>{t.description}</td>
-                            <td>
-                              <select
-                                aria-label={`Categoria de ${t.description}`}
-                                value={t.category}
-                                onChange={(e) =>
-                                  setPreview((p) =>
-                                    p
-                                      ? {
-                                          ...p,
-                                          rows: p.rows.map((r) =>
-                                            r.id === t.id
-                                              ? {
-                                                  ...r,
-                                                  category: e.target.value,
-                                                }
-                                              : r,
-                                          ),
-                                        }
-                                      : p,
-                                  )
-                                }
-                              >
-                                {state.categories.map((c) => (
-                                  <option key={c.id} value={c.id}>
-                                    {c.name}
-                                  </option>
-                                ))}
-                              </select>
-                              <small className="suggestion-label">
-                                {(() => {
-                                  const suggestion = categorySuggestion(
-                                    t.description,
-                                    state,
-                                  );
-                                  return suggestion.category === t.category
-                                    ? `${suggestion.confidence} · ${suggestion.reason}`
-                                    : "Revisado manualmente";
-                                })()}
-                              </small>
-                            </td>
-                            <td className="align-right amount">
-                              {money(t.amount)}
-                            </td>
-                            {preview.rows.some(
-                              (row) => row.statementBalance !== undefined,
-                            ) && (
-                              <td className="align-right muted">
-                                {t.statementBalance === undefined
-                                  ? "—"
-                                  : money(t.statementBalance)}
-                              </td>
-                            )}
-                            <td>
-                              <span
-                                className={
-                                  duplicatePreview.fresh.some(
-                                    (r) => r.id === t.id,
-                                  )
-                                    ? "positive"
-                                    : "muted"
-                                }
-                              >
-                                {duplicatePreview.fresh.some(
-                                  (r) => r.id === t.id,
-                                )
-                                  ? "Novo"
-                                  : "Duplicata"}
-                              </span>
-                            </td>
-                          </tr>
+                        <option value="">Detecção automática</option>
+                        {state.importProfiles?.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
                         ))}
-                      </tbody>
-                    </table>
+                      </select>
+                    </label>
+                    <label>
+                      Conta de origem
+                      <input
+                        value={account}
+                        maxLength={80}
+                        onChange={(e) => {
+                          setAccount(e.target.value);
+                          setPreview(null);
+                          setPendingSheet(null);
+                        }}
+                        placeholder="Ex.: Conta principal"
+                      />
+                    </label>
+                    <label>
+                      Visibilidade dos lançamentos
+                      <select
+                        value={importOwner}
+                        onChange={(e) => {
+                          setImportOwner(e.target.value as "me" | "shared");
+                          setPreview(null);
+                          setPendingSheet(null);
+                        }}
+                      >
+                        <option value="shared">
+                          Compartilhados · visíveis para o casal
+                        </option>
+                        <option value="me">
+                          Pessoais · visíveis só para mim
+                        </option>
+                      </select>
+                    </label>
                   </div>
-                  {preview.rows.length > 100 && (
-                    <p className="preview-note">
-                      Exibindo as primeiras 100 linhas de {preview.rows.length}.
-                      Todas as linhas válidas serão processadas.
-                    </p>
-                  )}
-                </section>
-              )}
-            </div>
-          )}
-          {page === "budgets" && (
-            <PersonalBudgetView
-              key={month}
-              state={state}
-              month={month}
-              save={(budget) =>
-                mutate({ action: "personalBudget", budget }, (s) => ({
-                  ...s,
-                  personalBudget: budget,
-                }))
-              }
-            />
-          )}
-          {page === "categories" && (
-            <div className="category-grid">
-              <section className="panel">
-                <div className="panel-heading">
-                  <div>
-                    <h2>Suas categorias</h2>
-                    <p>Uma organização que faz sentido para vocês</p>
-                  </div>
-                  <Tags size={19} />
-                </div>
-                <div className="category-list">
-                  {state.categories.map((c) => {
-                    const Icon = categoryIcons[c.id] ?? Tags;
-                    return (
-                      <div key={c.id}>
-                        <span
-                          className="transaction-icon"
-                          style={{ color: c.color, background: c.color + "15" }}
-                        >
-                          <Icon size={18} />
-                        </span>
-                        <strong>{c.name}</strong>
-                        <span className="muted">
-                          {
-                            state.transactions.filter(
-                              (t) => t.category === c.id,
-                            ).length
-                          }{" "}
-                          lançamentos
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-              <section className="panel">
-                <div className="panel-heading">
-                  <div>
-                    <h2>Categorização automática</h2>
-                    <p>Primeira regra correspondente, de cima para baixo</p>
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => showModal("rule")}
+                  <div
+                    className={cn("dropzone", busy && "loading")}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (!busy) void readFile(e.dataTransfer.files[0]);
+                    }}
                   >
-                    <Plus size={14} />
-                    Nova regra
-                  </Button>
-                </div>
-                <div className="rules-list">
-                  {state.rules.map((r) => (
-                    <div key={r.id}>
-                      <span className="rule-icon">
-                        <Sparkles size={16} />
-                      </span>
+                    <div className="upload-icon">
+                      {busy ? (
+                        <LoaderCircle className="spin" size={28} />
+                      ) : (
+                        <Upload size={28} />
+                      )}
+                    </div>
+                    <h3>
+                      {busy
+                        ? "Analisando o extrato..."
+                        : "Seu próximo passo começa aqui."}
+                    </h3>
+                    <p>Exporte seu extrato no banco e envie o arquivo aqui.</p>
+                    <div className="file-actions upload-actions">
+                      <Button
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => chooseFile(".csv")}
+                      >
+                        <Upload size={16} />
+                        Enviar CSV
+                      </Button>
+                      <Button
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => chooseFile(".xlsx")}
+                      >
+                        <FileSpreadsheet size={16} />
+                        Enviar Excel
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        disabled={busy}
+                        onClick={() => chooseFile(".ofx")}
+                      >
+                        Enviar OFX
+                      </Button>
+                    </div>
+                    <input
+                      ref={inputRef}
+                      aria-label="Arquivo de extrato"
+                      type="file"
+                      accept=".csv,.ofx,.xlsx"
+                      hidden
+                      onChange={(e) => void readFile(e.target.files?.[0])}
+                    />
+                    <small>
+                      O arquivo é lido no seu navegador. Você confirma o que
+                      será salvo.
+                    </small>
+                  </div>
+                  <div className="import-help">
+                    <Info size={17} />
+                    <div>
+                      <strong>Um formato simples, sem complicação.</strong>
+                      <p>
+                        CSV e XLSX: o NEXO localiza Data, Descrição e Valor,
+                        mesmo após os dados da conta. Use valores negativos para
+                        despesas. ID é opcional. Datas em DD/MM/AAAA ou
+                        AAAA-MM-DD. A primeira aba do XLSX será usada.
+                      </p>
+                      <a href="/samples/extrato-exemplo.csv" download>
+                        Baixar exemplo CSV <Download size={12} />
+                      </a>
+                      <button
+                        className="template-download"
+                        disabled={exporting}
+                        onClick={() => void exportExcel(true)}
+                      >
+                        {exporting
+                          ? "Gerando modelo..."
+                          : "Baixar modelo Excel"}{" "}
+                        <Download size={12} />
+                      </button>
+                      <a href="/samples/extrato-exemplo.ofx" download>
+                        Baixar exemplo OFX <Download size={12} />
+                      </a>
+                    </div>
+                  </div>
+                </section>
+                <aside className="panel import-side">
+                  <span className="eyebrow">VOCÊ NO CONTROLE</span>
+                  <h2>
+                    Organização em
+                    <br />
+                    três passos.
+                  </h2>
+                  {[
+                    {
+                      n: "01",
+                      title: "Escolha seu extrato",
+                      text: "Exporte o arquivo no aplicativo do seu banco.",
+                    },
+                    {
+                      n: "02",
+                      title: "Revise com calma",
+                      text: "Confira categorias e lançamentos. Duplicatas são identificadas.",
+                    },
+                    {
+                      n: "03",
+                      title: "Veja tudo fazer sentido",
+                      text: "Confirme e acompanhe seus números no painel.",
+                    },
+                  ].map((s) => (
+                    <div className="import-step" key={s.n}>
+                      <span>{s.n}</span>
                       <div>
-                        <small>Quando a descrição contém</small>
-                        <strong>“{r.keyword}”</strong>
+                        <strong>{s.title}</strong>
+                        <p>{s.text}</p>
                       </div>
-                      <ArrowRight size={16} />
-                      <span className="category-pill">
-                        {
-                          state.categories.find((c) => c.id === r.category)
-                            ?.name
-                        }
-                      </span>
                     </div>
                   ))}
-                  {!state.rules.length && (
-                    <p className="muted">Crie sua primeira regra.</p>
-                  )}
-                </div>
-                <div className="inline-note">
-                  <Info size={15} />
-                  As regras se aplicam às próximas importações. Você pode
-                  ajustar a categoria na prévia.
-                </div>
-              </section>
-            </div>
-          )}
-          {page === "insights" && (
-            <>
-              <div className="insights-intro">
-                <span className="insight-orb">
-                  <Sparkles size={28} />
-                </span>
-                <div>
-                  <h2>Seus números têm algo a dizer.</h2>
-                  <p>
-                    Leituras simples dos seus dados para ajudar a planejar o
-                    próximo mês.
-                  </p>
-                </div>
-                <span className="subtle-chip">
-                  Análise por regras · sem IA externa
-                </span>
-              </div>
-              <div className="insights-grid">
-                {insightCards.map((c) => (
-                  <section
-                    className={`panel full-insight ${c.color}`}
-                    key={c.label}
-                  >
-                    <span className="insight-card-icon">
-                      <c.icon size={23} />
-                    </span>
-                    <div className="eyebrow">{c.label}</div>
-                    <h2>{c.title}</h2>
-                    <p>{c.text}</p>
-                    <Button
-                      variant="outline"
-                      onClick={() =>
-                        go(c.color === "amber" ? "budgets" : "transactions")
-                      }
-                    >
-                      {c.color === "amber"
-                        ? "Revisar orçamento"
-                        : "Explorar lançamentos"}
-                      <ArrowRight size={14} />
-                    </Button>
+                  <div className="connection-note">
+                    <LockKeyhole size={18} />
+                    <strong>Nenhum banco conectado</strong>
+                    <p>
+                      Este MVP usa importação manual. Uma conexão Open Finance
+                      dependerá de integração e autorização futuras.
+                    </p>
+                  </div>
+                </aside>
+                {pendingSheet && (
+                  <section className="panel preview-panel">
+                    <div className="panel-heading">
+                      <div>
+                        <h2>Quais são as colunas do seu arquivo?</h2>
+                        <p>
+                          {pendingSheet.name} · Indique os campos para o NEXO
+                          ler os lançamentos.
+                        </p>
+                      </div>
+                    </div>
+                    <form className="column-mapping" onSubmit={mapColumns}>
+                      <label>
+                        Linha com os nomes das colunas
+                        <select
+                          aria-label="Linha de cabeçalho"
+                          value={pendingSheet.header}
+                          onChange={(e) =>
+                            setPendingSheet({
+                              ...pendingSheet,
+                              header: Number(e.target.value),
+                            })
+                          }
+                        >
+                          {pendingSheet.rows.slice(0, 10).map((row, i) => (
+                            <option key={i} value={i}>
+                              Linha {i + 1}:{" "}
+                              {row.map(String).join(" · ").slice(0, 120)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <div className="form-grid" key={pendingSheet.header}>
+                        {[
+                          { name: "date", label: "Coluna de data" },
+                          { name: "description", label: "Coluna de descrição" },
+                          { name: "amount", label: "Coluna de valor" },
+                          { name: "id", label: "Coluna de ID (opcional)" },
+                        ].map((field) => (
+                          <label key={field.name}>
+                            {field.label}
+                            <select
+                              name={field.name}
+                              defaultValue=""
+                              required={field.name !== "id"}
+                            >
+                              <option value="">
+                                {field.name === "id"
+                                  ? "Sem ID"
+                                  : "Selecione uma coluna"}
+                              </option>
+                              {Array.from(
+                                {
+                                  length:
+                                    pendingSheet.rows[pendingSheet.header]
+                                      .length,
+                                },
+                                (_, i) => (
+                                  <option key={i} value={i}>
+                                    Coluna {i + 1}:{" "}
+                                    {String(
+                                      pendingSheet.rows[pendingSheet.header][
+                                        i
+                                      ] ?? "(sem nome)",
+                                    ).slice(0, 80)}
+                                  </option>
+                                ),
+                              )}
+                            </select>
+                          </label>
+                        ))}
+                      </div>
+                      <p className="muted">
+                        Valores negativos são despesas e positivos são receitas.
+                        As colunas Conta e Visibilidade do arquivo não alteram a
+                        conta e a visibilidade escolhidas acima.
+                      </p>
+                      <Button type="submit">
+                        <Search size={15} />
+                        Gerar prévia dos lançamentos
+                      </Button>
+                    </form>
                   </section>
-                ))}
+                )}
+                {preview && duplicatePreview && (
+                  <section className="panel preview-panel">
+                    <div className="panel-heading">
+                      <div>
+                        <h2>Revise antes de importar</h2>
+                        <p>
+                          {preview.name} · {preview.rows.length} linhas ·{" "}
+                          {duplicatePreview.duplicates} duplicatas ignoradas
+                        </p>
+                      </div>
+                      <Button
+                        disabled={busy || !duplicatePreview.fresh.length}
+                        onClick={confirmImport}
+                      >
+                        <Check size={16} />
+                        Confirmar {duplicatePreview.fresh.length} lançamentos
+                      </Button>
+                    </div>
+                    <p className="preview-note">
+                      O NEXO localiza a tabela automaticamente, mesmo após os
+                      dados da conta. Saldo não é uma entrada ou despesa. A
+                      prévia abaixo ainda não foi salva.
+                    </p>
+                    {preview.profile && (
+                      <form
+                        className="profile-save"
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          const name = String(
+                              new FormData(e.currentTarget).get("profileName"),
+                            ),
+                            profile = {
+                              id: importProfile || crypto.randomUUID(),
+                              name,
+                              account: account.trim(),
+                              ...preview.profile!,
+                            };
+                          if (
+                            await mutate(
+                              { action: "importProfile", profile },
+                              (s) => ({
+                                ...s,
+                                importProfiles: [
+                                  ...(s.importProfiles ?? []).filter(
+                                    (p) =>
+                                      p.id !== profile.id && p.name !== name,
+                                  ),
+                                  profile,
+                                ],
+                              }),
+                            )
+                          )
+                            setToast("Padrão salvo somente para seu acesso.");
+                        }}
+                      >
+                        <label>
+                          Salvar este padrão do banco
+                          <input
+                            name="profileName"
+                            required
+                            maxLength={80}
+                            placeholder="Ex.: Extrato da minha conta"
+                          />
+                        </label>
+                        <Button variant="outline" size="sm" disabled={busy}>
+                          Salvar padrão
+                        </Button>
+                      </form>
+                    )}
+                    {previewTotals && (
+                      <>
+                        <div
+                          className="import-summary"
+                          aria-label="Resumo do arquivo"
+                        >
+                          <div>
+                            <span>Entradas novas</span>
+                            <strong>{money(previewTotals.income)}</strong>
+                          </div>
+                          <div>
+                            <span>Saídas novas</span>
+                            <strong>{money(previewTotals.expenses)}</strong>
+                          </div>
+                          <div>
+                            <span>Variação dos novos movimentos</span>
+                            <strong>{money(previewTotals.balance)}</strong>
+                          </div>
+                          <div>
+                            <span>Novos lançamentos</span>
+                            <strong>{duplicatePreview.fresh.length}</strong>
+                          </div>
+                        </div>
+                        <p className="preview-note">
+                          Resumo de todo o arquivo, após ignorar duplicatas.
+                          Entradas e saídas incluem Pix e transferências; não
+                          representam necessariamente renda e consumo. Revise as
+                          categorias antes de confirmar.
+                          {mode === "local"
+                            ? " Você está no espaço local: os dados serão salvos apenas neste navegador."
+                            : ""}
+                        </p>
+                      </>
+                    )}
+                    <div className="table-scroll">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Data</th>
+                            <th>Descrição</th>
+                            <th>Categoria</th>
+                            <th className="align-right">Valor</th>
+                            {preview.rows.some(
+                              (t) => t.statementBalance !== undefined,
+                            ) && (
+                              <th className="align-right">Saldo informado</th>
+                            )}
+                            <th>Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {preview.rows.slice(0, 100).map((t) => (
+                            <tr key={t.id}>
+                              <td>{t.date}</td>
+                              <td>{t.description}</td>
+                              <td>
+                                <select
+                                  aria-label={`Categoria de ${t.description}`}
+                                  value={t.category}
+                                  onChange={(e) =>
+                                    setPreview((p) =>
+                                      p
+                                        ? {
+                                            ...p,
+                                            rows: p.rows.map((r) =>
+                                              r.id === t.id
+                                                ? {
+                                                    ...r,
+                                                    category: e.target.value,
+                                                  }
+                                                : r,
+                                            ),
+                                          }
+                                        : p,
+                                    )
+                                  }
+                                >
+                                  {state.categories.map((c) => (
+                                    <option key={c.id} value={c.id}>
+                                      {c.name}
+                                    </option>
+                                  ))}
+                                </select>
+                                <small className="suggestion-label">
+                                  {(() => {
+                                    const suggestion = categorySuggestion(
+                                      t.description,
+                                      state,
+                                    );
+                                    return suggestion.category === t.category
+                                      ? `${suggestion.confidence} · ${suggestion.reason}`
+                                      : "Revisado manualmente";
+                                  })()}
+                                </small>
+                              </td>
+                              <td className="align-right amount">
+                                {money(t.amount)}
+                              </td>
+                              {preview.rows.some(
+                                (row) => row.statementBalance !== undefined,
+                              ) && (
+                                <td className="align-right muted">
+                                  {t.statementBalance === undefined
+                                    ? "—"
+                                    : money(t.statementBalance)}
+                                </td>
+                              )}
+                              <td>
+                                <span
+                                  className={
+                                    duplicatePreview.fresh.some(
+                                      (r) => r.id === t.id,
+                                    )
+                                      ? "positive"
+                                      : "muted"
+                                  }
+                                >
+                                  {duplicatePreview.fresh.some(
+                                    (r) => r.id === t.id,
+                                  )
+                                    ? "Novo"
+                                    : "Duplicata"}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    {preview.rows.length > 100 && (
+                      <p className="preview-note">
+                        Exibindo as primeiras 100 linhas de{" "}
+                        {preview.rows.length}. Todas as linhas válidas serão
+                        processadas.
+                      </p>
+                    )}
+                  </section>
+                )}
               </div>
-              <div className="inline-note">
-                <Info size={16} />
-                As sugestões usam somente os lançamentos visíveis e não
-                consideram saldo bancário inicial, investimentos ou compromissos
-                futuros.
-              </div>
-            </>
-          )}
-          {page === "planning" && (
-            <PlanningTools
-              state={state}
-              month={month}
-              save={(planning) =>
-                mutate({ action: "planning", planning }, (s) => ({
-                  ...s,
-                  planning,
-                }))
-              }
-              add={(transactions) =>
-                mutate({ action: "transactions", transactions }, (s) => ({
-                  ...s,
-                  transactions: [...s.transactions, ...transactions],
-                }))
-              }
-            />
-          )}
-          {page === "calendar" && (
-            <CalendarTools
-              state={state}
-              month={month}
-              today={currentDate()}
-              save={(planning) =>
-                mutate({ action: "planning", planning }, (s) => ({
-                  ...s,
-                  planning,
-                }))
-              }
-            />
-          )}
-          {page === "workspace" && (
-            <AdvancedTools
-              state={state}
-              month={month}
-              privateMode={mode === "private"}
-              mutate={mutate}
-            />
-          )}
-          {page === "settings" && (
-            <div className="settings-grid">
-              <SecurityTools
+            )}
+            {page === "budgets" && (
+              <PersonalBudgetView
+                key={month}
                 state={state}
-                privateMode={mode === "private"}
-                restore={(backup) =>
-                  mutate({ action: "backup", state: backup }, (current) => ({
-                    ...current,
-                    categories: [
-                      ...current.categories,
-                      ...backup.categories.filter(
-                        (c) => !current.categories.some((e) => e.id === c.id),
-                      ),
-                    ],
-                    rules: [
-                      ...backup.rules,
-                      ...current.rules.filter(
-                        (r) => !backup.rules.some((i) => i.id === r.id),
-                      ),
-                    ],
-                    budgets: { ...current.budgets, ...backup.budgets },
-                    planning: backup.planning ?? current.planning,
-                    transactions: [
-                      ...current.transactions,
-                      ...deduplicate(backup.transactions, current.transactions)
-                        .fresh,
-                    ],
+                month={month}
+                save={(budget) =>
+                  mutate({ action: "personalBudget", budget }, (s) => ({
+                    ...s,
+                    personalBudget: budget,
                   }))
                 }
               />
-              <section className="panel settings-card">
-                <span className="settings-icon">
-                  <Users size={24} />
-                </span>
-                <h2>Uma casa. Dois acessos.</h2>
-                <p>
-                  Cada pessoa tem sua própria conta. Lançamentos pessoais são
-                  visíveis apenas para quem os criou; os compartilhados aparecem
-                  para os dois.
-                </p>
-                <div className="settings-row">
-                  <span>Ambiente atual</span>
-                  <strong>
-                    {mode === "local" ? "Neste navegador" : "Conta privada"}
-                  </strong>
+            )}
+            {page === "categories" && (
+              <div className="category-grid">
+                <section className="panel">
+                  <div className="panel-heading">
+                    <div>
+                      <h2>Suas categorias</h2>
+                      <p>Uma organização que faz sentido para vocês</p>
+                    </div>
+                    <Tags size={19} />
+                  </div>
+                  <div className="category-list">
+                    {state.categories.map((c) => {
+                      const Icon = categoryIcons[c.id] ?? Tags;
+                      return (
+                        <div key={c.id}>
+                          <span
+                            className="transaction-icon"
+                            style={{
+                              color: c.color,
+                              background: c.color + "15",
+                            }}
+                          >
+                            <Icon size={18} />
+                          </span>
+                          <strong>{c.name}</strong>
+                          <span className="muted">
+                            {
+                              state.transactions.filter(
+                                (t) => t.category === c.id,
+                              ).length
+                            }{" "}
+                            lançamentos
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+                <section className="panel">
+                  <div className="panel-heading">
+                    <div>
+                      <h2>Categorização automática</h2>
+                      <p>Primeira regra correspondente, de cima para baixo</p>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => showModal("rule")}
+                    >
+                      <Plus size={14} />
+                      Nova regra
+                    </Button>
+                  </div>
+                  <div className="rules-list">
+                    {state.rules.map((r) => (
+                      <div key={r.id}>
+                        <span className="rule-icon">
+                          <Sparkles size={16} />
+                        </span>
+                        <div>
+                          <small>Quando a descrição contém</small>
+                          <strong>“{r.keyword}”</strong>
+                        </div>
+                        <ArrowRight size={16} />
+                        <span className="category-pill">
+                          {
+                            state.categories.find((c) => c.id === r.category)
+                              ?.name
+                          }
+                        </span>
+                      </div>
+                    ))}
+                    {!state.rules.length && (
+                      <p className="muted">Crie sua primeira regra.</p>
+                    )}
+                  </div>
+                  <div className="inline-note">
+                    <Info size={15} />
+                    As regras se aplicam às próximas importações. Você pode
+                    ajustar a categoria na prévia.
+                  </div>
+                </section>
+              </div>
+            )}
+            {page === "insights" && (
+              <>
+                <div className="insights-intro">
+                  <span className="insight-orb">
+                    <Sparkles size={28} />
+                  </span>
+                  <div>
+                    <h2>Seus números têm algo a dizer.</h2>
+                    <p>
+                      Leituras simples dos seus dados para ajudar a planejar o
+                      próximo mês.
+                    </p>
+                  </div>
+                  <span className="subtle-chip">
+                    Análise por regras · sem IA externa
+                  </span>
                 </div>
-                <div className="settings-row">
-                  <span>Participantes da casa</span>
-                  <strong>Até 2 pessoas</strong>
+                <div className="insights-grid">
+                  {insightCards.map((c) => (
+                    <section
+                      className={`panel full-insight ${c.color}`}
+                      key={c.label}
+                    >
+                      <span className="insight-card-icon">
+                        <c.icon size={23} />
+                      </span>
+                      <div className="eyebrow">{c.label}</div>
+                      <h2>{c.title}</h2>
+                      <p>{c.text}</p>
+                      <Button
+                        variant="outline"
+                        onClick={() =>
+                          go(c.color === "amber" ? "budgets" : "transactions")
+                        }
+                      >
+                        {c.color === "amber"
+                          ? "Revisar orçamento"
+                          : "Explorar lançamentos"}
+                        <ArrowRight size={14} />
+                      </Button>
+                    </section>
+                  ))}
                 </div>
-                <div className="settings-row">
-                  <span>Cadastro público</span>
-                  <strong>Desativado</strong>
+                <div className="inline-note">
+                  <Info size={16} />
+                  As sugestões usam somente os lançamentos visíveis e não
+                  consideram saldo bancário inicial, investimentos ou
+                  compromissos futuros.
                 </div>
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() =>
-                    mode === "local" ? showModal("login") : logout()
+              </>
+            )}
+            {page === "planning" && (
+              <PlanningTools
+                state={state}
+                month={month}
+                save={(planning) =>
+                  mutate({ action: "planning", planning }, (s) => ({
+                    ...s,
+                    planning,
+                  }))
+                }
+                add={(transactions) =>
+                  mutate({ action: "transactions", transactions }, (s) => ({
+                    ...s,
+                    transactions: [...s.transactions, ...transactions],
+                  }))
+                }
+              />
+            )}
+            {page === "calendar" && (
+              <CalendarTools
+                state={state}
+                month={month}
+                today={currentDate()}
+                save={(planning) =>
+                  mutate({ action: "planning", planning }, (s) => ({
+                    ...s,
+                    planning,
+                  }))
+                }
+                markPaid={(entry, paid, record) => {
+                  const options = {
+                    record,
+                    today: currentDate(),
+                    id: crypto.randomUUID(),
+                    uuid: crypto.randomUUID(),
+                  };
+                  return mutate(
+                    {
+                      action: "calendarPaid",
+                      kind: entry.kind,
+                      id: entry.sourceId,
+                      date: entry.date,
+                      paid,
+                      record,
+                    },
+                    (s) => {
+                      const result = setCalendarPaid(
+                        s,
+                        {
+                          kind: entry.kind as "payment" | "bill",
+                          sourceId: entry.sourceId,
+                          date: entry.date,
+                        },
+                        paid,
+                        options,
+                      );
+                      if (!result) return s;
+                      return {
+                        ...s,
+                        planning: result.planning,
+                        transactions: [
+                          ...s.transactions.filter(
+                            (t) => !result.remove.includes(t.id),
+                          ),
+                          ...(result.add ? [result.add] : []),
+                        ],
+                      };
+                    },
+                  );
+                }}
+              />
+            )}
+            {page === "workspace" && (
+              <AdvancedTools
+                state={state}
+                month={month}
+                privateMode={mode === "private"}
+                mutate={mutate}
+              />
+            )}
+            {page === "settings" && (
+              <div className="settings-grid">
+                <SecurityTools
+                  state={state}
+                  privateMode={mode === "private"}
+                  restore={(backup) =>
+                    mutate({ action: "backup", state: backup }, (current) => ({
+                      ...current,
+                      categories: [
+                        ...current.categories,
+                        ...backup.categories.filter(
+                          (c) => !current.categories.some((e) => e.id === c.id),
+                        ),
+                      ],
+                      rules: [
+                        ...backup.rules,
+                        ...current.rules.filter(
+                          (r) => !backup.rules.some((i) => i.id === r.id),
+                        ),
+                      ],
+                      budgets: { ...current.budgets, ...backup.budgets },
+                      planning: backup.planning ?? current.planning,
+                      transactions: [
+                        ...current.transactions,
+                        ...deduplicate(
+                          backup.transactions,
+                          current.transactions,
+                        ).fresh,
+                      ],
+                    }))
                   }
-                >
-                  {mode === "local" ? (
-                    <LockKeyhole size={15} />
-                  ) : (
-                    <LogOut size={15} />
-                  )}{" "}
-                  {mode === "local"
-                    ? "Acessar espaço privado"
-                    : "Encerrar sessão"}
-                </Button>
-              </section>
-              <section className="panel settings-card">
-                <span className="settings-icon">
-                  <ShieldCheck size={24} />
-                </span>
-                <h2>Clareza também na privacidade.</h2>
-                <p>
-                  {mode === "local"
-                    ? "Os dados importados no espaço local ficam somente neste navegador e não são sincronizados entre os dois acessos. Para sincronizar a casa, use o espaço privado."
-                    : "Seus dados são armazenados no banco do servidor e protegidos por sessão e verificação de acesso."}
-                </p>
-                <div className="settings-row">
-                  <span>Conexão com bancos</span>
-                  <strong>Não configurada</strong>
-                </div>
-                <div className="settings-row">
-                  <span>Open Finance</span>
-                  <strong>Integração futura</strong>
-                </div>
-                <div className="settings-row">
-                  <span>Exportação</span>
-                  <strong>CSV disponível</strong>
-                </div>
-                {mode === "local" && (
-                  <Button variant="outline" onClick={() => showModal("reset")}>
-                    <RotateCcw size={15} />
-                    Limpar dados locais
+                />
+                <section className="panel settings-card">
+                  <span className="settings-icon">
+                    <Users size={24} />
+                  </span>
+                  <h2>Uma casa. Dois acessos.</h2>
+                  <p>
+                    Cada pessoa tem sua própria conta. Lançamentos pessoais são
+                    visíveis apenas para quem os criou; os compartilhados
+                    aparecem para os dois.
+                  </p>
+                  <div className="settings-row">
+                    <span>Ambiente atual</span>
+                    <strong>
+                      {mode === "local" ? "Neste navegador" : "Conta privada"}
+                    </strong>
+                  </div>
+                  <div className="settings-row">
+                    <span>Participantes da casa</span>
+                    <strong>Até 2 pessoas</strong>
+                  </div>
+                  <div className="settings-row">
+                    <span>Cadastro público</span>
+                    <strong>Desativado</strong>
+                  </div>
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() =>
+                      mode === "local" ? showModal("login") : logout()
+                    }
+                  >
+                    {mode === "local" ? (
+                      <LockKeyhole size={15} />
+                    ) : (
+                      <LogOut size={15} />
+                    )}{" "}
+                    {mode === "local"
+                      ? "Acessar espaço privado"
+                      : "Encerrar sessão"}
                   </Button>
-                )}
-              </section>
-            </div>
-          )}
+                </section>
+                <section className="panel settings-card">
+                  <span className="settings-icon">
+                    <ShieldCheck size={24} />
+                  </span>
+                  <h2>Clareza também na privacidade.</h2>
+                  <p>
+                    {mode === "local"
+                      ? "Os dados importados no espaço local ficam somente neste navegador e não são sincronizados entre os dois acessos. Para sincronizar a casa, use o espaço privado."
+                      : "Seus dados são armazenados no banco do servidor e protegidos por sessão e verificação de acesso."}
+                  </p>
+                  <div className="settings-row">
+                    <span>Conexão com bancos</span>
+                    <strong>Não configurada</strong>
+                  </div>
+                  <div className="settings-row">
+                    <span>Open Finance</span>
+                    <strong>Integração futura</strong>
+                  </div>
+                  <div className="settings-row">
+                    <span>Exportação</span>
+                    <strong>CSV disponível</strong>
+                  </div>
+                  {mode === "local" && (
+                    <Button
+                      variant="outline"
+                      onClick={() => showModal("reset")}
+                    >
+                      <RotateCcw size={15} />
+                      Limpar dados locais
+                    </Button>
+                  )}
+                </section>
+              </div>
+            )}
           </div>
           <MobileTools />
           <footer className="footer">
@@ -2957,12 +3040,12 @@ export default function FinanceApp({
                 : modal === "edit"
                   ? "Editar lançamento"
                   : modal === "login"
-                ? "Bem-vindo ao seu espaço."
-                : modal === "category"
-                  ? "Nova categoria"
-                  : modal === "rule"
-                    ? "Uma regra, menos trabalho."
-                    : "Limpar dados locais"
+                    ? "Bem-vindo ao seu espaço."
+                    : modal === "category"
+                      ? "Nova categoria"
+                      : modal === "rule"
+                        ? "Uma regra, menos trabalho."
+                        : "Limpar dados locais"
           }
           onClose={() => {
             if (!busy) setModal(null);
@@ -3017,7 +3100,10 @@ export default function FinanceApp({
                 {categorySelect()}
                 <label>
                   Visibilidade
-                  <select name="owner">
+                  <select
+                    name="owner"
+                    defaultValue={owner === "me" ? "me" : "shared"}
+                  >
                     <option value="shared">Compartilhado</option>
                     <option value="me">Pessoal</option>
                   </select>
@@ -3139,8 +3225,8 @@ export default function FinanceApp({
             <form onSubmit={saveEdit} key={editing.id}>
               {editing.reconciliationId && (
                 <p className="modal-description">
-                  Este lançamento faz parte de uma transferência conciliada:
-                  só a descrição e a categoria podem mudar.
+                  Este lançamento faz parte de uma transferência conciliada: só
+                  a descrição e a categoria podem mudar.
                 </p>
               )}
               <div className="form-grid">

@@ -194,14 +194,66 @@ test("avisos no dia do vencimento, central no sino e edição de lançamento", a
     page.getByText("Farmácia do bairro", { exact: true }),
   ).toBeVisible();
   await expect(page.locator(".tx-table").getByText(/52,30/)).toBeVisible();
-  await page.getByRole("button", { name: /^Editar Farmácia do bairro/ }).click();
+  await page
+    .getByRole("button", { name: /^Editar Farmácia do bairro/ })
+    .click();
   await page
     .getByRole("dialog", { name: "Editar lançamento" })
     .getByRole("button", { name: "Excluir" })
     .click();
-  await expect(page.getByText("Farmácia do bairro", { exact: true })).toHaveCount(
-    0,
-  );
+  await expect(
+    page.getByText("Farmácia do bairro", { exact: true }),
+  ).toHaveCount(0);
+});
+test("saldo do período: gasto novo entra mesmo com filtro; pagar no calendário lança a despesa", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const balance = page.locator(".stat-card").first().locator(".stat-value");
+  await expect(balance).toHaveText(/^R\$\s?0,00$/);
+  await page.getByRole("button", { name: "Pessoais" }).click();
+  await page
+    .getByRole("button", { name: "Nova transação", exact: true })
+    .click();
+  const d = page.getByRole("dialog");
+  // The form follows the active filter, so a personal view adds a personal entry.
+  await expect(d.getByLabel("Visibilidade")).toHaveValue("me");
+  await d.getByLabel("Descrição", { exact: true }).fill("Lanche");
+  await d.getByLabel("Valor (R$)").fill("30,00");
+  await d.getByRole("button", { name: "Salvar transação" }).click();
+  await expect(balance).toHaveText(/^-R\$\s?30,00$/);
+  await page
+    .getByRole("button", { name: "Nova transação", exact: true })
+    .click();
+  await d.getByLabel("Descrição", { exact: true }).fill("Mercado");
+  await d.getByLabel("Valor (R$)").fill("70,00");
+  await d.getByLabel("Visibilidade").selectOption("shared");
+  await d.getByRole("button", { name: "Salvar transação" }).click();
+  // A shared entry would be hidden by "Pessoais": the view returns to all.
+  await expect(balance).toHaveText(/^-R\$\s?100,00$/);
+  await expect(
+    page.getByRole("button", { name: "Todos visíveis" }),
+  ).toHaveClass(/selected/);
+
+  await page.getByRole("button", { name: "Calendário", exact: true }).click();
+  const form = page.locator(".calendar-form");
+  await form.getByLabel("Descrição").fill("Internet");
+  await form.getByLabel("Valor (R$)").fill("99,90");
+  await form
+    .getByLabel("Data")
+    .fill(
+      new Date().toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" }),
+    );
+  await form.getByRole("button", { name: "Agendar" }).click();
+  await page.getByRole("button", { name: "Pagar e lançar" }).click();
+  await expect(page.getByText(/Pago e lançado em Transações/)).toBeVisible();
+  await page.getByRole("button", { name: "Visão geral", exact: true }).click();
+  await expect(balance).toHaveText(/^-R\$\s?199,90$/);
+  await page.getByRole("button", { name: "Calendário", exact: true }).click();
+  await page.getByRole("button", { name: "Desmarcar" }).click();
+  await expect(page.getByText(/Pagamento desmarcado/)).toBeVisible();
+  await page.getByRole("button", { name: "Visão geral", exact: true }).click();
+  await expect(balance).toHaveText(/^-R\$\s?100,00$/);
 });
 test("modo local: alterna a visibilidade sem novo lançamento", async ({
   page,

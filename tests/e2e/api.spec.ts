@@ -151,8 +151,9 @@ test("API: autenticação, privacidade, persistência, deduplicação e logout r
     ).status(),
   ).toBe(400);
   expect(
-    (await request.post("/api/push", { data: { subscription: device } }))
-      .status(),
+    (
+      await request.post("/api/push", { data: { subscription: device } })
+    ).status(),
   ).toBe(403);
   const registered = await a.post("/api/push", {
     data: { subscription: device },
@@ -207,6 +208,53 @@ test("API: autenticação, privacidade, persistência, deduplicação e logout r
         })
       ).status(),
     ).toBe(400);
+  // Paying from the calendar records a shared expense both members see; unpaying removes it.
+  const payIpva = (paid: boolean, record = true) =>
+    a.post("/api/finance", {
+      data: {
+        action: "calendarPaid",
+        kind: "payment",
+        id: "ipva",
+        date: "2027-01-15",
+        paid,
+        record,
+      },
+    });
+  const paidIpva = await payIpva(true);
+  expect(paidIpva.status(), await paidIpva.text()).toBe(200);
+  const ipvaEntry = (
+    await (await b.get("/api/finance")).json()
+  ).transactions.find((t: { externalId?: string }) =>
+    t.externalId?.startsWith("calendar:payment:ipva:"),
+  );
+  expect(ipvaEntry).toMatchObject({
+    description: "IPVA · API",
+    amount: -85000,
+    owner: "shared",
+  });
+  expect(
+    (await (await b.get("/api/finance")).json()).planning.payments[0].paid,
+  ).toBe(true);
+  expect((await payIpva(false)).status()).toBe(200);
+  const afterUnpay = await (await b.get("/api/finance")).json();
+  expect(afterUnpay.planning.payments[0].paid).toBe(false);
+  expect(
+    afterUnpay.transactions.some((t: { id: string }) => t.id === ipvaEntry.id),
+  ).toBe(false);
+  expect(
+    (
+      await a.post("/api/finance", {
+        data: {
+          action: "calendarPaid",
+          kind: "payment",
+          id: "nao-existe",
+          date: "2027-01-15",
+          paid: true,
+          record: true,
+        },
+      })
+    ).status(),
+  ).toBe(404);
   const personalPlan = {
     income: 650000,
     split: { needs: 60, wants: 25, savings: 15 },

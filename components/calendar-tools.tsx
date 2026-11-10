@@ -36,11 +36,17 @@ export default function CalendarTools({
   month,
   today,
   save,
+  markPaid,
 }: {
   state: State;
   month: string;
   today: string;
   save: (planning: Planning) => Promise<boolean>;
+  markPaid: (
+    entry: CalendarEntry,
+    paid: boolean,
+    record: boolean,
+  ) => Promise<boolean>;
 }) {
   const planning = state.planning ?? emptyPlanning(),
     entries = calendarEntries(state, month, today),
@@ -122,36 +128,23 @@ export default function CalendarTools({
       setPicked(date);
     }
   }
-  function toggle(entry: CalendarEntry) {
-    if (entry.kind === "payment")
-      return persist(
-        {
-          ...planning,
-          payments: (planning.payments ?? []).map((p) =>
-            p.id === entry.sourceId ? { ...p, paid: !p.paid } : p,
-          ),
-        },
-        entry.status === "paid"
-          ? "Pagamento desmarcado."
-          : "Marcado como pago.",
-      );
-    return persist(
-      {
-        ...planning,
-        bills: planning.bills.map((b) =>
-          b.id === entry.sourceId
-            ? {
-                ...b,
-                paidMonths:
-                  entry.status === "paid"
-                    ? b.paidMonths.filter((m) => m !== month)
-                    : [...b.paidMonths, month],
-              }
-            : b,
-        ),
-      },
-      entry.status === "paid" ? "Pagamento desmarcado." : "Marcada como paga.",
-    );
+  /** Paying records the expense in Transações (unless `record` is off); unpaying removes it. */
+  async function toggle(entry: CalendarEntry, record = true) {
+    const paying = entry.status !== "paid";
+    setBusy(true);
+    setMessage("");
+    try {
+      if (await markPaid(entry, paying, record))
+        setMessage(
+          !paying
+            ? "Pagamento desmarcado. A despesa que ele lançou foi removida de Transações."
+            : record
+              ? "Pago e lançado em Transações: o saldo do período já foi atualizado."
+              : "Marcado como pago, sem lançar despesa.",
+        );
+    } finally {
+      setBusy(false);
+    }
   }
   function remove(entry: CalendarEntry) {
     if (!window.confirm(`Remover "${entry.name}" do calendário?`)) return;
@@ -218,7 +211,9 @@ export default function CalendarTools({
                     <button
                       key={date}
                       type="button"
-                      style={i === 0 ? { gridColumnStart: weekday + 1 } : undefined}
+                      style={
+                        i === 0 ? { gridColumnStart: weekday + 1 } : undefined
+                      }
                       className={[
                         date === today && "today",
                         date === selected && "selected",
@@ -344,12 +339,23 @@ export default function CalendarTools({
                     <div className="calendar-actions">
                       <Button
                         size="sm"
-                        variant="outline"
+                        variant={e.status === "paid" ? "outline" : "default"}
                         disabled={busy}
                         onClick={() => toggle(e)}
                       >
-                        {e.status === "paid" ? "Desmarcar" : "Marcar como pago"}
+                        {e.status === "paid" ? "Desmarcar" : "Pagar e lançar"}
                       </Button>
+                      {e.status !== "paid" && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={busy}
+                          title="Use se você já lançou essa despesa em Transações"
+                          onClick={() => toggle(e, false)}
+                        >
+                          Só marcar como pago
+                        </Button>
+                      )}
                       {e.kind === "payment" && (
                         <Button
                           size="sm"
@@ -400,8 +406,10 @@ export default function CalendarTools({
             <Button disabled={busy}>Agendar</Button>
           </form>
           <p className="muted calendar-note">
-            Visível para os dois membros da casa. Marcar como pago não cria
-            lançamento; registre a despesa em Transações.
+            Visível para os dois membros da casa. &ldquo;Pagar e lançar&rdquo;
+            registra a despesa compartilhada em Transações e reduz o saldo do
+            período. Se você já lançou a despesa, use &ldquo;Só marcar como
+            pago&rdquo;.
           </p>
         </section>
       </div>

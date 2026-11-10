@@ -18,6 +18,7 @@ import {
 } from "@/lib/domain";
 import { backupStateSchema } from "@/lib/backup";
 import { planningSchema } from "@/lib/planning";
+import { setCalendarPaid } from "@/lib/calendar";
 import { personalBudgetSchema } from "@/lib/personal-budget";
 import { execute, query, transaction } from "@/lib/db";
 import { z } from "zod";
@@ -96,6 +97,14 @@ const mutation = z.discriminatedUnion("action", [
     action: z.literal("visibility"),
     id: z.string().max(100),
     owner: z.enum(["me", "shared"]),
+  }),
+  z.object({
+    action: z.literal("calendarPaid"),
+    kind: z.enum(["payment", "bill"]),
+    id: z.string().max(100),
+    date: dateSchema,
+    paid: z.boolean(),
+    record: z.boolean(),
   }),
   z.object({
     action: z.literal("edit"),
@@ -392,6 +401,28 @@ export async function POST(req: Request) {
               409,
             );
         }
+      } else if (body.action === "calendarPaid") {
+        // Paying from the calendar also records the household expense, in the same transaction.
+        const result = setCalendarPaid(
+          state,
+          { kind: body.kind, sourceId: body.id, date: body.date },
+          body.paid,
+          {
+            record: body.record,
+            today: new Date().toLocaleDateString("sv-SE", {
+              timeZone: "America/Cuiaba",
+            }),
+            id: crypto.randomUUID(),
+            uuid: crypto.randomUUID(),
+          },
+        );
+        if (!result) return json({ error: "Pagamento não encontrado." }, 404);
+        state.planning = result.planning;
+        await saveSettings(member, state, connection);
+        if (result.add)
+          await insertTransactions(member, [result.add], connection);
+        for (const id of result.remove)
+          await setDeleted(member, id, true, connection);
       } else if (body.action === "edit") {
         const tx = state.transactions.find((t) => t.id === body.id),
           changes = body.changes;

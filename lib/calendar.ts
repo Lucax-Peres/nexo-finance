@@ -1,5 +1,5 @@
-import type { State } from "./domain";
-import { addMonths, emptyPlanning, invoice } from "./planning";
+import { classify, type State, type Transaction } from "./domain";
+import { addMonths, emptyPlanning, invoice, type Planning } from "./planning";
 
 export type CalendarStatus = "paid" | "overdue" | "today" | "upcoming";
 export type CalendarEntry = {
@@ -82,4 +82,88 @@ export function calendarEntries(
   return entries.sort(
     (a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name),
   );
+}
+
+/** externalId prefix of the expense a calendar item created, so unmarking can find and remove it. */
+export const calendarEntryPrefix = (
+  kind: "payment" | "bill",
+  sourceId: string,
+  date: string,
+) =>
+  kind === "bill"
+    ? `calendar:bill:${sourceId}:${date.slice(0, 7)}:`
+    : `calendar:payment:${sourceId}:`;
+
+/**
+ * Marks a scheduled payment, or a recurring bill for the month of `date`, as
+ * paid or unpaid. Paying with `record` also returns the household expense to
+ * add (dated on the due day, or today if paid early); unpaying returns the ids
+ * of the expenses this item had recorded. Returns null if the item is gone.
+ */
+export function setCalendarPaid(
+  state: State,
+  item: { kind: "payment" | "bill"; sourceId: string; date: string },
+  paid: boolean,
+  options: { record: boolean; today: string; id: string; uuid: string },
+): { planning: Planning; add?: Transaction; remove: string[] } | null {
+  const planning = state.planning ?? emptyPlanning();
+  const payment =
+      item.kind === "payment"
+        ? planning.payments?.find((p) => p.id === item.sourceId)
+        : undefined,
+    bill =
+      item.kind === "bill"
+        ? planning.bills.find((b) => b.id === item.sourceId)
+        : undefined,
+    source = payment ?? bill;
+  if (!source) return null;
+  const month = item.date.slice(0, 7),
+    date = payment ? payment.date : dueDate(month, bill!.day),
+    prefix = calendarEntryPrefix(item.kind, item.sourceId, date);
+  const next: Planning = payment
+    ? {
+        ...planning,
+        payments: (planning.payments ?? []).map((p) =>
+          p.id === payment.id ? { ...p, paid } : p,
+        ),
+      }
+    : {
+        ...planning,
+        bills: planning.bills.map((b) =>
+          b.id === bill!.id
+            ? {
+                ...b,
+                paidMonths: paid
+                  ? [...new Set([...b.paidMonths, month])]
+                  : b.paidMonths.filter((m) => m !== month),
+              }
+            : b,
+        ),
+      };
+  const recorded = state.transactions.filter((t) =>
+    t.externalId?.startsWith(prefix),
+  );
+  if (!paid) return { planning: next, remove: recorded.map((t) => t.id) };
+  if (!options.record || recorded.length) return { planning: next, remove: [] };
+  const suggested = classify(source.name, state.rules),
+    category = state.categories.some((c) => c.id === suggested)
+      ? suggested
+      : (state.categories.find((c) => c.id === "other") ??
+          state.categories.find((c) => c.id !== "income"))!.id;
+  return {
+    planning: next,
+    remove: [],
+    add: {
+      id: options.id,
+      date: date <= options.today ? date : options.today,
+      description: source.name,
+      amount: -source.amount,
+      category,
+      kind: "expense",
+      owner: "shared",
+      account: "Conta principal",
+      externalId: `${prefix}${options.uuid}`,
+      ...(bill ? { recurringBillId: bill.id } : {}),
+    },
+  };
 }
