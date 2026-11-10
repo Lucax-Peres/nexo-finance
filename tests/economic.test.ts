@@ -20,19 +20,20 @@ const tx = (extra: Partial<Transaction>): Transaction => ({
   ...extra,
 });
 
-test("transferência de saída reduz o saldo; a conciliada entre contas da casa não", () => {
-  assert.equal(isEconomic(tx({ kind: "transfer" })), true);
+test("transferência de saída reduz o saldo; transferência entre contas e fatura não", () => {
+  assert.equal(isEconomic(tx({ kind: "transfer_out" })), true);
+  assert.equal(isEconomic(tx({ kind: "transfer" })), false);
   assert.equal(
     isEconomic(tx({ kind: "transfer", reconciliationId: "par" })),
     false,
   );
-  assert.equal(isEconomic(tx({ kind: "transfer", amount: 10000 })), false);
   assert.equal(isEconomic(tx({ kind: "card_payment" })), false);
   assert.equal(isEconomic(tx({ kind: "expense" })), true);
   const totals = summarize([
     tx({ id: "a", kind: "expense", amount: -5000 }),
-    tx({ id: "b", kind: "transfer", amount: -20000 }),
-    tx({ id: "c", kind: "transfer", amount: -7000, reconciliationId: "par" }),
+    tx({ id: "b", kind: "transfer_out", amount: -20000 }),
+    // Existing transfers keep the old rule: moving money between own accounts.
+    tx({ id: "c", kind: "transfer", amount: -70000 }),
     tx({ id: "d", kind: "card_payment", amount: -9000 }),
   ]);
   assert.equal(totals.expenses, 25000);

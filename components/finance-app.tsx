@@ -586,6 +586,7 @@ export default function FinanceApp({
   }
   const typeOf = (t: Transaction) =>
     t.kind === "transfer" ||
+    t.kind === "transfer_out" ||
     t.kind === "card_payment" ||
     t.kind === "card_purchase"
       ? t.kind
@@ -2132,7 +2133,12 @@ export default function FinanceApp({
                       <select name="bulkKind">
                         <option value="">Manter tipo</option>
                         <option value="expense">Despesa/receita normal</option>
-                        <option value="transfer">Transferência</option>
+                        <option value="transfer_out">
+                          Transferência de saída (entra no saldo)
+                        </option>
+                        <option value="transfer">
+                          Transferência entre minhas contas
+                        </option>
                         <option value="card_payment">
                           Pagamento de fatura
                         </option>
@@ -3112,7 +3118,10 @@ export default function FinanceApp({
                   <select name="type">
                     <option value="expense">Despesa</option>
                     <option value="income">Receita</option>
-                    <option value="transfer">Transferência de saída</option>
+                    <option value="transfer_out">Transferência de saída</option>
+                    <option value="transfer">
+                      Transferência entre minhas contas
+                    </option>
                     <option value="card_payment">Pagamento de fatura</option>
                   </select>
                 </label>
@@ -3315,7 +3324,10 @@ export default function FinanceApp({
                     {editing.kind === "card_purchase" && (
                       <option value="card_purchase">Compra no cartão</option>
                     )}
-                    <option value="transfer">Transferência</option>
+                    <option value="transfer_out">Transferência de saída</option>
+                    <option value="transfer">
+                      Transferência entre minhas contas
+                    </option>
                     <option value="card_payment">Pagamento de fatura</option>
                   </select>
                 </label>

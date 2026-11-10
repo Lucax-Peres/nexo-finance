@@ -25,7 +25,14 @@ export const transactionSchema = z.object({
   owner: z.enum(["me", "partner", "shared"]),
   account: z.string().trim().min(1).max(80),
   kind: z
-    .enum(["income", "expense", "transfer", "card_purchase", "card_payment"])
+    .enum([
+      "income",
+      "expense",
+      "transfer",
+      "transfer_out",
+      "card_purchase",
+      "card_payment",
+    ])
     .optional(),
   cardId: z.string().max(100).optional(),
   installment: z.number().int().min(1).max(48).optional(),
@@ -138,15 +145,14 @@ export function deduplicate(incoming: Transaction[], existing: Transaction[]) {
   return { fresh, duplicates };
 }
 /**
- * Whether an entry is real income or spending. Paying a card bill only settles
- * purchases already counted, and a reconciled transfer moves money between the
- * household's own accounts, so neither counts. An outgoing transfer that was
- * not reconciled (a payment to someone else) is spending and lowers the balance.
+ * Whether an entry is real income or spending. "transfer" is money moved
+ * between the household's own accounts and a card bill payment only settles
+ * purchases already counted, so neither counts. "transfer_out" (a transfer
+ * sent to someone else, the "Transferência de saída" option) is spending and
+ * lowers the balance.
  */
 export function isEconomic(t: Transaction) {
-  if (t.kind === "card_payment") return false;
-  if (t.kind === "transfer") return t.amount < 0 && !t.reconciliationId;
-  return true;
+  return t.kind !== "transfer" && t.kind !== "card_payment";
 }
 export function summarize(txs: Transaction[]) {
   txs = txs.filter(isEconomic);
