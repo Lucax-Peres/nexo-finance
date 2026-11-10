@@ -5,6 +5,7 @@ import {
   type Transaction,
   type State,
 } from "./domain";
+import { personalBudgetSchema } from "./personal-budget";
 export type Membership = {
   user_id: string;
   household_id: string;
@@ -44,6 +45,9 @@ export async function readStateWithIds(
       connection,
     )
   )[0];
+  const personalBudget = personalBudgetSchema.safeParse(
+    preferences ? JSON.parse(preferences.payload).personalBudget : undefined,
+  );
   return {
     ...config,
     importProfiles: preferences
@@ -56,6 +60,7 @@ export async function readStateWithIds(
         })
       : { emailAlerts: false, monthlySummary: false },
     viewerSlot: member.slot,
+    ...(personalBudget.success ? { personalBudget: personalBudget.data } : {}),
     transactions: rows.map((r) => ({
       ...JSON.parse(r.payload),
       id: r.id,
@@ -142,6 +147,7 @@ export async function saveSettings(
     importProfiles: _profiles,
     viewerSlot: _slot,
     notificationSettings: _notifications,
+    personalBudget: _personalBudget,
     ...settings
   } = state;
   await execute(

@@ -116,6 +116,39 @@ test("API: autenticação, privacidade, persistência, deduplicação e logout r
         })
       ).status(),
     ).toBe(400);
+  const personalPlan = {
+    income: 650000,
+    split: { needs: 60, wants: 25, savings: 15 },
+    categories: { leisure: "needs" },
+    includeShared: true,
+  };
+  const historyBefore = (await (await a.get("/api/history")).json()).events
+    .length;
+  const savedBudget = await a.post("/api/finance", {
+    data: { action: "personalBudget", budget: personalPlan },
+  });
+  expect(savedBudget.status(), await savedBudget.text()).toBe(200);
+  expect((await savedBudget.json()).state.personalBudget).toEqual(personalPlan);
+  expect((await (await a.get("/api/finance")).json()).personalBudget).toEqual(
+    personalPlan,
+  );
+  const partnerView = await (await b.get("/api/finance")).json();
+  expect(partnerView.personalBudget).toBeUndefined();
+  expect(JSON.stringify(partnerView)).not.toContain("650000");
+  expect((await (await a.get("/api/history")).json()).events.length).toBe(
+    historyBefore,
+  );
+  for (const budget of [
+    { ...personalPlan, split: { needs: 50, wants: 30, savings: 10 } },
+    { ...personalPlan, income: -1 },
+  ])
+    expect(
+      (
+        await a.post("/api/finance", {
+          data: { action: "personalBudget", budget },
+        })
+      ).status(),
+    ).toBe(400);
   const transactionsBeforeReset = (await (await a.get("/api/finance")).json())
     .transactions;
   const reset = await a.post("/api/finance", {

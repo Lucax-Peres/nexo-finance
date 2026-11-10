@@ -18,6 +18,7 @@ import {
 } from "@/lib/domain";
 import { backupStateSchema } from "@/lib/backup";
 import { planningSchema } from "@/lib/planning";
+import { personalBudgetSchema } from "@/lib/personal-budget";
 import { execute, query, transaction } from "@/lib/db";
 import { z } from "zod";
 import { recordChanges, undoHistory, HistoryConflict } from "@/lib/history";
@@ -98,6 +99,10 @@ const mutation = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("delete"), id: z.string().max(100) }),
   z.object({ action: z.literal("restore"), id: z.string().max(100) }),
+  z.object({
+    action: z.literal("personalBudget"),
+    budget: personalBudgetSchema,
+  }),
   z.object({ action: z.literal("resetBudgets") }),
   z.object({
     action: z.literal("budget"),
@@ -342,6 +347,12 @@ export async function POST(req: Request) {
         inserted = await insertTransactions(
           member,
           body.transactions,
+          connection,
+        );
+      } else if (body.action === "personalBudget") {
+        await savePreferences(
+          member,
+          { personalBudget: body.budget },
           connection,
         );
       } else if (body.action === "resetBudgets") {

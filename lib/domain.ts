@@ -60,6 +60,8 @@ export type State = {
   >[];
   viewerSlot?: number;
   notificationSettings?: { emailAlerts: boolean; monthlySummary: boolean };
+  // Private to the viewer: stored in their own preferences, never in household settings.
+  personalBudget?: import("./personal-budget").PersonalBudget;
 };
 export const categories: Category[] = [
   { id: "home", name: "Moradia", color: "#7c91ff" },
