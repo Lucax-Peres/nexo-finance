@@ -2685,6 +2685,25 @@ tbody tr:hover {
   background: #0a1628;
   color: #e5edf5;
 }
+.access-card .google-login {
+  width: 100%;
+  margin-top: 28px;
+}
+.access-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0 -12px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.access-divider::before,
+.access-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
 
 .planning-grid {
   display: grid;

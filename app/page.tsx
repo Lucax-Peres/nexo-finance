@@ -1,7 +1,7 @@
 import FinanceApp from "@/components/finance-app";
 import AccessScreen from "@/components/access-screen";
 import { headers } from "next/headers";
-import { auth } from "@/lib/auth";
+import { auth, googleLoginEnabled } from "@/lib/auth";
 import { membership, readStateWithIds } from "@/lib/store";
 import { mailReady } from "@/lib/mail";
 export const dynamic = "force-dynamic";
@@ -22,6 +22,10 @@ export default async function Page({
         recoveryAvailable={await mailReady()}
         challenge={params.challenge === "1"}
         reset={Boolean(params.token)}
+        googleLogin={googleLoginEnabled()}
+        googleError={
+          params.acesso === "google" ? (params.error ?? "") : undefined
+        }
       />
     );
   return (

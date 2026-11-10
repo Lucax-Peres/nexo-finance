@@ -2,20 +2,46 @@
 import { useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
+const googleMessage = (error: string) =>
+  error === "signup_disabled" || error === "account_not_linked"
+    ? "Esta conta Google não tem acesso à casa. Use o Gmail cadastrado no NEXO ou entre com e-mail e senha."
+    : "Não foi possível entrar com o Google. Tente novamente ou use e-mail e senha.";
 export default function AccessScreen({
   recoveryAvailable,
   challenge = false,
   reset = false,
+  googleLogin = false,
+  googleError,
 }: {
   recoveryAvailable: boolean;
   challenge?: boolean;
   reset?: boolean;
+  googleLogin?: boolean;
+  googleError?: string;
 }) {
   const [step, setStep] = useState<
     "login" | "totp" | "backup" | "request" | "reset"
   >(reset ? "reset" : challenge ? "totp" : "login");
   const [busy, setBusy] = useState(false),
-    [message, setMessage] = useState("");
+    [message, setMessage] = useState(
+      googleError === undefined ? "" : googleMessage(googleError),
+    );
+  async function signInWithGoogle() {
+    setBusy(true);
+    setMessage("");
+    try {
+      // Success and error both return through a full redirect to these URLs.
+      const result = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "/?private=1",
+        errorCallbackURL: "/?private=1&acesso=google",
+      });
+      if (result.error) throw Error();
+    } catch {
+      setMessage(googleMessage(""));
+      setBusy(false);
+    }
+  }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
@@ -92,6 +118,22 @@ export default function AccessScreen({
         <p className="muted">
           Espaço privado da sua casa. Acesso apenas para membros cadastrados.
         </p>
+        {step === "login" && googleLogin && (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              className="google-login"
+              disabled={busy}
+              onClick={signInWithGoogle}
+            >
+              Entrar com Google
+            </Button>
+            <p className="access-divider" aria-hidden="true">
+              ou use e-mail e senha
+            </p>
+          </>
+        )}
         <form onSubmit={submit}>
           {(step === "login" || step === "request") && (
             <label>

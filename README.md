@@ -24,6 +24,19 @@ Para o primeiro acesso assistido neste computador, o administrador pode executar
 
 Ative o autenticador em Configurações, guarde os códigos de recuperação e confirme um TOTP. Códigos de recuperação são de uso único. Sessões usam cookies HttpOnly e o login possui limitação de tentativas.
 
+### Login com Google
+
+Opcional. O botão "Entrar com Google" só aparece quando `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` estão configurados. O Google nunca cria contas: ele só dá acesso a um membro que já existe, quando o Google confirma que o Gmail é o mesmo e-mail cadastrado. No primeiro uso, a conta Google fica vinculada a esse membro. Contas Google desconhecidas e e-mails não verificados pelo Google são recusados.
+
+O código do autenticador do NEXO é pedido no login com senha. No login pelo Google, a proteção é a da conta Google, então mantenha a verificação em duas etapas ativa no Google.
+
+Para configurar:
+
+1. No Google Cloud Console, em **APIs e serviços → Tela de consentimento OAuth**, crie a tela como **Externo**. Enquanto ela estiver em modo de teste, cadastre os dois Gmails da casa como usuários de teste.
+2. Em **Credenciais → Criar credenciais → ID do cliente OAuth**, escolha **Aplicativo da Web**.
+3. Em **URIs de redirecionamento autorizados**, informe `https://nexo-finance-peres.vercel.app/api/auth/callback/google`, ou `<BETTER_AUTH_URL>/api/auth/callback/google` em outro endereço.
+4. Na Vercel, em **Settings → Environment Variables**, adicione `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` só em **Production** e publique de novo. O segredo do cliente não deve ir para o Git nem para o chat.
+
 ## Recursos
 
 - Painel responsivo, receitas/despesas, resultado do período, gráficos, filtros e insights calculados sem IA externa.

@@ -4,6 +4,9 @@ import { sendPasswordLink } from "./mail";
 import { nextCookies } from "better-auth/next-js";
 import { getAuthDatabase } from "./db";
 
+// Google sign-in is offered only when both OAuth credentials are configured.
+export const googleLoginEnabled = () =>
+  Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 export function createAuth(bootstrap = false) {
   const secret = process.env.BETTER_AUTH_SECRET;
   if (!secret || secret.length < 32 || secret.startsWith("replace-"))
@@ -21,6 +24,23 @@ export function createAuth(bootstrap = false) {
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, url }) =>
         sendPasswordLink(user.email, url),
+    },
+    // Google never creates accounts: it signs in an existing household member
+    // whose address Google has verified, linking that Google account on first use.
+    // Local addresses are not marked verified, which is safe only because
+    // sign-up is closed and accounts are provisioned by the administrator.
+    socialProviders: googleLoginEnabled()
+      ? {
+          google: {
+            clientId: process.env.GOOGLE_CLIENT_ID!,
+            clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+            disableSignUp: true,
+            prompt: "select_account",
+          },
+        }
+      : {},
+    account: {
+      accountLinking: { enabled: true, requireLocalEmailVerified: false },
     },
     session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24 },
     rateLimit: {
