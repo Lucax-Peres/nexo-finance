@@ -1,4 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
+import webpush from "web-push";
+// Throwaway keys per test run, so push registration can be exercised without real credentials.
+const vapid = webpush.generateVAPIDKeys();
 export default defineConfig({
   testDir: "./tests/e2e",
   globalSetup: "./tests/e2e/setup.ts",
@@ -21,6 +24,8 @@ export default defineConfig({
       BETTER_AUTH_URL: "http://127.0.0.1:3001",
       BETTER_AUTH_SECRET:
         "test-only-secret-never-use-outside-isolated-tests-123456789",
+      VAPID_PUBLIC_KEY: vapid.publicKey,
+      VAPID_PRIVATE_KEY: vapid.privateKey,
     },
   },
 });

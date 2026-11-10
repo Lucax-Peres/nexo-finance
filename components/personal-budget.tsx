@@ -108,6 +108,19 @@ export default function PersonalBudgetView({
             </label>
           ))}
         </div>
+        <div className="pb-split" aria-hidden="true">
+          {buckets.map((id) => (
+            <i
+              key={id}
+              className={id}
+              style={{
+                width: `${(draft.split[id] / Math.max(total, 100)) * 100}%`,
+              }}
+            >
+              {draft.split[id] >= 8 && `${draft.split[id]}%`}
+            </i>
+          ))}
+        </div>
         {!valid && (
           <p className="pb-warning" role="alert">
             As três partes precisam somar 100%. Hoje somam {total}%.

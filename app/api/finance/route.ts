@@ -97,6 +97,19 @@ const mutation = z.discriminatedUnion("action", [
     id: z.string().max(100),
     owner: z.enum(["me", "shared"]),
   }),
+  z.object({
+    action: z.literal("edit"),
+    id: z.string().max(100),
+    changes: transactionSchema
+      .pick({
+        description: true,
+        amount: true,
+        date: true,
+        category: true,
+        kind: true,
+      })
+      .extend({ owner: z.enum(["me", "shared"]) }),
+  }),
   z.object({ action: z.literal("delete"), id: z.string().max(100) }),
   z.object({ action: z.literal("restore"), id: z.string().max(100) }),
   z.object({
@@ -379,6 +392,52 @@ export async function POST(req: Request) {
               409,
             );
         }
+      } else if (body.action === "edit") {
+        const tx = state.transactions.find((t) => t.id === body.id),
+          changes = body.changes;
+        if (!tx) return json({ error: "Lançamento não encontrado." }, 404);
+        if (!state.categories.some((c) => c.id === changes.category))
+          return json({ error: "Categoria inválida." }, 400);
+        if (
+          tx.reconciliationId &&
+          (changes.amount !== tx.amount ||
+            changes.date !== tx.date ||
+            changes.owner !== tx.owner ||
+            (changes.kind ?? null) !== (tx.kind ?? null))
+        )
+          return json(
+            {
+              error:
+                "Este lançamento faz parte de uma transferência conciliada. Só a descrição e a categoria podem mudar.",
+            },
+            400,
+          );
+        // The deduplication identity stays tied to the original data, so a later
+        // re-import of the same statement still recognizes this entry.
+        if (
+          changes.owner !== tx.owner &&
+          !(await setTransactionOwner(member, tx, changes.owner, connection))
+        )
+          return json(
+            {
+              error:
+                "Já existe um lançamento igual com essa visibilidade. Exclua um deles antes de continuar.",
+            },
+            409,
+          );
+        const { kind, ...rest } = changes,
+          updated = { ...tx, ...rest, ...(kind ? { kind } : {}) };
+        if (!kind) delete updated.kind;
+        await execute(
+          "UPDATE finance_transaction SET payload=? WHERE id=? AND household_id=? AND deleted_at=0 AND (owner_id IS NULL OR owner_id=?)",
+          [
+            JSON.stringify({ ...updated, id: undefined }),
+            tx.id,
+            member.household_id,
+            member.user_id,
+          ],
+          connection,
+        );
       } else if (body.action === "delete" || body.action === "restore")
         await setDeleted(member, body.id, body.action === "delete", connection);
       else {

@@ -116,6 +116,93 @@ test("mobile sem overflow e API privada rejeita acesso anônimo", async ({
     ),
   ).toBeTruthy();
 });
+test("celular: barra inferior navega e cria lançamento; edição em lote só com seleção", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const bar = page.getByRole("navigation", { name: "Atalhos" });
+  await bar.getByRole("button", { name: "Nova transação" }).click();
+  const d = page.getByRole("dialog");
+  await d.getByLabel("Descrição", { exact: true }).fill("Padaria");
+  await d.getByLabel("Valor (R$)").fill("12,00");
+  await d.getByRole("button", { name: "Salvar transação" }).click();
+  await expect(d).toBeHidden();
+  const tab = bar.getByRole("button", { name: "Transações", exact: true });
+  await tab.click();
+  await expect(
+    page.getByRole("heading", { name: "Cada movimento, no seu lugar." }),
+  ).toBeVisible();
+  await expect(tab).toHaveAttribute("aria-current", "page");
+  await expect(page.getByText("Edição em lote")).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "Selecionar Padaria" }).check();
+  await expect(page.getByText("Edição em lote")).toBeVisible();
+  await page.getByRole("button", { name: "Limpar seleção" }).click();
+  await expect(page.getByText("Edição em lote")).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBeTruthy();
+});
+test("avisos no dia do vencimento, central no sino e edição de lançamento", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Calendário", exact: true }).click();
+  const form = page.locator(".calendar-form");
+  await form.getByLabel("Descrição").fill("Conta de luz");
+  await form.getByLabel("Valor (R$)").fill("189,90");
+  await form
+    .getByLabel("Data")
+    .fill(
+      new Date().toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" }),
+    );
+  await form.getByRole("button", { name: "Agendar" }).click();
+  await expect(page.getByText(/Vence hoje: Conta de luz/)).toBeVisible();
+  await page
+    .getByRole("button", { name: "Avisos: 1 conta vence até amanhã" })
+    .click();
+  const center = page.getByRole("dialog", { name: "Avisos e vencimentos" });
+  await expect(center.getByText("Conta de luz")).toBeVisible();
+  await expect(center.getByText("vence hoje")).toBeVisible();
+  await expect(
+    center.getByRole("heading", { name: "Notificações neste aparelho" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Dispensar este aviso" }).click();
+  await expect(page.getByText(/Vence hoje: Conta de luz/)).toHaveCount(0);
+
+  await page.keyboard.press("n");
+  const d = page.getByRole("dialog", { name: "Nova transação" });
+  await d.getByLabel("Descrição", { exact: true }).fill("Farmácia");
+  await d.getByLabel("Valor (R$)").fill("45,00");
+  await d.getByRole("button", { name: "Salvar transação" }).click();
+  await expect(d).toBeHidden();
+  await page.keyboard.press("/");
+  await expect(page.getByLabel("Buscar transações")).toBeFocused();
+  await page.getByRole("button", { name: /^Editar Farmácia/ }).click();
+  const e = page.getByRole("dialog", { name: "Editar lançamento" });
+  await expect(e.getByLabel("Descrição", { exact: true })).toHaveValue(
+    "Farmácia",
+  );
+  await e.getByLabel("Descrição", { exact: true }).fill("Farmácia do bairro");
+  await e.getByLabel("Valor (R$)").fill("52,30");
+  await e.getByRole("button", { name: /Salvar alterações/ }).click();
+  await expect(e).toBeHidden();
+  await expect(
+    page.getByText("Farmácia do bairro", { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".tx-table").getByText(/52,30/)).toBeVisible();
+  await page.getByRole("button", { name: /^Editar Farmácia do bairro/ }).click();
+  await page
+    .getByRole("dialog", { name: "Editar lançamento" })
+    .getByRole("button", { name: "Excluir" })
+    .click();
+  await expect(page.getByText("Farmácia do bairro", { exact: true })).toHaveCount(
+    0,
+  );
+});
 test("modo local: alterna a visibilidade sem novo lançamento", async ({
   page,
 }) => {

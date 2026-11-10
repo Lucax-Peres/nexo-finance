@@ -78,6 +78,97 @@ test("API: autenticação, privacidade, persistência, deduplicação e logout r
   const madePersonal = await changeOwner(a, "me");
   expect(madePersonal.status(), await madePersonal.text()).toBe(200);
   expect(await visibleToB()).toBe(1);
+  // Editing changes the entry but keeps its import identity: re-importing the original is still a duplicate.
+  const edit = (client: typeof a, changes: Record<string, unknown>) =>
+    client.post("/api/finance", {
+      data: { action: "edit", id: personal.id, changes },
+    });
+  const original = {
+      description: tx.description,
+      amount: tx.amount,
+      date: tx.date,
+      category: tx.category,
+      owner: "me",
+    },
+    changed = {
+      description: "Somente A · editado",
+      amount: -15000,
+      date: "2026-10-24",
+      category: "shopping",
+      owner: "me",
+    };
+  expect((await edit(b, changed)).status()).toBe(404);
+  const edited = await edit(a, changed);
+  expect(edited.status(), await edited.text()).toBe(200);
+  expect(
+    (await edited.json()).state.transactions.find(
+      (t: { id: string }) => t.id === personal.id,
+    ),
+  ).toMatchObject({ ...changed, externalId: "api-001" });
+  expect(
+    (
+      await (
+        await a.post("/api/finance", {
+          data: { action: "transactions", transactions: [tx] },
+        })
+      ).json()
+    ).inserted,
+  ).toBe(0);
+  for (const bad of [
+    { ...changed, category: "nao-existe" },
+    { ...changed, description: "" },
+    { ...changed, owner: "partner" },
+    { ...changed, date: "2026-02-31" },
+  ])
+    expect((await edit(a, bad)).status()).toBe(400);
+  const editedShared = await edit(a, { ...changed, owner: "shared" });
+  expect(editedShared.status(), await editedShared.text()).toBe(200);
+  expect(await visibleToB()).toBe(2);
+  const restoredEdit = await edit(a, original);
+  expect(restoredEdit.status(), await restoredEdit.text()).toBe(200);
+  expect(await visibleToB()).toBe(1);
+
+  // Push registration: only real push services, per member, removable only by its owner.
+  expect((await request.get("/api/push")).status()).toBe(401);
+  const device = {
+    endpoint: "https://fcm.googleapis.com/fcm/send/nexo-teste-api",
+    keys: { p256dh: "BTeste", auth: "segredo" },
+  };
+  const pushState = async (client: typeof a) =>
+    (
+      await client.get(
+        `/api/push?endpoint=${encodeURIComponent(device.endpoint)}`,
+      )
+    ).json();
+  expect((await pushState(a)).enabled).toBe(true);
+  expect(
+    (
+      await a.post("/api/push", {
+        data: {
+          subscription: { ...device, endpoint: "https://evil.example/push" },
+        },
+      })
+    ).status(),
+  ).toBe(400);
+  expect(
+    (await request.post("/api/push", { data: { subscription: device } }))
+      .status(),
+  ).toBe(403);
+  const registered = await a.post("/api/push", {
+    data: { subscription: device },
+  });
+  expect(registered.status(), await registered.text()).toBe(200);
+  expect((await pushState(a)).subscribed).toBe(true);
+  expect((await pushState(b)).subscribed).toBe(false);
+  await b.delete("/api/push", { data: { endpoint: device.endpoint } });
+  expect((await pushState(a)).subscribed).toBe(true);
+  await a.delete("/api/push", { data: { endpoint: device.endpoint } });
+  expect((await pushState(a)).subscribed).toBe(false);
+  const pushTest = () => a.post("/api/push", { data: { test: true } });
+  const firstTest = await pushTest();
+  expect(firstTest.status(), await firstTest.text()).toBe(200);
+  expect((await firstTest.json()).sent).toBe(0);
+  expect((await pushTest()).status()).toBe(429);
   const settings = await a.post("/api/finance", {
     data: { action: "budget", category: "food", amount: 50000 },
   });

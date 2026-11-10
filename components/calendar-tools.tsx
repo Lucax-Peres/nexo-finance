@@ -63,6 +63,21 @@ export default function CalendarTools({
     ),
     open = entries.filter((e) => e.status !== "paid"),
     dayEntries = entries.filter((e) => e.date === selected);
+  // Phones show the month as weeks (Sunday to Saturday) instead of a cramped grid.
+  const weeks: string[][] = [];
+  days.forEach((date, i) => {
+    if (i === 0 || (offset + i) % 7 === 0) weeks.push([]);
+    weeks[weeks.length - 1].push(date);
+  });
+  const pickDay = (date: string, reveal = false) => {
+    setPicked(date);
+    if (reveal)
+      requestAnimationFrame(() =>
+        document
+          .querySelector(".calendar-side")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      );
+  };
 
   async function persist(next: Planning, done: string) {
     setBusy(true);
@@ -179,6 +194,75 @@ export default function CalendarTools({
             {entries.filter((e) => e.status === "overdue").length}
           </strong>
         </div>
+      </section>
+      <section className="panel calendar-weeks" aria-label="Semanas do mês">
+        {weeks.map((week) => {
+          const items = entries.filter((e) => week.includes(e.date)),
+            current = week.includes(today),
+            first = week[0].slice(8).replace(/^0/, ""),
+            last = longDate(week[week.length - 1]);
+          return (
+            <div
+              key={week[0]}
+              className={current ? "calendar-week current" : "calendar-week"}
+            >
+              <h3>
+                {first === last.split(" ")[0] ? last : `${first} a ${last}`}
+                {current && <span>Esta semana</span>}
+              </h3>
+              <div className="calendar-week-days">
+                {week.map((date, i) => {
+                  const dayItems = entries.filter((e) => e.date === date),
+                    weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
+                  return (
+                    <button
+                      key={date}
+                      type="button"
+                      style={i === 0 ? { gridColumnStart: weekday + 1 } : undefined}
+                      className={[
+                        date === today && "today",
+                        date === selected && "selected",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                      aria-pressed={date === selected}
+                      aria-label={`${longDate(date)}${dayItems.length ? `, ${dayItems.length} pagamento(s)` : ""}`}
+                      onClick={() => pickDay(date, true)}
+                    >
+                      <small>{weekdays[weekday].slice(0, 1)}</small>
+                      <strong>{Number(date.slice(8))}</strong>
+                      <span className="calendar-dots" aria-hidden="true">
+                        {dayItems.slice(0, 3).map((e) => (
+                          <i key={e.id} className={`${e.kind} ${e.status}`} />
+                        ))}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              {items.length > 0 && (
+                <ul className="calendar-list">
+                  {items.map((e) => (
+                    <li key={e.id} className={`calendar-entry ${e.status}`}>
+                      <button
+                        type="button"
+                        className="calendar-jump"
+                        onClick={() => pickDay(e.date, true)}
+                      >
+                        <span>
+                          {e.date.split("-").reverse().slice(0, 2).join("/")}
+                        </span>
+                        <strong>{e.name}</strong>
+                        <small>{statusLabel[e.status]}</small>
+                      </button>
+                      <span className="calendar-amount">{money(e.amount)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          );
+        })}
       </section>
       <div className="calendar-layout">
         <section className="panel calendar-panel">
