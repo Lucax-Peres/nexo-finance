@@ -64,6 +64,7 @@ import {
   PiggyBank,
   BellRing,
   Trash2,
+  Zap,
 } from "lucide-react";
 import { Button, cn } from "./ui/button";
 import {
@@ -101,8 +102,9 @@ import { profileHeader, type ImportProfile } from "@/lib/preferences";
 import PlanningTools from "./planning-tools";
 import CalendarTools from "./calendar-tools";
 import PersonalBudgetView from "./personal-budget";
+import UserPanel, { Avatar } from "./user-panel";
 import SecurityTools from "./security-tools";
-import { isEconomic } from "@/lib/domain";
+import { isEconomic, withDefaultCategories } from "@/lib/domain";
 import { toCSV } from "@/lib/export";
 
 const money = (n: number) =>
@@ -141,6 +143,7 @@ const categoryIcons: Record<string, typeof House> = {
   shopping: ShoppingBag,
   health: Heart,
   leisure: Sparkles,
+  sporadic: Zap,
 };
 const storageKey = "nexo-local-v1";
 const currentDate = () =>
@@ -272,8 +275,16 @@ function Dialog({
 export default function FinanceApp({
   initialState,
   initialUser,
+  initialEmail,
+  initialAvatar,
   privateOnly = false,
-}: { initialState?: State; initialUser?: string; privateOnly?: boolean } = {}) {
+}: {
+  initialState?: State;
+  initialUser?: string;
+  initialEmail?: string;
+  initialAvatar?: string | null;
+  privateOnly?: boolean;
+} = {}) {
   const [state, setState] = useState<State>(initialState ?? emptyState);
   const [ready, setReady] = useState(privateOnly);
   const [mode, setMode] = useState<"local" | "private">(
@@ -293,6 +304,7 @@ export default function FinanceApp({
     | "reset"
     | "alerts"
     | "edit"
+    | "profile"
     | null
   >(null);
   const [editing, setEditing] = useState<Transaction | null>(null);
@@ -324,6 +336,8 @@ export default function FinanceApp({
   const [account, setAccount] = useState("Conta principal");
   const [importProfile, setImportProfile] = useState("");
   const [currentUser, setCurrentUser] = useState(initialUser ?? "Você");
+  const [email, setEmail] = useState(initialEmail ?? "");
+  const [avatar, setAvatar] = useState<string | null>(initialAvatar ?? null);
   const inputRef = useRef<HTMLInputElement>(null);
   const { data: session } = authClient.useSession();
   useEffect(() => {
@@ -339,7 +353,10 @@ export default function FinanceApp({
           parsed.budgets &&
           Array.isArray(parsed.rules)
         )
-          setState(parsed);
+          setState({
+            ...parsed,
+            categories: withDefaultCategories(parsed.categories),
+          });
       }
     } catch {
       /* A disabled browser store does not block local use. */
@@ -749,7 +766,19 @@ export default function FinanceApp({
       if (!res.ok) throw Error(result.error);
       setState(result);
       setMode("private");
-      setCurrentUser(session?.user.name || "Você");
+      // The hook's session can still be the logged-out one right after signing in.
+      const fresh = await authClient
+        .getSession()
+        .then((r) => r.data?.user)
+        .catch(() => undefined);
+      const user = fresh ?? session?.user;
+      setCurrentUser(user?.name || "Você");
+      setEmail(user?.email ?? "");
+      setAvatar(user?.image ?? null);
+      fetch("/api/profile")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((profile) => profile && setAvatar(profile.url))
+        .catch(() => undefined);
       setMonth(
         new Date()
           .toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" })
@@ -1438,13 +1467,14 @@ export default function FinanceApp({
           </button>
           <button
             className="profile"
-            onClick={() =>
-              mode === "local" ? showModal("login") : go("settings")
-            }
+            aria-label="Abrir perfil"
+            onClick={() => showModal("profile")}
           >
-            <span className="avatar">
-              {mode === "local" ? "V" : currentUser[0]}
-            </span>
+            <Avatar
+              name={mode === "local" ? "Você" : currentUser}
+              image={mode === "private" ? avatar : null}
+              size={34}
+            />
             <span>
               <strong>{mode === "local" ? "Você" : currentUser}</strong>
               <small>
@@ -1477,7 +1507,7 @@ export default function FinanceApp({
           <div className="topbar-right">
             <span className="private-badge">
               <ShieldCheck size={13} />
-              {mode === "local" ? "Armazenamento local" : "Acesso privado"}
+              {mode === "local" ? "Armazenamento local" : "Espaço privado"}
             </span>
             <button
               className="notification"
@@ -1495,42 +1525,36 @@ export default function FinanceApp({
                 hasAlerts && <i />
               )}
             </button>
-            <span className="avatar avatar-small">V</span>
+            <button
+              className="avatar-button"
+              aria-label="Abrir perfil"
+              onClick={() => showModal("profile")}
+            >
+              <Avatar
+                name={mode === "local" ? "Você" : currentUser}
+                image={mode === "private" ? avatar : null}
+                size={32}
+              />
+            </button>
           </div>
         </header>
         <main>
-          <div className="demo-banner">
-            <span>
-              <span className="status-dot" />
-              {mode === "local" ? (
-                <>
-                  <strong>Espaço local</strong>
-                  <span className="banner-detail">
-                    {" "}
-                    · Seus dados ficam neste navegador. Acesse sua conta para
-                    usar o espaço privado.
-                  </span>
-                </>
-              ) : (
-                <>
-                  <strong>Espaço privado</strong>
-                  <span className="banner-detail">
-                    {" "}
-                    · Seus lançamentos pessoais e os da casa.
-                  </span>
-                </>
-              )}
-            </span>
-            {mode === "local" ? (
+          {mode === "local" && (
+            <div className="demo-banner">
+              <span>
+                <span className="status-dot" />
+                <strong>Espaço local</strong>
+                <span className="banner-detail">
+                  {" "}
+                  · Seus dados ficam neste navegador. Acesse sua conta para usar
+                  o espaço privado.
+                </span>
+              </span>
               <button onClick={() => showModal("login")}>
                 Acessar minha conta <ArrowRight size={14} />
               </button>
-            ) : (
-              <button disabled={busy} onClick={logout}>
-                Sair <LogOut size={14} />
-              </button>
-            )}
-          </div>
+            </div>
+          )}
           {dueSoon.length > 0 && hiddenBanner !== bannerKey && (
             <div className="due-banner">
               <span className="due-banner-icon">
@@ -3031,21 +3055,27 @@ export default function FinanceApp({
       )}
       {modal && (
         <Dialog
-          variant={modal === "alerts" || modal === "edit" ? "side" : undefined}
+          variant={
+            modal === "alerts" || modal === "edit" || modal === "profile"
+              ? "side"
+              : undefined
+          }
           title={
             modal === "transaction"
               ? "Nova transação"
-              : modal === "alerts"
-                ? "Avisos e vencimentos"
-                : modal === "edit"
-                  ? "Editar lançamento"
-                  : modal === "login"
-                    ? "Bem-vindo ao seu espaço."
-                    : modal === "category"
-                      ? "Nova categoria"
-                      : modal === "rule"
-                        ? "Uma regra, menos trabalho."
-                        : "Limpar dados locais"
+              : modal === "profile"
+                ? "Seu perfil"
+                : modal === "alerts"
+                  ? "Avisos e vencimentos"
+                  : modal === "edit"
+                    ? "Editar lançamento"
+                    : modal === "login"
+                      ? "Bem-vindo ao seu espaço."
+                      : modal === "category"
+                        ? "Nova categoria"
+                        : modal === "rule"
+                          ? "Uma regra, menos trabalho."
+                          : "Limpar dados locais"
           }
           onClose={() => {
             if (!busy) setModal(null);
@@ -3209,6 +3239,28 @@ export default function FinanceApp({
                 Criar regra <Sparkles size={16} />
               </Button>
             </form>
+          )}
+          {modal === "profile" && (
+            <UserPanel
+              mode={mode}
+              name={mode === "local" ? "Você" : currentUser}
+              email={mode === "private" ? email : undefined}
+              image={mode === "private" ? avatar : null}
+              slot={state.viewerSlot}
+              onImage={setAvatar}
+              onNavigate={(target) => {
+                if (target === "alerts") setModal("alerts");
+                else {
+                  setModal(null);
+                  go(target);
+                }
+              }}
+              onLogin={() => showModal("login")}
+              onLogout={async () => {
+                setModal(null);
+                await logout();
+              }}
+            />
           )}
           {modal === "alerts" && (
             <AlertsCenter

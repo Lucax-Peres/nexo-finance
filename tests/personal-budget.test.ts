@@ -85,7 +85,10 @@ test("gastos contam só os pessoais do mês, sem transferências nem fatura", ()
     tx("mercado", -30000, "food"),
     tx("cinema", -8000, "leisure"),
     tx("aluguel-casa", -200000, "home", "shared"),
-    tx("transferencia", -50000, "other", "me", { kind: "transfer" }),
+    tx("transferencia", -50000, "other", "me", {
+      kind: "transfer",
+      reconciliationId: "par",
+    }),
     tx("fatura", -40000, "other", "me", { kind: "card_payment" }),
     tx("salario", 500000, "income"),
     tx("mes-passado", -9999, "food", "me", { date: "2026-10-30" }),

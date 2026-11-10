@@ -31,6 +31,7 @@ test("alertas do orçamento pessoal ignoram transferências; contas pagas não a
       owner: "shared",
       account: "Conta",
       kind: "transfer",
+      reconciliationId: "par",
     },
   );
   s.planning = emptyPlanning();

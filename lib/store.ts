@@ -2,6 +2,7 @@ import { query, execute, transaction, type Connection } from "./db";
 import {
   emptyState,
   fingerprint,
+  withDefaultCategories,
   type Transaction,
   type State,
 } from "./domain";
@@ -50,6 +51,7 @@ export async function readStateWithIds(
   );
   return {
     ...config,
+    categories: withDefaultCategories(config.categories),
     importProfiles: preferences
       ? (JSON.parse(preferences.payload).importProfiles ?? [])
       : [],

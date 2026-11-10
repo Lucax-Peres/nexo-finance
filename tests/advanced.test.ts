@@ -50,7 +50,8 @@ test("previsão não soma pagamento de fatura, transferência ou recorrência j�
   s.transactions.push(
     { ...tx, amount: -5000, recurringBillId: "bill" },
     { ...tx, id: "payment", amount: -9000, kind: "card_payment" },
-    { ...tx, id: "transfer", kind: "transfer" },
+    // Reconciled: money moved between the household's own accounts.
+    { ...tx, id: "transfer", kind: "transfer", reconciliationId: "par" },
   );
   const row = forecast(s, "2026-11", 30000)[0];
   assert.equal(row.registered, 5000);

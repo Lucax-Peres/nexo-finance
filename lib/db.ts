@@ -47,6 +47,7 @@ const schema = `
  CREATE INDEX IF NOT EXISTS audit_scope ON finance_audit(household_id,owner_id,created_at);
  CREATE TABLE IF NOT EXISTS finance_backup(id TEXT PRIMARY KEY,household_id TEXT NOT NULL REFERENCES household(id),user_id TEXT NOT NULL,created_at BIGINT NOT NULL,path TEXT NOT NULL,kind TEXT NOT NULL,UNIQUE(user_id,kind,id));
  CREATE TABLE IF NOT EXISTS finance_jobs(id TEXT PRIMARY KEY,completed_at BIGINT NOT NULL);
+ CREATE TABLE IF NOT EXISTS profile_photo(user_id TEXT PRIMARY KEY,household_id TEXT NOT NULL REFERENCES household(id),content_type TEXT NOT NULL,data TEXT NOT NULL,updated_at BIGINT NOT NULL);
  CREATE TABLE IF NOT EXISTS push_subscription(endpoint TEXT PRIMARY KEY,user_id TEXT NOT NULL,household_id TEXT NOT NULL REFERENCES household(id),payload TEXT NOT NULL,created_at BIGINT NOT NULL);
  CREATE INDEX IF NOT EXISTS tx_household_owner ON finance_transaction(household_id,owner_id);
 `;

@@ -254,6 +254,26 @@ test("saldo do período: gasto novo entra mesmo com filtro; pagar no calendário
   await expect(page.getByText(/Pagamento desmarcado/)).toBeVisible();
   await page.getByRole("button", { name: "Visão geral", exact: true }).click();
   await expect(balance).toHaveText(/^-R\$\s?100,00$/);
+
+  // "Gastos esporádicos" and an outgoing transfer both lower the balance.
+  for (const [description, value, type, category] of [
+    ["Presente", "40,00", "expense", "sporadic"],
+    ["Pix para o pedreiro", "60,00", "transfer", "other"],
+  ]) {
+    await page
+      .getByRole("button", { name: "Nova transação", exact: true })
+      .click();
+    await d.getByLabel("Descrição", { exact: true }).fill(description);
+    await d.getByLabel("Valor (R$)").fill(value);
+    await d.getByLabel("Tipo").selectOption(type);
+    await d.locator('select[name="category"]').selectOption(category);
+    await d.getByRole("button", { name: "Salvar transação" }).click();
+    await expect(d).toBeHidden();
+  }
+  await expect(balance).toHaveText(/^-R\$\s?200,00$/);
+  await expect(
+    page.locator(".category-legend").getByText("Gastos esporádicos"),
+  ).toBeVisible();
 });
 test("modo local: alterna a visibilidade sem novo lançamento", async ({
   page,
@@ -483,7 +503,11 @@ test("login real, persistência privada, isolamento entre os dois membros e orig
     ).ok(),
   ).toBeFalsy();
   await second.close();
-  await page.getByRole("button", { name: "Sair", exact: true }).click();
+  await page.locator(".avatar-button").click();
+  const profile = page.getByRole("dialog", { name: "Seu perfil" });
+  await expect(profile.getByText("test-a@example.test")).toBeVisible();
+  await profile.getByRole("button", { name: /Sair da conta/ }).click();
+  await profile.getByRole("button", { name: "Sair", exact: true }).click();
   await expect(page.getByText("Espaço local", { exact: true })).toBeVisible();
   expect((await page.request.get("/api/finance")).status()).toBe(401);
 });

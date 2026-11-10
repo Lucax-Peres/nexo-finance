@@ -165,6 +165,41 @@ test("API: autenticação, privacidade, persistência, deduplicação e logout r
   expect((await pushState(a)).subscribed).toBe(true);
   await a.delete("/api/push", { data: { endpoint: device.endpoint } });
   expect((await pushState(a)).subscribed).toBe(false);
+  // Profile photo: real image bytes only, visible to the household, removable.
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  expect(
+    (
+      await a.post("/api/profile", {
+        data: {
+          image: `data:image/png;base64,${Buffer.from("<svg/>").toString("base64")}`,
+        },
+      })
+    ).status(),
+  ).toBe(400);
+  expect(
+    (
+      await request.post("/api/profile", {
+        data: { image: `data:image/png;base64,${png.toString("base64")}` },
+      })
+    ).status(),
+  ).toBe(403);
+  const uploaded = await a.post("/api/profile", {
+    data: { image: `data:image/png;base64,${png.toString("base64")}` },
+  });
+  expect(uploaded.status(), await uploaded.text()).toBe(200);
+  const photoUrl = (await uploaded.json()).url as string;
+  expect(photoUrl).toMatch(/^\/api\/profile\?photo=/);
+  expect((await (await a.get("/api/profile")).json()).url).toBe(photoUrl);
+  const servedToPartner = await b.get(photoUrl);
+  expect(servedToPartner.status()).toBe(200);
+  expect(servedToPartner.headers()["content-type"]).toBe("image/png");
+  expect(Buffer.from(await servedToPartner.body()).equals(png)).toBe(true);
+  expect((await request.get(photoUrl)).status()).toBe(401);
+  expect((await a.delete("/api/profile")).status()).toBe(200);
+  expect((await b.get(photoUrl)).status()).toBe(404);
   const pushTest = () => a.post("/api/push", { data: { test: true } });
   const firstTest = await pushTest();
   expect(firstTest.status(), await firstTest.text()).toBe(200);
