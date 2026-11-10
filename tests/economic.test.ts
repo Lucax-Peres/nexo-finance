@@ -1,0 +1,54 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  categories,
+  emptyState,
+  isEconomic,
+  summarize,
+  withDefaultCategories,
+  type Transaction,
+} from "../lib/domain";
+
+const tx = (extra: Partial<Transaction>): Transaction => ({
+  id: "t",
+  date: "2026-11-10",
+  description: "Lançamento",
+  amount: -10000,
+  category: "other",
+  owner: "shared",
+  account: "Conta",
+  ...extra,
+});
+
+test("transferência de saída reduz o saldo; a conciliada entre contas da casa não", () => {
+  assert.equal(isEconomic(tx({ kind: "transfer" })), true);
+  assert.equal(
+    isEconomic(tx({ kind: "transfer", reconciliationId: "par" })),
+    false,
+  );
+  assert.equal(isEconomic(tx({ kind: "transfer", amount: 10000 })), false);
+  assert.equal(isEconomic(tx({ kind: "card_payment" })), false);
+  assert.equal(isEconomic(tx({ kind: "expense" })), true);
+  const totals = summarize([
+    tx({ id: "a", kind: "expense", amount: -5000 }),
+    tx({ id: "b", kind: "transfer", amount: -20000 }),
+    tx({ id: "c", kind: "transfer", amount: -7000, reconciliationId: "par" }),
+    tx({ id: "d", kind: "card_payment", amount: -9000 }),
+  ]);
+  assert.equal(totals.expenses, 25000);
+  assert.equal(totals.balance, -25000);
+});
+
+test("gastos esporádicos é uma categoria padrão e entra em casas antigas antes de Outros", () => {
+  assert.ok(emptyState().categories.some((c) => c.id === "sporadic"));
+  const old = categories.filter((c) => c.id !== "sporadic");
+  const merged = withDefaultCategories(old);
+  assert.deepEqual(merged.map((c) => c.id).slice(-3), [
+    "income",
+    "sporadic",
+    "other",
+  ]);
+  assert.equal(withDefaultCategories(merged), merged);
+  const custom = [...categories, { id: "pets", name: "Pets", color: "#fff" }];
+  assert.equal(withDefaultCategories(custom), custom);
+});

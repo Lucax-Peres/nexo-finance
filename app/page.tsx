@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { auth, googleLoginEnabled } from "@/lib/auth";
 import { membership, readStateWithIds } from "@/lib/store";
 import { mailReady } from "@/lib/mail";
+import { avatarUrl } from "@/lib/profile";
 export const dynamic = "force-dynamic";
 export default async function Page({
   searchParams,
@@ -32,6 +33,8 @@ export default async function Page({
     <FinanceApp
       initialState={await readStateWithIds(member)}
       initialUser={session.user.name}
+      initialEmail={session.user.email}
+      initialAvatar={await avatarUrl(session.user.id, session.user.image)}
       privateOnly
     />
   );
