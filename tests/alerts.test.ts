@@ -43,10 +43,11 @@ test("alertas do orçamento pessoal ignoram transferências; contas pagas não a
       paidMonths: [],
     },
     {
+      // Paid for February; its March due date (day 10) is beyond the 7-day window.
       id: "paid",
       name: "Já paga",
       amount: 5000,
-      day: 1,
+      day: 10,
       paidMonths: ["2027-02"],
     },
   );

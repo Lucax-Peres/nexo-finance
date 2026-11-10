@@ -1,12 +1,14 @@
 "use client";
 
 import {
+  Fragment,
   useEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
   type FormEvent,
+  type PointerEvent as ReactPointerEvent,
 } from "react";
 import {
   Area,
@@ -58,6 +60,10 @@ import {
   Info,
   RotateCcw,
   LoaderCircle,
+  CreditCard,
+  PiggyBank,
+  BellRing,
+  Trash2,
 } from "lucide-react";
 import { Button, cn } from "./ui/button";
 import {
@@ -81,6 +87,11 @@ import {
 } from "@/lib/import";
 import { authClient } from "@/lib/auth-client";
 import { financialAlerts } from "@/lib/alerts";
+import { upcomingDues } from "@/lib/reminders";
+import AlertsCenter, {
+  unsubscribeDevice,
+  useDueNotifications,
+} from "./alerts-center";
 import { bucketLabels, personalBudgetSummary } from "@/lib/personal-budget";
 import AdvancedTools from "./advanced-tools";
 import MobileTools from "./mobile-tools";
@@ -97,21 +108,30 @@ const money = (n: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
     (n || 0) / 100,
   );
-const monthLabel = (m: string) =>
-  new Date(`${m}-15T12:00:00`).toLocaleDateString("pt-BR", {
+const monthLabel = (m: string) => {
+  const label = new Date(`${m}-15T12:00:00`).toLocaleDateString("pt-BR", {
     month: "long",
     year: "numeric",
   });
+  return label.charAt(0).toUpperCase() + label.slice(1);
+};
 const nav = [
   { id: "overview", label: "Visão geral", icon: LayoutDashboard },
   { id: "transactions", label: "Transações", icon: ArrowLeftRight },
   { id: "import", label: "Importar extrato", icon: Upload },
-  { id: "planning", label: "Planejamento e cartões", icon: Wallet },
+  { id: "planning", label: "Planejamento e cartões", icon: CreditCard },
   { id: "calendar", label: "Calendário", icon: CalendarDays },
-  { id: "budgets", label: "Orçamento pessoal", icon: Wallet },
+  { id: "budgets", label: "Orçamento pessoal", icon: PiggyBank },
   { id: "categories", label: "Categorias e regras", icon: Tags },
   { id: "insights", label: "Insights", icon: Sparkles },
   { id: "workspace", label: "Central NEXO", icon: ChartNoAxesCombined },
+];
+// Phone bottom bar: the most used tabs; everything else stays in the menu.
+const bottomNav = [
+  { id: "overview", label: "Início", icon: LayoutDashboard },
+  { id: "transactions", label: "Transações", icon: ArrowLeftRight },
+  { id: "budgets", label: "Orçamento", icon: PiggyBank },
+  { id: "calendar", label: "Calendário", icon: CalendarDays },
 ];
 const categoryIcons: Record<string, typeof House> = {
   home: House,
@@ -135,12 +155,56 @@ function Dialog({
   title,
   children,
   onClose,
+  variant,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
+  variant?: "side";
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ y: number; dy: number } | null>(null);
+  // On phones the dialog is a bottom sheet: dragging its top edge down closes it.
+  const startDrag = (e: ReactPointerEvent<HTMLElement>) => {
+    if (
+      e.pointerType === "mouse" ||
+      !window.matchMedia("(max-width: 760px)").matches ||
+      (e.target as HTMLElement).closest("button")
+    )
+      return;
+    drag.current = { y: e.clientY, dy: 0 };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+  };
+  const moveDrag = (e: ReactPointerEvent<HTMLElement>) => {
+    const d = drag.current,
+      node = ref.current;
+    if (!d || !node) return;
+    d.dy = Math.max(0, e.clientY - d.y);
+    node.style.transition = "none";
+    node.style.transform = `translateY(${d.dy}px)`;
+  };
+  const endDrag = () => {
+    const d = drag.current,
+      node = ref.current;
+    drag.current = null;
+    if (!d || !node) return;
+    node.style.transition = "transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1)";
+    if (d.dy > 110) {
+      node.style.transform = "translateY(100%)";
+      setTimeout(() => {
+        onClose();
+        if (ref.current) ref.current.style.transform = "";
+      }, 180);
+    } else node.style.transform = "";
+  };
+  const dragProps = {
+    onPointerDown: startDrag,
+    onPointerMove: moveDrag,
+    onPointerUp: endDrag,
+    onPointerCancel: endDrag,
+  };
   useEffect(() => {
     const previous = document.activeElement as HTMLElement;
     const node = ref.current;
@@ -171,19 +235,20 @@ function Dialog({
   }, [onClose]);
   return (
     <div
-      className="modal-backdrop"
+      className={cn("modal-backdrop", variant)}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
         ref={ref}
-        className="modal"
+        className={cn("modal", variant)}
         role="dialog"
         aria-modal="true"
         aria-labelledby="dialog-title"
       >
-        <header>
+        <div className="sheet-handle" aria-hidden="true" {...dragProps} />
+        <header {...dragProps}>
           <div>
             <span className="eyebrow">NEXO FINANCE</span>
             <h2 id="dialog-title">{title}</h2>
@@ -220,10 +285,30 @@ export default function FinanceApp({
   const [category, setCategory] = useState("all");
   const [sidebar, setSidebar] = useState(false);
   const [modal, setModal] = useState<
-    "transaction" | "login" | "category" | "rule" | "reset" | null
+    | "transaction"
+    | "login"
+    | "category"
+    | "rule"
+    | "reset"
+    | "alerts"
+    | "edit"
+    | null
   >(null);
+  const [editing, setEditing] = useState<Transaction | null>(null);
+  const [hiddenBanner, setHiddenBanner] = useState<string | null>(null);
+  const swipe = useRef<{
+    t: Transaction;
+    el: HTMLElement;
+    x: number;
+    y: number;
+    dx: number;
+    horizontal?: boolean;
+  } | null>(null);
+  const suppressClick = useRef(false);
   const [toast, setToast] = useState("");
   const [undo, setUndo] = useState<Transaction | null>(null);
+  // id or externalId of the entry just added or edited, so its row can glow once in the list.
+  const [fresh, setFresh] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -269,12 +354,60 @@ export default function FinanceApp({
       }
     }
   }, [state, ready, mode]);
+  const toastTimed = Boolean(toast) && !(undo && toast === "Lançamento excluído.");
   useEffect(() => {
-    if (toast && !(undo && toast === "Lançamento excluído.")) {
+    if (toastTimed) {
       const timer = setTimeout(() => setToast(""), 5000);
       return () => clearTimeout(timer);
     }
-  }, [toast, undo]);
+  }, [toast, toastTimed]);
+  useEffect(() => {
+    if (!fresh) return;
+    const timer = setTimeout(() => setFresh(""), 2600);
+    return () => clearTimeout(timer);
+  }, [fresh]);
+  // Desktop shortcuts when nothing is being typed: "N" opens a new entry, "/" jumps to the search.
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null,
+        key = e.key.toLowerCase();
+      if (
+        (key !== "n" && key !== "/") ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        modal ||
+        target?.closest("input, textarea, select, [contenteditable]")
+      )
+        return;
+      e.preventDefault();
+      setError("");
+      if (key === "n") {
+        setModal("transaction");
+        return;
+      }
+      if (page !== "transactions") go("transactions");
+      const focus = () =>
+        document
+          .querySelector<HTMLInputElement>('input[aria-label="Buscar transações"]')
+          ?.focus();
+      requestAnimationFrame(() => requestAnimationFrame(focus));
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  });
+  // A notification tap opens the app with ?avisos=1: show the alerts right away.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has("avisos")) return;
+    params.delete("avisos");
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${params.size ? `?${params}` : ""}`,
+    );
+    setModal("alerts");
+  }, []);
   const months = useMemo(
     () =>
       [
@@ -308,6 +441,41 @@ export default function FinanceApp({
         .sort((a, b) => b.date.localeCompare(a.date)),
     [visible, category, query],
   );
+  const selectedCount = selected.filter((id) =>
+    filtered.some((t) => t.id === id),
+  ).length;
+  const today = currentDate(),
+    dueSoon = upcomingDues(state, today, 1),
+    dueToday = dueSoon.filter((d) => d.daysLeft === 0),
+    dueTomorrow = dueSoon.filter((d) => d.daysLeft === 1),
+    overdue = dueSoon.filter((d) => d.daysLeft < 0),
+    hasAlerts = financialAlerts(state, today).length > 0,
+    bannerKey = `${today}:${dueSoon.map((d) => d.id).join(",")}`;
+  useDueNotifications(state, today);
+  useEffect(() => {
+    try {
+      setHiddenBanner(localStorage.getItem("nexo-due-banner"));
+    } catch {}
+  }, []);
+  const dismissBanner = () => {
+    setHiddenBanner(bannerKey);
+    try {
+      localStorage.setItem("nexo-due-banner", bannerKey);
+    } catch {}
+  };
+  const names = (items: typeof dueSoon) =>
+    items.length === 1
+      ? `${items[0].name} (${money(items[0].amount)})`
+      : `${items[0].name} e mais ${items.length - 1}`;
+  const bannerText = [
+    dueToday.length &&
+      `${dueToday.length === 1 ? "Vence hoje" : "Vencem hoje"}: ${names(dueToday)}`,
+    dueTomorrow.length && `Amanhã: ${names(dueTomorrow)}`,
+    overdue.length &&
+      `${overdue.length} ${overdue.length === 1 ? "conta vencida" : "contas vencidas"}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const totals = summarize(visible);
   const expenses = state.categories
     .map((c) => ({
@@ -352,6 +520,7 @@ export default function FinanceApp({
     setQuery("");
     setCategory("all");
     setError("");
+    window.scrollTo(0, 0);
   };
   async function mutate(
     action: Record<string, unknown>,
@@ -380,6 +549,141 @@ export default function FinanceApp({
     } finally {
       setBusy(false);
     }
+  }
+  async function deleteTransaction(t: Transaction) {
+    if (
+      await mutate({ action: "delete", id: t.id }, (s) => ({
+        ...s,
+        transactions: s.transactions.filter((x) => x.id !== t.id),
+      }))
+    ) {
+      setUndo(t);
+      setToast("Lançamento excluído.");
+      return true;
+    }
+    return false;
+  }
+  const typeOf = (t: Transaction) =>
+    t.kind === "transfer" || t.kind === "card_payment" || t.kind === "card_purchase"
+      ? t.kind
+      : t.amount > 0
+        ? "income"
+        : "expense";
+  const openEdit = (t: Transaction) => {
+    if (suppressClick.current) return;
+    setEditing(t);
+    showModal("edit");
+  };
+  async function saveEdit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editing) return;
+    const f = new FormData(e.currentTarget),
+      tx = editing,
+      locked = Boolean(tx.reconciliationId);
+    try {
+      const type = locked ? typeOf(tx) : String(f.get("type")),
+        cents = locked ? Math.abs(tx.amount) : parseAmount(f.get("amount"));
+      if (cents <= 0) throw Error();
+      // Keep an incoming transfer positive; every other non-income type is money going out.
+      const sign =
+          type === "income"
+            ? 1
+            : type === "transfer" && tx.kind === "transfer"
+              ? Math.sign(tx.amount) || -1
+              : -1,
+        kind =
+          (type === "expense" || type === "income") && !tx.kind
+            ? undefined
+            : (type as Transaction["kind"]),
+        changes = {
+          description: String(f.get("description") ?? "").trim(),
+          amount: sign * cents,
+          date: locked ? tx.date : String(f.get("date")),
+          category: String(f.get("category")),
+          owner: (locked
+            ? tx.owner === "shared"
+              ? "shared"
+              : "me"
+            : String(f.get("owner"))) as "me" | "shared",
+          ...(kind ? { kind } : {}),
+        };
+      if (!changes.description || !/^\d{4}-\d{2}-\d{2}$/.test(changes.date))
+        throw Error();
+      const saved = await mutate(
+        { action: "edit", id: tx.id, changes },
+        (s) => ({
+          ...s,
+          transactions: s.transactions.map((t) => {
+            if (t.id !== tx.id) return t;
+            const next: Transaction = { ...t, ...changes };
+            if (!kind) delete next.kind;
+            return next;
+          }),
+        }),
+      );
+      if (saved) {
+        setModal(null);
+        setEditing(null);
+        setFresh(tx.id);
+        setMonth(changes.date.slice(0, 7));
+        setToast("Lançamento atualizado.");
+      }
+    } catch {
+      setError("Revise o valor, a descrição e a data.");
+    }
+  }
+  // Phones: swipe a transaction card to the left to delete it (with undo).
+  const SWIPE = 110;
+  function startSwipe(e: ReactPointerEvent<HTMLElement>, t: Transaction) {
+    if (
+      e.pointerType !== "touch" ||
+      busy ||
+      !window.matchMedia("(max-width: 760px)").matches ||
+      (e.target as HTMLElement).closest("input, select")
+    )
+      return;
+    swipe.current = { t, el: e.currentTarget, x: e.clientX, y: e.clientY, dx: 0 };
+  }
+  function moveSwipe(e: ReactPointerEvent<HTMLElement>) {
+    const s = swipe.current;
+    if (!s) return;
+    const dx = e.clientX - s.x,
+      dy = e.clientY - s.y;
+    if (!s.horizontal) {
+      if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        s.horizontal = true;
+        try {
+          s.el.setPointerCapture(e.pointerId);
+        } catch {}
+        s.el.classList.add("swiping");
+      } else {
+        if (Math.abs(dy) > 12) swipe.current = null;
+        return;
+      }
+    }
+    s.dx = Math.min(0, dx);
+    s.el.style.transform = `translateX(${s.dx}px)`;
+    s.el.style.setProperty("--swipe", String(Math.min(1, -s.dx / SWIPE)));
+  }
+  function endSwipe() {
+    const s = swipe.current;
+    swipe.current = null;
+    if (!s?.horizontal) return;
+    suppressClick.current = true;
+    setTimeout(() => (suppressClick.current = false), 80);
+    const el = s.el,
+      reset = () => {
+        el.classList.remove("swiping", "swiped");
+        el.style.transform = "";
+        el.style.removeProperty("--swipe");
+      };
+    if (-s.dx >= SWIPE) {
+      el.classList.add("swiped");
+      setTimeout(() => {
+        reset();
+        void deleteTransaction(s.t);
+      }, 200);
+    } else reset();
   }
   async function changeVisibility(t: Transaction) {
     const owner = t.owner === "shared" ? "me" : "shared";
@@ -481,6 +785,7 @@ export default function FinanceApp({
   async function logout() {
     setBusy(true);
     try {
+      await unsubscribeDevice().catch(() => undefined);
       await authClient.signOut();
       if (privateOnly) {
         window.location.reload();
@@ -745,6 +1050,7 @@ export default function FinanceApp({
         setModal(null);
         setMonth(tx.date.slice(0, 7));
         setToast("Lançamento adicionado.");
+        setFresh(tx.externalId ?? "");
       }
     } catch {
       setError("Revise o valor, a descrição e a data.");
@@ -794,10 +1100,10 @@ export default function FinanceApp({
       setToast("Regra criada. Será aplicada nas próximas importações.");
     }
   }
-  const categorySelect = (name = "category") => (
+  const categorySelect = (name = "category", value?: string) => (
     <label>
       Categoria
-      <select name={name} required>
+      <select name={name} required defaultValue={value}>
         {state.categories.map((c) => (
           <option value={c.id} key={c.id}>
             {c.name}
@@ -809,7 +1115,7 @@ export default function FinanceApp({
   function transactionsTable(txs: Transaction[], limit?: number) {
     return (
       <div className="table-scroll">
-        <table>
+        <table className={limit ? undefined : "tx-table"}>
           <thead>
             <tr>
               {!limit && (
@@ -844,9 +1150,32 @@ export default function FinanceApp({
               const c = state.categories.find((c) => c.id === t.category);
               const Icon = categoryIcons[t.category] ?? Tags;
               return (
-                <tr key={t.id}>
+                <tr
+                  key={t.id}
+                  className={cn(
+                    fresh &&
+                      (t.id === fresh || t.externalId === fresh) &&
+                      "row-new",
+                    !limit && selected.includes(t.id) && "row-selected",
+                  )}
+                  onClick={(e) => {
+                    if (
+                      !(e.target as HTMLElement).closest(
+                        "button, input, a, select, label",
+                      )
+                    )
+                      openEdit(t);
+                  }}
+                  {...(!limit && {
+                    onPointerDown: (e: ReactPointerEvent<HTMLElement>) =>
+                      startSwipe(e, t),
+                    onPointerMove: moveSwipe,
+                    onPointerUp: endSwipe,
+                    onPointerCancel: endSwipe,
+                  })}
+                >
                   {!limit && (
-                    <td>
+                    <td className="cell-check">
                       <input
                         type="checkbox"
                         aria-label={`Selecionar ${t.description}`}
@@ -861,8 +1190,14 @@ export default function FinanceApp({
                       />
                     </td>
                   )}
-                  <td>
-                    <div className="transaction-name">
+                  <td className="cell-name">
+                    <button
+                      type="button"
+                      className="transaction-name tx-open"
+                      title="Ver e editar"
+                      onClick={() => openEdit(t)}
+                    >
+                      <span className="sr-only">Editar </span>
                       <span
                         className="transaction-icon"
                         style={{
@@ -881,15 +1216,15 @@ export default function FinanceApp({
                             : ""}
                         </small>
                       </div>
-                    </div>
+                    </button>
                   </td>
-                  <td>
+                  <td className="cell-category">
                     <span className="category-pill">
                       <i style={{ background: c?.color }} />
                       {c?.name ?? "Outros"}
                     </span>
                   </td>
-                  <td>
+                  <td className="cell-owner">
                     {limit ? (
                       <span
                         className={cn(
@@ -930,12 +1265,12 @@ export default function FinanceApp({
                       </button>
                     )}
                   </td>
-                  <td className="muted">
+                  <td className="muted cell-date">
                     {t.date.slice(8, 10)}/{t.date.slice(5, 7)}
                   </td>
                   <td
                     className={cn(
-                      "align-right amount",
+                      "align-right amount cell-amount",
                       t.amount > 0 && "positive",
                     )}
                   >
@@ -943,28 +1278,13 @@ export default function FinanceApp({
                     {money(t.amount)}
                   </td>
                   {!limit && (
-                    <td>
+                    <td className="cell-actions">
                       <button
                         className="delete-button"
                         title="Excluir lançamento"
                         aria-label={`Excluir ${t.description}`}
                         disabled={busy}
-                        onClick={async () => {
-                          if (
-                            await mutate(
-                              { action: "delete", id: t.id },
-                              (s) => ({
-                                ...s,
-                                transactions: s.transactions.filter(
-                                  (x) => x.id !== t.id,
-                                ),
-                              }),
-                            )
-                          ) {
-                            setUndo(t);
-                            setToast("Lançamento excluído.");
-                          }
-                        }}
+                        onClick={() => deleteTransaction(t)}
                       >
                         <X size={14} />
                       </button>
@@ -1023,7 +1343,7 @@ export default function FinanceApp({
       text: personalSummary
         ? `${bucketLabels.needs}: ${money(personalSummary.spent.needs)} de ${money(personalSummary.planned.needs)}. ${bucketLabels.wants}: ${money(personalSummary.spent.wants)} de ${money(personalSummary.planned.wants)}. Sobram ${money(Math.max(0, personalSummary.left))} para metas e poupança.`
         : "Informe quanto ganha e acompanhe necessidades, desejos e metas com a regra 50/30/20, ajustável.",
-      icon: Wallet,
+      icon: PiggyBank,
       color: "amber",
     },
   ];
@@ -1141,11 +1461,19 @@ export default function FinanceApp({
             </span>
             <button
               className="notification"
-              aria-label="Ver insights"
-              onClick={() => go("insights")}
+              aria-label={
+                dueSoon.length
+                  ? `Avisos: ${dueSoon.length} ${dueSoon.length === 1 ? "conta vence" : "contas vencem"} até amanhã`
+                  : "Avisos e vencimentos"
+              }
+              onClick={() => showModal("alerts")}
             >
               <Bell size={18} />
-              <i />
+              {dueSoon.length > 0 ? (
+                <b className="notification-count">{dueSoon.length}</b>
+              ) : (
+                hasAlerts && <i />
+              )}
             </button>
             <span className="avatar avatar-small">V</span>
           </div>
@@ -1183,6 +1511,28 @@ export default function FinanceApp({
               </button>
             )}
           </div>
+          {dueSoon.length > 0 && hiddenBanner !== bannerKey && (
+            <div className="due-banner">
+              <span className="due-banner-icon">
+                <BellRing size={17} />
+              </span>
+              <p>{bannerText}</p>
+              <button
+                className="due-banner-open"
+                onClick={() => showModal("alerts")}
+              >
+                Ver avisos <ChevronRight size={14} />
+              </button>
+              <button
+                className="due-banner-close"
+                aria-label="Dispensar este aviso"
+                onClick={dismissBanner}
+              >
+                <X size={15} />
+              </button>
+            </div>
+          )}
+          <div key={page} className="page-view">
           <div className="page-heading">
             <div>
               <div className="eyebrow">SUAS FINANÇAS, EM SINTONIA</div>
@@ -1230,7 +1580,13 @@ export default function FinanceApp({
                               : "Privacidade, segurança e clareza em cada detalhe."}
               </p>
             </div>
-            <div className="heading-actions">
+            <div
+              className={cn(
+                "heading-actions",
+                ["overview", "transactions"].includes(page) &&
+                  "primary-actions",
+              )}
+            >
               {["overview", "transactions"].includes(page) && (
                 <>
                   <Button variant="outline" onClick={() => go("import")}>
@@ -1289,7 +1645,7 @@ export default function FinanceApp({
                       ? "Pagamentos da casa"
                       : page === "workspace"
                         ? "Análises dos lançamentos visíveis"
-                        : "Só você vê este orçamento"}
+                        : "Mês de referência"}
                 </span>
               )}
               <label className="month-select">
@@ -1316,65 +1672,41 @@ export default function FinanceApp({
               {error}
             </div>
           )}
-          {page === "overview" &&
-            financialAlerts(
-              state,
-              new Date().toLocaleDateString("sv-SE", {
-                timeZone: "America/Cuiaba",
-              }),
-            ).length > 0 && (
-              <section
-                className="panel settings-card"
-                aria-label="Alertas da casa"
-              >
-                <h2>Para acompanhar hoje</h2>
-                <p>
-                  Vencimentos e orçamentos do mês atual. Avisos dentro do app.
-                </p>
-                {financialAlerts(
-                  state,
-                  new Date().toLocaleDateString("sv-SE", {
-                    timeZone: "America/Cuiaba",
-                  }),
-                ).map((alert) => (
-                  <p key={alert.id}>
-                    <button
-                      className="text-button"
-                      onClick={() => go(alert.page)}
-                    >
-                      {alert.text}
-                    </button>
-                  </p>
-                ))}
-              </section>
-            )}
           {page === "overview" && (
             <>
               <section className="stats-grid" aria-label="Resumo financeiro">
                 <Stat
                   label="Saldo do período"
-                  value={money(totals.balance)}
+                  value={totals.balance}
+                  format={money}
+                  loading={!ready}
                   hint="Receitas menos despesas"
                   icon={<Wallet size={18} />}
                   accent
                 />
                 <Stat
                   label="Receitas"
-                  value={money(totals.income)}
+                  value={totals.income}
+                  format={money}
+                  loading={!ready}
                   hint={`${visible.filter((t) => t.amount > 0).length} entradas no período`}
                   icon={<ArrowDownLeft size={18} />}
                   tone="green"
                 />
                 <Stat
                   label="Despesas"
-                  value={money(totals.expenses)}
+                  value={totals.expenses}
+                  format={money}
+                  loading={!ready}
                   hint={`${visible.filter((t) => t.amount < 0).length} saídas no período`}
                   icon={<ArrowUpRight size={18} />}
                   tone="rose"
                 />
                 <Stat
                   label="Taxa de economia"
-                  value={`${totals.savings}%`}
+                  value={totals.savings}
+                  format={(n) => `${n}%`}
+                  loading={!ready}
                   hint={
                     totals.income
                       ? "Das receitas do período"
@@ -1406,6 +1738,7 @@ export default function FinanceApp({
                     </span>
                   </div>
                   <div className="area-chart">
+                    {!ready && <div className="skeleton skeleton-fill" />}
                     {ready && (
                       <ResponsiveContainer width="100%" height="100%">
                         <AreaChart
@@ -1513,6 +1846,7 @@ export default function FinanceApp({
                   </div>
                   <div className="donut-wrap">
                     <div className="donut">
+                      {!ready && <div className="skeleton skeleton-ring" />}
                       {ready && (
                         <ResponsiveContainer width="100%" height="100%">
                           <PieChart>
@@ -1623,7 +1957,7 @@ export default function FinanceApp({
             </>
           )}
           {page === "transactions" && (
-            <section className="panel">
+            <section className="panel tx-panel">
               <div className="panel-heading">
                 <div>
                   <h2>
@@ -1674,6 +2008,7 @@ export default function FinanceApp({
                   ))}
                 </select>
               </div>
+              {selectedCount > 0 && (
               <form
                 className="bulk-tools"
                 onSubmit={async (e) => {
@@ -1723,13 +2058,16 @@ export default function FinanceApp({
                 <div className="bulk-selection">
                   <strong>Edição em lote</strong>
                   <span>
-                    {
-                      selected.filter((id) => filtered.some((t) => t.id === id))
-                        .length
-                    }{" "}
-                    selecionados
+                    {selectedCount}{" "}
+                    {selectedCount === 1 ? "selecionado" : "selecionados"}
                   </span>
-                  <small>Selecione os lançamentos na tabela para editar.</small>
+                  <button
+                    type="button"
+                    className="text-button bulk-clear"
+                    onClick={() => setSelected([])}
+                  >
+                    Limpar seleção
+                  </button>
                 </div>
                 <label>
                   Categoria
@@ -1766,6 +2104,7 @@ export default function FinanceApp({
                   Aplicar aos selecionados
                 </Button>
               </form>
+              )}
               {transactionsTable(filtered)}
             </section>
           )}
@@ -2534,10 +2873,8 @@ export default function FinanceApp({
               </section>
             </div>
           )}
-          <MobileTools
-            state={state}
-            onQuickAdd={modal ? undefined : () => showModal("transaction")}
-          />
+          </div>
+          <MobileTools />
           <footer className="footer">
             <span>
               <span className="footer-logo">n↗</span> NEXO Finance <i /> Clareza
@@ -2552,8 +2889,35 @@ export default function FinanceApp({
           </footer>
         </main>
       </div>
+      <nav className="bottom-nav" aria-label="Atalhos">
+        {bottomNav.map((n, i) => (
+          <Fragment key={n.id}>
+            {i === 2 && (
+              <button
+                className="bottom-nav-add"
+                aria-label="Nova transação"
+                onClick={() => showModal("transaction")}
+              >
+                <Plus size={24} />
+              </button>
+            )}
+            <button
+              className={cn("bottom-nav-item", page === n.id && "active")}
+              aria-current={page === n.id ? "page" : undefined}
+              onClick={() => go(n.id)}
+            >
+              <n.icon size={20} />
+              <span>{n.label}</span>
+            </button>
+          </Fragment>
+        ))}
+      </nav>
       {toast && (
-        <div role="status" className="toast">
+        <div
+          key={toast}
+          role="status"
+          className={cn("toast", toastTimed && "toast-timed")}
+        >
           <CheckCircle2 size={18} />
           {toast}
           {undo && toast === "Lançamento excluído." && (
@@ -2584,10 +2948,15 @@ export default function FinanceApp({
       )}
       {modal && (
         <Dialog
+          variant={modal === "alerts" || modal === "edit" ? "side" : undefined}
           title={
             modal === "transaction"
               ? "Nova transação"
-              : modal === "login"
+              : modal === "alerts"
+                ? "Avisos e vencimentos"
+                : modal === "edit"
+                  ? "Editar lançamento"
+                  : modal === "login"
                 ? "Bem-vindo ao seu espaço."
                 : modal === "category"
                   ? "Nova categoria"
@@ -2755,6 +3124,108 @@ export default function FinanceApp({
               </Button>
             </form>
           )}
+          {modal === "alerts" && (
+            <AlertsCenter
+              state={state}
+              today={today}
+              mode={mode}
+              onOpenPage={(target) => {
+                setModal(null);
+                go(target);
+              }}
+            />
+          )}
+          {modal === "edit" && editing && (
+            <form onSubmit={saveEdit} key={editing.id}>
+              {editing.reconciliationId && (
+                <p className="modal-description">
+                  Este lançamento faz parte de uma transferência conciliada:
+                  só a descrição e a categoria podem mudar.
+                </p>
+              )}
+              <div className="form-grid">
+                <label>
+                  Descrição
+                  <input
+                    name="description"
+                    maxLength={200}
+                    defaultValue={editing.description}
+                    required
+                  />
+                </label>
+                <label>
+                  Valor (R$)
+                  <input
+                    name="amount"
+                    inputMode="decimal"
+                    defaultValue={(Math.abs(editing.amount) / 100)
+                      .toFixed(2)
+                      .replace(".", ",")}
+                    disabled={Boolean(editing.reconciliationId)}
+                    required
+                  />
+                </label>
+                <label>
+                  Tipo
+                  <select
+                    name="type"
+                    defaultValue={typeOf(editing)}
+                    disabled={Boolean(editing.reconciliationId)}
+                  >
+                    <option value="expense">Despesa</option>
+                    <option value="income">Receita</option>
+                    {editing.kind === "card_purchase" && (
+                      <option value="card_purchase">Compra no cartão</option>
+                    )}
+                    <option value="transfer">Transferência</option>
+                    <option value="card_payment">Pagamento de fatura</option>
+                  </select>
+                </label>
+                <label>
+                  Data
+                  <input
+                    type="date"
+                    name="date"
+                    defaultValue={editing.date}
+                    disabled={Boolean(editing.reconciliationId)}
+                    required
+                  />
+                </label>
+                {categorySelect("category", editing.category)}
+                <label>
+                  Visibilidade
+                  <select
+                    name="owner"
+                    defaultValue={editing.owner === "shared" ? "shared" : "me"}
+                    disabled={Boolean(editing.reconciliationId)}
+                  >
+                    <option value="shared">Compartilhado</option>
+                    <option value="me">Pessoal</option>
+                  </select>
+                </label>
+              </div>
+              <p className="muted edit-account">Conta: {editing.account}</p>
+              <div className="edit-actions">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="danger-button"
+                  disabled={busy}
+                  onClick={async () => {
+                    if (await deleteTransaction(editing)) {
+                      setModal(null);
+                      setEditing(null);
+                    }
+                  }}
+                >
+                  <Trash2 size={15} /> Excluir
+                </Button>
+                <Button disabled={busy}>
+                  Salvar alterações <Check size={16} />
+                </Button>
+              </div>
+            </form>
+          )}
           {modal === "reset" && (
             <>
               <p className="modal-description">
@@ -2785,28 +3256,62 @@ export default function FinanceApp({
   );
 }
 
+/** Eases a number toward its new value so totals visibly "count" when the month or filter changes. */
+function useCountUp(target: number, duration = 550) {
+  const [shown, setShown] = useState(target);
+  const current = useRef(target);
+  useEffect(() => {
+    const start = current.current;
+    if (start === target) return;
+    const instant = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const began = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const progress = instant ? 1 : Math.min(1, (now - began) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      current.current = Math.round(start + (target - start) * eased);
+      setShown(current.current);
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [target, duration]);
+  return shown;
+}
+
 function Stat({
   label,
   value,
+  format,
   hint,
   icon,
   accent = false,
   tone = "cyan",
+  loading = false,
 }: {
   label: string;
-  value: string;
+  value: number;
+  format: (value: number) => string;
+  loading?: boolean;
   hint: string;
   icon: ReactNode;
   accent?: boolean;
   tone?: string;
 }) {
+  const shown = useCountUp(value);
   return (
     <section className={cn("panel stat-card", accent && "stat-accent")}>
       <div className="stat-top">
         <span>{label}</span>
         <span className={`stat-icon ${tone}`}>{icon}</span>
       </div>
-      <strong className="stat-value">{value}</strong>
+      {loading ? (
+        <span className="skeleton skeleton-value" aria-hidden="true" />
+      ) : (
+        <strong className="stat-value">{format(shown)}</strong>
+      )}
       <span className="stat-hint">
         {accent ? (
           <span className="status-dot" />

@@ -116,10 +116,11 @@ test("alerta avisa pagamento agendado próximo ou vencido e ignora pago ou dista
   const alerts = financialAlerts(s, "2026-11-10");
   assert.deepEqual(
     alerts.map((a) => [a.id, a.page, a.text]),
+    // Most urgent first; an unpaid one-off payment from last month is still listed.
     [
+      ["payment-vencido", "calendar", "Pagamento vencido: venceu há 11 dias."],
       ["payment-hoje", "calendar", "Pagamento hoje: vence hoje."],
-      ["payment-semana", "calendar", "Pagamento semana: vence em 7 dia(s)."],
-      ["payment-vencido", "calendar", "Pagamento vencido: vencido."],
+      ["payment-semana", "calendar", "Pagamento semana: vence em 7 dias."],
     ],
   );
 });

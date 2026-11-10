@@ -3,7 +3,8 @@ import { query, execute } from "@/lib/db";
 import { createSnapshot, listSnapshots, readSnapshot } from "@/lib/snapshots";
 import { readStateWithIds, type Membership } from "@/lib/store";
 import { privateJson } from "@/lib/access";
-import { financialAlerts } from "@/lib/alerts";
+import { dueReminders, reminderMessage } from "@/lib/reminders";
+import { notifyMember } from "@/lib/push";
 import { closingReport } from "@/lib/analysis";
 import { addMonths } from "@/lib/planning";
 import { sendDigest, mailReady } from "@/lib/mail";
@@ -45,6 +46,7 @@ export async function GET(request: Request) {
   let created = 0,
     verified = 0,
     emails = 0,
+    pushes = 0,
     failed = 0;
   for (const member of members) {
     try {
@@ -64,24 +66,33 @@ export async function GET(request: Request) {
     }
     try {
       const state = await readStateWithIds(member);
+      // Due today or tomorrow: one push per member per day, on every device they enabled.
+      const reminders = dueReminders(state, day);
+      if (reminders.length)
+        await job(`push:${day}:${member.user_id}`, async () => {
+          pushes += await notifyMember(member.user_id, {
+            ...reminderMessage(reminders),
+            tag: `nexo-due-${day}`,
+            url: "/?private=1&avisos=1",
+          });
+        });
       if (!state.notificationSettings || !(await mailReady())) continue;
       const [user] = await query<{ email: string }>(
         'SELECT email FROM "user" WHERE id=?',
         [member.user_id],
       );
       if (!user) continue;
-      if (state.notificationSettings.emailAlerts) {
-        const alerts = financialAlerts(state, day);
+      if (state.notificationSettings.emailAlerts && reminders.length) {
+        const message = reminderMessage(reminders);
         if (
-          alerts.length &&
-          (await job(`alerts:${day}:${member.user_id}`, () =>
+          await job(`alerts:${day}:${member.user_id}`, () =>
             sendDigest(
               user.email,
-              "NEXO · Avisos da casa",
-              alerts.map((a) => a.text).join("\n") +
+              message.title,
+              message.body +
                 "\n\nAbra o NEXO para revisar. Estes avisos não realizam pagamentos.",
             ),
-          ))
+          )
         )
           emails++;
       }
@@ -108,5 +119,8 @@ export async function GET(request: Request) {
       failed++;
     }
   }
-  return privateJson({ created, verified, emails, failed }, failed ? 503 : 200);
+  return privateJson(
+    { created, verified, emails, pushes, failed },
+    failed ? 503 : 200,
+  );
 }
