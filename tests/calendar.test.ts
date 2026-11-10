@@ -149,3 +149,108 @@ test("planejamento salvo antes do calendário continua válido; data inválida �
     false,
   );
 });
+
+test("pagar pelo calendário lança a despesa da casa; desmarcar remove; não duplica", async () => {
+  const { setCalendarPaid } = await import("../lib/calendar");
+  const s = state();
+  s.rules = [{ id: "r", keyword: "farmácia", category: "health" }];
+  s.planning!.payments = [
+    {
+      id: "p1",
+      name: "Farmácia",
+      amount: 4590,
+      date: "2026-11-08",
+      paid: false,
+    },
+    { id: "p2", name: "IPVA", amount: 85000, date: "2026-11-20", paid: false },
+  ];
+  const opts = (n: number) => ({
+    record: true,
+    today: "2026-11-10",
+    id: `tx-${n}`,
+    uuid: `u${n}`,
+  });
+  const paid = setCalendarPaid(
+    s,
+    { kind: "payment", sourceId: "p1", date: "2026-11-08" },
+    true,
+    opts(1),
+  )!;
+  assert.equal(paid.planning.payments![0].paid, true);
+  assert.deepEqual(paid.add, {
+    id: "tx-1",
+    date: "2026-11-08",
+    description: "Farmácia",
+    amount: -4590,
+    category: "health",
+    kind: "expense",
+    owner: "shared",
+    account: "Conta principal",
+    externalId: "calendar:payment:p1:u1",
+  });
+  // Paid early: the expense is dated today, not on the future due date.
+  const early = setCalendarPaid(
+    s,
+    { kind: "payment", sourceId: "p2", date: "2026-11-20" },
+    true,
+    opts(2),
+  )!;
+  assert.equal(early.add!.date, "2026-11-10");
+  assert.equal(early.add!.category, "other");
+  // With the expense already recorded, paying again does not add a second one.
+  s.transactions = [paid.add!];
+  assert.equal(
+    setCalendarPaid(
+      s,
+      { kind: "payment", sourceId: "p1", date: "2026-11-08" },
+      true,
+      opts(3),
+    )!.add,
+    undefined,
+  );
+  const unpaid = setCalendarPaid(
+    s,
+    { kind: "payment", sourceId: "p1", date: "2026-11-08" },
+    false,
+    opts(4),
+  )!;
+  assert.deepEqual(unpaid.remove, ["tx-1"]);
+  assert.equal(unpaid.planning.payments![0].paid, false);
+  // "Só marcar como pago" keeps Transações untouched.
+  assert.equal(
+    setCalendarPaid(
+      s,
+      { kind: "payment", sourceId: "p2", date: "2026-11-20" },
+      true,
+      { ...opts(5), record: false },
+    )!.add,
+    undefined,
+  );
+  assert.equal(
+    setCalendarPaid(
+      s,
+      { kind: "payment", sourceId: "sumiu", date: "2026-11-20" },
+      true,
+      opts(6),
+    ),
+    null,
+  );
+});
+
+test("conta recorrente paga no mês lança a despesa ligada à conta", async () => {
+  const { setCalendarPaid } = await import("../lib/calendar");
+  const s = state();
+  s.planning!.bills = [
+    { id: "luz", name: "Conta de luz", amount: 18990, day: 31, paidMonths: [] },
+  ];
+  const result = setCalendarPaid(
+    s,
+    { kind: "bill", sourceId: "luz", date: "2027-02-28" },
+    true,
+    { record: true, today: "2027-03-02", id: "t", uuid: "u" },
+  )!;
+  assert.deepEqual(result.planning.bills[0].paidMonths, ["2027-02"]);
+  assert.equal(result.add!.date, "2027-02-28");
+  assert.equal(result.add!.recurringBillId, "luz");
+  assert.equal(result.add!.externalId, "calendar:bill:luz:2027-02:u");
+});
