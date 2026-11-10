@@ -377,6 +377,44 @@ test("orçamento pessoal: renda, divisão ajustável, gastos por parte e persist
   await expect(needs).toContainText("gastos de R$ 2.500,00");
   expect(errors).toEqual([]);
 });
+test("tela de acesso: robô reage à senha e ao erro, e o login entra no espaço privado", async ({
+  page,
+}) => {
+  await page.goto("/?private=1");
+  await expect(page.getByRole("heading", { name: "Entrar" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Entrar com Google" }),
+  ).toBeVisible();
+  const robot = page.locator(".banker");
+  await expect(robot).toHaveClass(/idle/);
+  await page.getByLabel("E-mail").fill("test-a@example.test");
+  const password = page.getByLabel("Senha", { exact: true });
+  await password.fill("senha-errada-123");
+  // While the password is hidden the robot covers its eyes; showing it ends that.
+  await expect(robot).toHaveClass(/shy/);
+  await page.getByRole("button", { name: "Mostrar senha" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await password.focus();
+  await expect(robot).not.toHaveClass(/shy/);
+  await page.getByRole("button", { name: "Ocultar senha" }).click();
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(
+    page.getByText("Não foi possível entrar. Confira seu e-mail e senha."),
+  ).toBeVisible();
+  await expect(robot).toHaveClass(/nope/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBeTruthy();
+  await password.fill("TestOnly-Long-Password-2026");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.waitForURL((url) => !url.searchParams.has("private"));
+  await page.goto("/?private=1");
+  await expect(page.locator(".avatar-button")).toBeVisible();
+  await expect(page.locator(".auth-card")).toHaveCount(0);
+});
 test("login real, persistência privada, isolamento entre os dois membros e origem", async ({
   page,
   browser,
