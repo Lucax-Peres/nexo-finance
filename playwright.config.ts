@@ -26,6 +26,9 @@ export default defineConfig({
         "test-only-secret-never-use-outside-isolated-tests-123456789",
       VAPID_PUBLIC_KEY: vapid.publicKey,
       VAPID_PRIVATE_KEY: vapid.privateKey,
+      // Placeholder credentials: only make the "Entrar com Google" button render.
+      GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com",
+      GOOGLE_CLIENT_SECRET: "test-only-google-secret",
     },
   },
 });
