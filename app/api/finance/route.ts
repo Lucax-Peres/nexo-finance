@@ -82,7 +82,14 @@ const mutation = z.discriminatedUnion("action", [
     ids: z.array(z.string().max(100)).min(1).max(5000),
     category: z.string().max(80),
     kind: z
-      .enum(["income", "expense", "transfer", "card_purchase", "card_payment"])
+      .enum([
+        "income",
+        "expense",
+        "transfer",
+        "transfer_out",
+        "card_purchase",
+        "card_payment",
+      ])
       .optional(),
     keyword: z.string().trim().min(1).max(80).optional(),
   }),

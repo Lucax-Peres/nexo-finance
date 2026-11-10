@@ -258,7 +258,9 @@ test("saldo do período: gasto novo entra mesmo com filtro; pagar no calendário
   // "Gastos esporádicos" and an outgoing transfer both lower the balance.
   for (const [description, value, type, category] of [
     ["Presente", "40,00", "expense", "sporadic"],
-    ["Pix para o pedreiro", "60,00", "transfer", "other"],
+    ["Pix para o pedreiro", "60,00", "transfer_out", "other"],
+    // Money moved to another own account stays out of the balance.
+    ["Para a poupança", "500,00", "transfer", "other"],
   ]) {
     await page
       .getByRole("button", { name: "Nova transação", exact: true })
