@@ -39,6 +39,19 @@ export const planningSchema = z.object({
       }),
     )
     .max(20),
+  // One-off future payments; optional so settings saved before the calendar still parse.
+  payments: z
+    .array(
+      z.object({
+        id: z.string().max(100),
+        name: z.string().trim().min(1).max(80),
+        amount: cents.refine((v) => v > 0),
+        date: dateSchema,
+        paid: z.boolean(),
+      }),
+    )
+    .max(500)
+    .optional(),
 });
 export type Planning = z.infer<typeof planningSchema>;
 export const emptyPlanning = (): Planning => ({
@@ -46,6 +59,7 @@ export const emptyPlanning = (): Planning => ({
   goals: [],
   bills: [],
   cards: [],
+  payments: [],
 });
 export function addMonths(date: string, count: number) {
   const [year, month, day] = date.split("-").map(Number);

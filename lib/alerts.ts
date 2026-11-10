@@ -1,7 +1,11 @@
 import { isEconomic, type State } from "./domain";
 export function financialAlerts(state: State, today: string) {
   const month = today.slice(0, 7),
-    alerts: { id: string; text: string; page: "planning" | "budgets" }[] = [];
+    alerts: {
+      id: string;
+      text: string;
+      page: "planning" | "budgets" | "calendar";
+    }[] = [];
   for (const [category, limit] of Object.entries(state.budgets)) {
     if (!limit) continue;
     const spent = -state.transactions
@@ -38,6 +42,20 @@ export function financialAlerts(state: State, today: string) {
         id: bill.id,
         text: `${bill.name}: ${days < 0 ? "vencida" : days === 0 ? "vence hoje" : `vence em ${days} dia(s)`}.`,
         page: "planning",
+      });
+  }
+  for (const payment of state.planning?.payments ?? []) {
+    if (payment.paid) continue;
+    const days = Math.round(
+      (Date.parse(payment.date + "T12:00:00Z") -
+        Date.parse(today + "T12:00:00Z")) /
+        86400000,
+    );
+    if (days <= 7)
+      alerts.push({
+        id: `payment-${payment.id}`,
+        text: `${payment.name}: ${days < 0 ? "vencido" : days === 0 ? "vence hoje" : `vence em ${days} dia(s)`}.`,
+        page: "calendar",
       });
   }
   return alerts;

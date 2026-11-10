@@ -83,6 +83,39 @@ test("API: autenticação, privacidade, persistência, deduplicação e logout r
   });
   expect(settings.status()).toBe(200);
   expect((await (await b.get("/api/finance")).json()).budgets.food).toBe(50000);
+  const scheduled = {
+    incomes: [0, 0],
+    goals: [],
+    bills: [],
+    cards: [],
+    payments: [
+      {
+        id: "ipva",
+        name: "IPVA · API",
+        amount: 85000,
+        date: "2027-01-15",
+        paid: false,
+      },
+    ],
+  };
+  const planned = await a.post("/api/finance", {
+    data: { action: "planning", planning: scheduled },
+  });
+  expect(planned.status(), await planned.text()).toBe(200);
+  expect(
+    (await (await b.get("/api/finance")).json()).planning.payments,
+  ).toEqual(scheduled.payments);
+  for (const payments of [
+    [{ ...scheduled.payments[0], date: "2027-02-31" }],
+    [{ ...scheduled.payments[0], amount: 0 }],
+  ])
+    expect(
+      (
+        await a.post("/api/finance", {
+          data: { action: "planning", planning: { ...scheduled, payments } },
+        })
+      ).status(),
+    ).toBe(400);
   const transactionsBeforeReset = (await (await a.get("/api/finance")).json())
     .transactions;
   const reset = await a.post("/api/finance", {
