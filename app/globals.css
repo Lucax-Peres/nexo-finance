@@ -3328,3 +3328,192 @@ input[type="checkbox"] {
     display: flex;
   }
 }
+
+/* Orçamento pessoal */
+.personal-budget {
+  display: grid;
+  gap: 20px;
+}
+.pb-setup,
+.pb-bucket,
+.pb-categories {
+  padding: 22px 24px;
+}
+.pb-setup-head,
+.pb-bucket-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.pb-setup h2,
+.pb-bucket h2,
+.pb-categories h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.pb-setup-head p,
+.pb-categories > p {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+.pb-total {
+  flex: none;
+  padding: 6px 12px;
+  border: 1px solid #2f6f68;
+  border-radius: 999px;
+  color: #47d9a3;
+  font-size: 12px;
+  font-weight: 600;
+}
+.pb-total.invalid {
+  border-color: #7a3946;
+  color: #f47b91;
+}
+.pb-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+.pb-fields label {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  font-size: 12px;
+}
+.pb-fields input,
+.pb-category select {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid #293b52;
+  border-radius: 10px;
+  background: #0a1628;
+  color: #e5edf5;
+  font: inherit;
+}
+.pb-income input {
+  font-size: 16px;
+  font-weight: 600;
+}
+.pb-fields small {
+  color: var(--muted);
+}
+.pb-warning {
+  margin: 14px 0 0;
+  color: #f47b91;
+  font-size: 12px;
+}
+.pb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  font-size: 12px;
+}
+.pb-buckets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+.pb-bucket {
+  border-top: 3px solid var(--cyan);
+}
+.pb-bucket.wants {
+  border-top-color: var(--purple);
+}
+.pb-bucket.savings {
+  border-top-color: #47d9a3;
+}
+.pb-hint {
+  min-height: 34px;
+  margin: 8px 0 16px;
+  font-size: 11px;
+}
+.pb-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.pb-numbers strong {
+  font-size: 22px;
+}
+.pb-numbers span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.pb-bucket.wants .progress-track i {
+  background: var(--purple);
+}
+.pb-bucket.savings .progress-track i {
+  background: #47d9a3;
+}
+.pb-bucket.needs .progress-track i {
+  background: var(--cyan);
+}
+.pb-status {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.pb-status.over {
+  color: #f47b91;
+}
+.pb-categories .checkbox-label {
+  display: flex;
+  /* The global label rule stacks children in a column. */
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0;
+  font-size: 13px;
+}
+.pb-category-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px 20px;
+}
+.pb-category {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.pb-category span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pb-category i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+@media (max-width: 1020px) {
+  .pb-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pb-income {
+    grid-column: 1 / -1;
+  }
+  .pb-buckets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .pb-setup,
+  .pb-bucket,
+  .pb-categories {
+    padding: 16px;
+  }
+  .pb-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pb-hint {
+    min-height: 0;
+  }
+}

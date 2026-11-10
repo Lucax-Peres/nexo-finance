@@ -3,9 +3,15 @@ import assert from "node:assert/strict";
 import { emptyState } from "../lib/domain";
 import { emptyPlanning } from "../lib/planning";
 import { financialAlerts } from "../lib/alerts";
-test("alertas ignoram transferências e contas pagas; vencimento no dia 31 ajusta fevereiro", () => {
+test("alertas do orçamento pessoal ignoram transferências; contas pagas não avisam; dia 31 ajusta fevereiro", () => {
   const s = emptyState();
-  s.budgets.food = 10000;
+  // Necessidades = 50% de R$ 200,00 = R$ 100,00; R$ 80,00 gastos em Alimentação.
+  s.personalBudget = {
+    income: 20000,
+    split: { needs: 50, wants: 30, savings: 20 },
+    categories: {},
+    includeShared: true,
+  };
   s.transactions.push(
     {
       id: "1",

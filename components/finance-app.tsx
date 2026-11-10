@@ -81,12 +81,14 @@ import {
 } from "@/lib/import";
 import { authClient } from "@/lib/auth-client";
 import { financialAlerts } from "@/lib/alerts";
+import { bucketLabels, personalBudgetSummary } from "@/lib/personal-budget";
 import AdvancedTools from "./advanced-tools";
 import MobileTools from "./mobile-tools";
 import { categorySuggestion } from "@/lib/analysis";
 import { profileHeader, type ImportProfile } from "@/lib/preferences";
 import PlanningTools from "./planning-tools";
 import CalendarTools from "./calendar-tools";
+import PersonalBudgetView from "./personal-budget";
 import SecurityTools from "./security-tools";
 import { isEconomic } from "@/lib/domain";
 import { toCSV } from "@/lib/export";
@@ -106,7 +108,7 @@ const nav = [
   { id: "import", label: "Importar extrato", icon: Upload },
   { id: "planning", label: "Planejamento e cartões", icon: Wallet },
   { id: "calendar", label: "Calendário", icon: CalendarDays },
-  { id: "budgets", label: "Orçamentos", icon: Wallet },
+  { id: "budgets", label: "Orçamento pessoal", icon: Wallet },
   { id: "categories", label: "Categorias e regras", icon: Tags },
   { id: "insights", label: "Insights", icon: Sparkles },
   { id: "workspace", label: "Central NEXO", icon: ChartNoAxesCombined },
@@ -218,7 +220,7 @@ export default function FinanceApp({
   const [category, setCategory] = useState("all");
   const [sidebar, setSidebar] = useState(false);
   const [modal, setModal] = useState<
-    "transaction" | "login" | "category" | "budget" | "rule" | "reset" | null
+    "transaction" | "login" | "category" | "rule" | "reset" | null
   >(null);
   const [toast, setToast] = useState("");
   const [undo, setUndo] = useState<Transaction | null>(null);
@@ -331,23 +333,9 @@ export default function FinanceApp({
       Despesas: s.expenses / 100,
     };
   });
-  const budgetSpent = (id: string) =>
-    -state.transactions
-      .filter(
-        (t) =>
-          t.date.startsWith(month) &&
-          t.owner === "shared" &&
-          t.category === id &&
-          t.amount < 0 &&
-          isEconomic(t),
-      )
-      .reduce((s, t) => s + t.amount, 0);
-  const planned = Object.values(state.budgets).reduce((a, b) => a + b, 0);
-  const sharedExpenses = summarize(
-    state.transactions.filter(
-      (t) => t.date.startsWith(month) && t.owner === "shared",
-    ),
-  ).expenses;
+  const personalSummary = state.personalBudget?.income
+    ? personalBudgetSummary(state, state.personalBudget, month)
+    : null;
   const duplicatePreview = preview
     ? deduplicate(preview.rows, state.transactions)
     : null;
@@ -788,44 +776,6 @@ export default function FinanceApp({
       setToast("Categoria criada.");
     }
   }
-  async function resetBudgets() {
-    if (
-      !window.confirm(
-        mode === "local"
-          ? "Zerar todos os limites mensais? Seus lançamentos não serão alterados. Esta ação não pode ser desfeita."
-          : "Zerar todos os limites mensais da casa? Isso vale também para o outro membro. Seus lançamentos não serão alterados.",
-      )
-    )
-      return;
-    if (
-      await mutate({ action: "resetBudgets" }, (s) => ({ ...s, budgets: {} }))
-    )
-      setToast(
-        mode === "local"
-          ? "Orçamentos zerados."
-          : "Orçamentos zerados. Para reverter, use o histórico da Central NEXO.",
-      );
-  }
-  async function saveBudget(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    try {
-      const amount = parseAmount(f.get("amount"));
-      if (amount < 0) throw Error();
-      const category = String(f.get("category"));
-      if (
-        await mutate({ action: "budget", category, amount }, (s) => ({
-          ...s,
-          budgets: { ...s.budgets, [category]: amount },
-        }))
-      ) {
-        setModal(null);
-        setToast("Limite mensal atualizado.");
-      }
-    } catch {
-      setError("Informe um limite válido.");
-    }
-  }
   async function saveRule(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -1064,12 +1014,16 @@ export default function FinanceApp({
       color: "purple",
     },
     {
-      label: "PLANEJAMENTO A DOIS",
-      title: planned ? "De olho nos combinados." : "Um plano para a casa.",
-      text: planned
-        ? `${money(sharedExpenses)} em despesas compartilhadas, para ${money(planned)} de limites mensais. Confira cada categoria antes de fazer a próxima compra.`
-        : "Defina limites mensais para as categorias e acompanhe os gastos compartilhados da casa.",
-      icon: Users,
+      label: "SEU ORÇAMENTO",
+      title: personalSummary
+        ? personalSummary.left >= personalSummary.planned.savings
+          ? "A meta de guardar está no caminho."
+          : "Hora de rever a divisão do mês."
+        : "Divida sua renda do seu jeito.",
+      text: personalSummary
+        ? `${bucketLabels.needs}: ${money(personalSummary.spent.needs)} de ${money(personalSummary.planned.needs)}. ${bucketLabels.wants}: ${money(personalSummary.spent.wants)} de ${money(personalSummary.planned.wants)}. Sobram ${money(Math.max(0, personalSummary.left))} para metas e poupança.`
+        : "Informe quanto ganha e acompanhe necessidades, desejos e metas com a regra 50/30/20, ajustável.",
+      icon: Wallet,
       color: "amber",
     },
   ];
@@ -1243,7 +1197,7 @@ export default function FinanceApp({
                 ) : page === "import" ? (
                   "Do extrato à clareza."
                 ) : page === "budgets" ? (
-                  "Planos que cabem na vida."
+                  "Seu dinheiro, do seu jeito."
                 ) : page === "categories" ? (
                   "Organize do seu jeito."
                 ) : page === "planning" ? (
@@ -1266,7 +1220,7 @@ export default function FinanceApp({
                     : page === "import"
                       ? "Importe, revise e organize seus lançamentos. Você está no controle."
                       : page === "budgets"
-                        ? "Combinem limites para as despesas compartilhadas de cada mês."
+                        ? "Informe quanto ganha e divida entre necessidades, desejos e metas."
                         : page === "categories"
                           ? "Menos trabalho manual, mais tempo para o que importa."
                           : page === "insights"
@@ -1286,24 +1240,6 @@ export default function FinanceApp({
                   <Button onClick={() => showModal("transaction")}>
                     <Plus size={17} />
                     Nova transação
-                  </Button>
-                </>
-              )}
-              {page === "budgets" && (
-                <>
-                  {planned > 0 && (
-                    <Button
-                      variant="outline"
-                      disabled={busy}
-                      onClick={resetBudgets}
-                    >
-                      <RotateCcw size={15} />
-                      Zerar orçamentos
-                    </Button>
-                  )}
-                  <Button onClick={() => showModal("budget")}>
-                    <Plus size={16} />
-                    Definir limite
                   </Button>
                 </>
               )}
@@ -1353,7 +1289,7 @@ export default function FinanceApp({
                       ? "Pagamentos da casa"
                       : page === "workspace"
                         ? "Análises dos lançamentos visíveis"
-                        : "Despesas compartilhadas da casa"}
+                        : "Só você vê este orçamento"}
                 </span>
               )}
               <label className="month-select">
@@ -2313,89 +2249,17 @@ export default function FinanceApp({
             </div>
           )}
           {page === "budgets" && (
-            <>
-              <div className="budget-summary panel">
-                <span className="budget-summary-icon">
-                  <Wallet size={25} />
-                </span>
-                <div>
-                  <small>Planejamento mensal da casa</small>
-                  <h2>
-                    {money(sharedExpenses)} <span>/ {money(planned)}</span>
-                  </h2>
-                  <p>
-                    Limites recorrentes · apenas despesas compartilhadas ·{" "}
-                    {monthLabel(month)}
-                  </p>
-                </div>
-                <span className="subtle-chip">
-                  {planned ? Math.round((sharedExpenses / planned) * 100) : 0}%
-                  utilizado
-                </span>
-              </div>
-              <div className="budget-grid">
-                {state.categories
-                  .filter((c) => c.id !== "income")
-                  .map((c) => {
-                    const spent = budgetSpent(c.id),
-                      limit = state.budgets[c.id] || 0;
-                    const ratio = limit ? spent / limit : 0;
-                    const Icon = categoryIcons[c.id] ?? Tags;
-                    return (
-                      <section key={c.id} className="panel budget-card">
-                        <div className="budget-title">
-                          <span
-                            className="transaction-icon"
-                            style={{
-                              color: c.color,
-                              background: c.color + "15",
-                            }}
-                          >
-                            <Icon size={20} />
-                          </span>
-                          <h2>{c.name}</h2>
-                          <span
-                            className={cn("budget-status", ratio > 1 && "over")}
-                          >
-                            {!limit
-                              ? "Sem limite"
-                              : ratio > 1
-                                ? "Acima do limite"
-                                : "Dentro do plano"}
-                          </span>
-                        </div>
-                        <div className="budget-numbers">
-                          <strong>{money(spent)}</strong>
-                          <span>de {money(limit)}</span>
-                        </div>
-                        <div className="progress-track">
-                          <i
-                            style={{
-                              width: `${Math.min(100, ratio * 100)}%`,
-                              background: ratio > 1 ? "#f47b91" : c.color,
-                            }}
-                          />
-                        </div>
-                        <div className="budget-foot">
-                          <span>
-                            {limit
-                              ? ratio > 1
-                                ? `${money(spent - limit)} acima`
-                                : `${money(limit - spent)} disponíveis`
-                              : "Defina um limite mensal"}
-                          </span>
-                          <button
-                            onClick={() => showModal("budget")}
-                            aria-label={`Editar limite de ${c.name}`}
-                          >
-                            Ajustar <ArrowRight size={13} />
-                          </button>
-                        </div>
-                      </section>
-                    );
-                  })}
-              </div>
-            </>
+            <PersonalBudgetView
+              key={month}
+              state={state}
+              month={month}
+              save={(budget) =>
+                mutate({ action: "personalBudget", budget }, (s) => ({
+                  ...s,
+                  personalBudget: budget,
+                }))
+              }
+            />
           )}
           {page === "categories" && (
             <div className="category-grid">
@@ -2514,7 +2378,7 @@ export default function FinanceApp({
                       }
                     >
                       {c.color === "amber"
-                        ? "Revisar orçamentos"
+                        ? "Revisar orçamento"
                         : "Explorar lançamentos"}
                       <ArrowRight size={14} />
                     </Button>
@@ -2727,11 +2591,9 @@ export default function FinanceApp({
                 ? "Bem-vindo ao seu espaço."
                 : modal === "category"
                   ? "Nova categoria"
-                  : modal === "budget"
-                    ? "Definir limite mensal"
-                    : modal === "rule"
-                      ? "Uma regra, menos trabalho."
-                      : "Limpar dados locais"
+                  : modal === "rule"
+                    ? "Uma regra, menos trabalho."
+                    : "Limpar dados locais"
           }
           onClose={() => {
             if (!busy) setModal(null);
@@ -2869,27 +2731,6 @@ export default function FinanceApp({
               </label>
               <Button className="form-submit" disabled={busy}>
                 Criar categoria <Plus size={16} />
-              </Button>
-            </form>
-          )}
-          {modal === "budget" && (
-            <form onSubmit={saveBudget}>
-              <p className="modal-description">
-                O limite se repete mensalmente e considera somente as despesas
-                compartilhadas da categoria.
-              </p>
-              {categorySelect()}
-              <label>
-                Limite mensal (R$)
-                <input
-                  name="amount"
-                  inputMode="decimal"
-                  placeholder="Ex.: 1500,00"
-                  required
-                />
-              </label>
-              <Button className="form-submit" disabled={busy}>
-                Salvar limite <Check size={16} />
               </Button>
             </form>
           )}

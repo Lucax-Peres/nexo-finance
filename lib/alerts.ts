@@ -1,4 +1,5 @@
-import { isEconomic, type State } from "./domain";
+import type { State } from "./domain";
+import { bucketLabels, personalBudgetSummary } from "./personal-budget";
 export function financialAlerts(state: State, today: string) {
   const month = today.slice(0, 7),
     alerts: {
@@ -6,24 +7,18 @@ export function financialAlerts(state: State, today: string) {
       text: string;
       page: "planning" | "budgets" | "calendar";
     }[] = [];
-  for (const [category, limit] of Object.entries(state.budgets)) {
-    if (!limit) continue;
-    const spent = -state.transactions
-      .filter(
-        (t) =>
-          t.owner === "shared" &&
-          t.category === category &&
-          t.date.startsWith(month) &&
-          t.amount < 0 &&
-          isEconomic(t),
-      )
-      .reduce((sum, t) => sum + t.amount, 0);
-    if (spent >= limit * 0.8)
-      alerts.push({
-        id: `budget-${category}`,
-        text: `${state.categories.find((c) => c.id === category)?.name ?? category}: ${Math.round((spent / limit) * 100)}% do orçamento utilizado.`,
-        page: "budgets",
-      });
+  const budget = state.personalBudget;
+  if (budget?.income) {
+    const summary = personalBudgetSummary(state, budget, month);
+    for (const id of ["needs", "wants"] as const) {
+      const planned = summary.planned[id];
+      if (planned > 0 && summary.spent[id] >= planned * 0.8)
+        alerts.push({
+          id: `personal-${id}`,
+          text: `${bucketLabels[id]}: ${Math.round((summary.spent[id] / planned) * 100)}% do seu orçamento pessoal utilizado.`,
+          page: "budgets",
+        });
+    }
   }
   for (const bill of state.planning?.bills ?? []) {
     if (bill.paidMonths.includes(month)) continue;

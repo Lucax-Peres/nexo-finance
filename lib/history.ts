@@ -13,6 +13,8 @@ export function settingsOf(state: State) {
     viewerSlot: _slot,
     importProfiles: _profiles,
     notificationSettings: _notifications,
+    // Private to its owner; household history entries are visible to both members.
+    personalBudget: _personalBudget,
     ...settings
   } = state;
   return settings;
@@ -202,7 +204,11 @@ export async function undoHistory(
     }
     for (const entry of change.changes) {
       const tx = (entry.after ?? entry.before)!;
-      if (entry.before && entry.after && entry.before.owner !== entry.after.owner) {
+      if (
+        entry.before &&
+        entry.after &&
+        entry.before.owner !== entry.after.owner
+      ) {
         const restored = await setTransactionOwner(
           member,
           entry.before,

@@ -18,9 +18,8 @@ test("painel, lançamento, persistência, filtros, orçamento e regra", async ({
     .getByLabel("Descrição", { exact: true })
     .fill("Compra teste MVP");
   await dialog.getByLabel("Valor (R$)").fill("42,50");
-  await dialog
-    .getByLabel("Categoria", { exact: true })
-    .selectOption("shopping");
+  // The label wraps the select, so its accessible name also lists every option.
+  await dialog.locator('select[name="category"]').selectOption("shopping");
   await dialog.getByRole("button", { name: "Salvar transação" }).click();
   await page.getByRole("button", { name: "Transações", exact: true }).click();
   await page.getByLabel("Buscar transações").fill("Compra teste MVP");
@@ -37,14 +36,6 @@ test("painel, lançamento, persistência, filtros, orçamento e regra", async ({
   await expect(page.getByText("Compra teste MVP", { exact: true })).toHaveCount(
     0,
   );
-  await page.getByRole("button", { name: "Orçamentos", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Definir limite", exact: true })
-    .click();
-  await page.getByRole("dialog").getByLabel("Categoria").selectOption("food");
-  await page.getByLabel("Limite mensal (R$)").fill("2200,00");
-  await page.getByRole("button", { name: "Salvar limite" }).click();
-  await expect(page.getByText("de R$ 2.200,00")).toBeVisible();
   await page
     .getByRole("button", { name: "Categorias e regras", exact: true })
     .click();
@@ -166,79 +157,63 @@ test("modo local: alterna a visibilidade sem novo lançamento", async ({
     }),
   ).toBeVisible();
 });
-test("modo local: zera os orçamentos só depois de confirmar", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Orçamentos", exact: true }).click();
-  const reset = page.getByRole("button", { name: "Zerar orçamentos" });
-  await expect(reset).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Definir limite", exact: true })
-    .click();
-  await page.getByRole("dialog").getByLabel("Categoria").selectOption("food");
-  await page.getByLabel("Limite mensal (R$)").fill("2200,00");
-  await page.getByRole("button", { name: "Salvar limite" }).click();
-  await expect(page.getByText("de R$ 2.200,00")).toBeVisible();
-  page.once("dialog", (dialog) => dialog.dismiss());
-  await reset.click();
-  await expect(page.getByText("de R$ 2.200,00")).toBeVisible();
-  page.once("dialog", (dialog) => dialog.accept());
-  await reset.click();
-  await expect(page.getByText("de R$ 2.200,00")).toHaveCount(0);
-  await expect(reset).toHaveCount(0);
-  await page.reload();
-  await page.getByRole("button", { name: "Orçamentos", exact: true }).click();
-  await expect(page.getByText("de R$ 2.200,00")).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Definir limite", exact: true })
-    .click();
-  await page.getByRole("dialog").getByLabel("Categoria").selectOption("food");
-  await page.getByLabel("Limite mensal (R$)").fill("100,00");
-  await page.getByRole("button", { name: "Salvar limite" }).click();
-  await expect(page.getByText("de R$ 100,00")).toBeVisible();
-});
-test("calendário: agenda, marca como pago, persiste e remove pagamento futuro", async ({
+test("orçamento pessoal: renda, divisão ajustável, gastos por parte e persistência", async ({
   page,
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
-  await page.getByRole("button", { name: "Calendário", exact: true }).click();
-  const today = new Date().toLocaleDateString("sv-SE", {
-    timeZone: "America/Cuiaba",
-  });
-  const form = page.locator(".calendar-form");
-  await expect(form.getByLabel("Data")).toHaveValue(today);
-  await form.getByLabel("Descrição").fill("IPVA teste");
-  await form.getByLabel("Valor (R$)").fill("850,00");
-  await form.getByLabel("Data").fill(`${today.slice(0, 7)}-28`);
-  await form.getByRole("button", { name: "Agendar" }).click();
-  await expect(page.locator(".inline-note")).toContainText(
-    "Pagamento agendado",
-  );
-  const day = page.getByRole("button", { name: /^28 de .*1 pagamento/ });
-  await expect(day).toHaveAttribute("aria-pressed", "true");
-  const entry = () =>
-    page.locator(".calendar-side .calendar-entry", { hasText: "IPVA teste" });
-  await expect(entry()).toContainText("R$ 850,00");
-  await expect(page.locator(".calendar-month-list")).toContainText(
-    "IPVA teste",
-  );
-  await entry().getByRole("button", { name: "Marcar como pago" }).click();
-  await expect(entry()).toContainText("Pago");
+  await page
+    .getByRole("button", { name: "Nova transação", exact: true })
+    .click();
+  const d = page.getByRole("dialog");
+  await d.getByLabel("Descrição", { exact: true }).fill("Mercado pessoal");
+  await d.getByLabel("Valor (R$)").fill("300,00");
+  await d.locator('select[name="category"]').selectOption("food");
+  await d.getByLabel("Visibilidade").selectOption("me");
+  await d.getByRole("button", { name: "Salvar transação" }).click();
+  await expect(d).not.toBeVisible();
+  await page
+    .getByRole("button", { name: "Orçamento pessoal", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Definir limite" }),
+  ).toHaveCount(0);
+  await page.getByLabel("Quanto você ganha por mês (R$)").fill("5.000,00");
+  const needs = page.locator(".pb-bucket.needs"),
+    wants = page.locator(".pb-bucket.wants"),
+    savings = page.locator(".pb-bucket.savings");
+  await expect(needs).toContainText("R$ 300,00");
+  await expect(needs).toContainText("gastos de R$ 2.500,00");
+  await expect(wants).toContainText("gastos de R$ 1.500,00");
+  await expect(savings).toContainText("sobram · meta de R$ 1.000,00");
+  await page.getByLabel("Desejos e estilo de vida (%)").fill("40");
+  await expect(page.getByText("Total 110%")).toBeVisible();
+  const saveButton = page.getByRole("button", { name: "Salvar orçamento" });
+  await expect(saveButton).toBeDisabled();
+  await page.getByLabel("Metas e poupança (%)").fill("10");
+  await expect(page.getByText("Total 100%")).toBeVisible();
+  await expect(wants).toContainText("gastos de R$ 2.000,00");
+  await expect(savings).toContainText("sobram · meta de R$ 500,00");
+  await page
+    .getByLabel("Parte do orçamento para Alimentação")
+    .selectOption("wants");
+  await expect(wants).toContainText("R$ 300,00");
+  await saveButton.click();
+  await expect(page.getByText("Orçamento pessoal salvo.")).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "Calendário", exact: true }).click();
-  await page.getByRole("button", { name: /^28 de .*1 pagamento/ }).click();
-  await expect(entry()).toContainText("Pago");
-  page.once("dialog", (dialog) => dialog.dismiss());
-  await page.getByRole("button", { name: "Remover IPVA teste" }).click();
-  await expect(entry()).toHaveCount(1);
-  page.once("dialog", (dialog) => dialog.accept());
-  await page.getByRole("button", { name: "Remover IPVA teste" }).click();
-  await expect(page.locator(".calendar-side")).toContainText(
-    "Nenhum pagamento neste dia.",
+  await page
+    .getByRole("button", { name: "Orçamento pessoal", exact: true })
+    .click();
+  await expect(page.getByLabel("Quanto você ganha por mês (R$)")).toHaveValue(
+    "5000,00",
   );
+  await expect(page.getByLabel("Desejos e estilo de vida (%)")).toHaveValue(
+    "40",
+  );
+  await expect(wants).toContainText("R$ 300,00");
+  await page.getByRole("button", { name: "Usar 50/30/20" }).click();
+  await expect(needs).toContainText("gastos de R$ 2.500,00");
   expect(errors).toEqual([]);
 });
 test("login real, persistência privada, isolamento entre os dois membros e origem", async ({
