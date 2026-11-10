@@ -166,7 +166,9 @@ test("modo local: alterna a visibilidade sem novo lançamento", async ({
     }),
   ).toBeVisible();
 });
-test("modo local: zera os orçamentos só depois de confirmar", async ({ page }) => {
+test("modo local: zera os orçamentos só depois de confirmar", async ({
+  page,
+}) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Orçamentos", exact: true }).click();
   const reset = page.getByRole("button", { name: "Zerar orçamentos" });
@@ -195,6 +197,49 @@ test("modo local: zera os orçamentos só depois de confirmar", async ({ page })
   await page.getByLabel("Limite mensal (R$)").fill("100,00");
   await page.getByRole("button", { name: "Salvar limite" }).click();
   await expect(page.getByText("de R$ 100,00")).toBeVisible();
+});
+test("calendário: agenda, marca como pago, persiste e remove pagamento futuro", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Calendário", exact: true }).click();
+  const today = new Date().toLocaleDateString("sv-SE", {
+    timeZone: "America/Cuiaba",
+  });
+  const form = page.locator(".calendar-form");
+  await expect(form.getByLabel("Data")).toHaveValue(today);
+  await form.getByLabel("Descrição").fill("IPVA teste");
+  await form.getByLabel("Valor (R$)").fill("850,00");
+  await form.getByLabel("Data").fill(`${today.slice(0, 7)}-28`);
+  await form.getByRole("button", { name: "Agendar" }).click();
+  await expect(page.locator(".inline-note")).toContainText(
+    "Pagamento agendado",
+  );
+  const day = page.getByRole("button", { name: /^28 de .*1 pagamento/ });
+  await expect(day).toHaveAttribute("aria-pressed", "true");
+  const entry = () =>
+    page.locator(".calendar-side .calendar-entry", { hasText: "IPVA teste" });
+  await expect(entry()).toContainText("R$ 850,00");
+  await expect(page.locator(".calendar-month-list")).toContainText(
+    "IPVA teste",
+  );
+  await entry().getByRole("button", { name: "Marcar como pago" }).click();
+  await expect(entry()).toContainText("Pago");
+  await page.reload();
+  await page.getByRole("button", { name: "Calendário", exact: true }).click();
+  await page.getByRole("button", { name: /^28 de .*1 pagamento/ }).click();
+  await expect(entry()).toContainText("Pago");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.getByRole("button", { name: "Remover IPVA teste" }).click();
+  await expect(entry()).toHaveCount(1);
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Remover IPVA teste" }).click();
+  await expect(page.locator(".calendar-side")).toContainText(
+    "Nenhum pagamento neste dia.",
+  );
+  expect(errors).toEqual([]);
 });
 test("login real, persistência privada, isolamento entre os dois membros e origem", async ({
   page,

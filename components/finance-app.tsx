@@ -86,6 +86,7 @@ import MobileTools from "./mobile-tools";
 import { categorySuggestion } from "@/lib/analysis";
 import { profileHeader, type ImportProfile } from "@/lib/preferences";
 import PlanningTools from "./planning-tools";
+import CalendarTools from "./calendar-tools";
 import SecurityTools from "./security-tools";
 import { isEconomic } from "@/lib/domain";
 import { toCSV } from "@/lib/export";
@@ -104,6 +105,7 @@ const nav = [
   { id: "transactions", label: "Transações", icon: ArrowLeftRight },
   { id: "import", label: "Importar extrato", icon: Upload },
   { id: "planning", label: "Planejamento e cartões", icon: Wallet },
+  { id: "calendar", label: "Calendário", icon: CalendarDays },
   { id: "budgets", label: "Orçamentos", icon: Wallet },
   { id: "categories", label: "Categorias e regras", icon: Tags },
   { id: "insights", label: "Insights", icon: Sparkles },
@@ -402,8 +404,7 @@ export default function FinanceApp({
     if (
       mode === "local" &&
       state.transactions.some(
-        (x) =>
-          x.id !== t.id && fingerprint(x) === fingerprint({ ...t, owner }),
+        (x) => x.id !== t.id && fingerprint(x) === fingerprint({ ...t, owner }),
       )
     ) {
       setError(
@@ -1247,6 +1248,8 @@ export default function FinanceApp({
                   "Organize do seu jeito."
                 ) : page === "planning" ? (
                   "Planejamento e cartões"
+                ) : page === "calendar" ? (
+                  "Cada vencimento no seu tempo."
                 ) : page === "workspace" ? (
                   "Sua próxima etapa, em um só lugar."
                 ) : page === "insights" ? (
@@ -1268,7 +1271,9 @@ export default function FinanceApp({
                           ? "Menos trabalho manual, mais tempo para o que importa."
                           : page === "insights"
                             ? "Sugestões calculadas a partir dos lançamentos visíveis no período."
-                            : "Privacidade, segurança e clareza em cada detalhe."}
+                            : page === "calendar"
+                              ? "Marque pagamentos futuros e acompanhe as contas e faturas da casa."
+                              : "Privacidade, segurança e clareza em cada detalhe."}
               </p>
             </div>
             <div className="heading-actions">
@@ -1316,11 +1321,13 @@ export default function FinanceApp({
             "budgets",
             "insights",
             "planning",
+            "calendar",
             "workspace",
           ].includes(page) && (
             <div className="filter-bar">
               {page !== "budgets" &&
               page !== "planning" &&
+              page !== "calendar" &&
               page !== "workspace" ? (
                 <div className="segmented" aria-label="Visibilidade">
                   {[
@@ -1342,9 +1349,11 @@ export default function FinanceApp({
                 <span className="muted">
                   {page === "planning"
                     ? "Planejamento da casa e faturas visíveis"
-                    : page === "workspace"
-                      ? "Análises dos lançamentos visíveis"
-                      : "Despesas compartilhadas da casa"}
+                    : page === "calendar"
+                      ? "Pagamentos da casa"
+                      : page === "workspace"
+                        ? "Análises dos lançamentos visíveis"
+                        : "Despesas compartilhadas da casa"}
                 </span>
               )}
               <label className="month-select">
@@ -2534,6 +2543,19 @@ export default function FinanceApp({
                 mutate({ action: "transactions", transactions }, (s) => ({
                   ...s,
                   transactions: [...s.transactions, ...transactions],
+                }))
+              }
+            />
+          )}
+          {page === "calendar" && (
+            <CalendarTools
+              state={state}
+              month={month}
+              today={currentDate()}
+              save={(planning) =>
+                mutate({ action: "planning", planning }, (s) => ({
+                  ...s,
+                  planning,
                 }))
               }
             />
