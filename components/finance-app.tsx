@@ -2190,64 +2190,92 @@ export default function FinanceApp({
             )}
             {page === "transactions" && (
               <section className="panel tx-panel">
-                <div className="panel-heading">
-                  <div>
-                    <h2>
-                      Lançamentos do período{" "}
-                      <span className="count-badge">{filtered.length}</span>
-                    </h2>
-                    {(() => {
-                      const totals = summarize(filtered),
-                        outside = filtered
-                          .filter((t) => entryType(t) === "internal")
-                          .reduce((sum, t) => sum + Math.abs(t.amount), 0);
-                      return (
-                        <p className="tx-summary">
-                          <span>
-                            Despesas{" "}
-                            <strong className="neg">
-                              {money(totals.expenses)}
-                            </strong>
-                          </span>
-                          <span>
-                            Receitas{" "}
-                            <strong className="pos">
-                              {money(totals.income)}
-                            </strong>
-                          </span>
-                          <span>
-                            Resultado{" "}
-                            <strong
-                              className={totals.balance < 0 ? "neg" : "pos"}
-                            >
-                              {money(totals.balance)}
-                            </strong>
-                          </span>
-                          {outside > 0 && (
-                            <span>
-                              Fora do saldo <strong>{money(outside)}</strong>
-                            </span>
-                          )}
-                        </p>
-                      );
-                    })()}
-                  </div>
-                  <div className="file-actions">
-                    <Button variant="outline" size="sm" onClick={exportCSV}>
+                <div className="tx-head">
+                  <h2>
+                    <span>
+                      Lançamentos
+                      <span className="tx-head-period"> do período</span>
+                    </span>
+                    <span className="count-badge">{filtered.length}</span>
+                  </h2>
+                  <div
+                    className="tx-export"
+                    role="group"
+                    aria-label="Exportar lançamentos filtrados"
+                  >
+                    <span className="tx-export-label" aria-hidden="true">
                       <Download size={14} />
-                      Exportar CSV
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
+                      Exportar
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Exportar CSV"
+                      onClick={exportCSV}
+                    >
+                      CSV
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Exportar Excel"
                       disabled={exporting}
                       onClick={() => void exportExcel()}
                     >
-                      <FileSpreadsheet size={14} />
-                      {exporting ? "Gerando Excel..." : "Exportar Excel"}
-                    </Button>
+                      <FileSpreadsheet size={14} aria-hidden="true" />
+                      {exporting ? "Gerando…" : "Excel"}
+                    </button>
                   </div>
                 </div>
+                {(() => {
+                  const totals = summarize(filtered),
+                    outside = filtered
+                      .filter((t) => entryType(t) === "internal")
+                      .reduce((sum, t) => sum + Math.abs(t.amount), 0);
+                  const tiles = [
+                    {
+                      id: "expense",
+                      label: "Despesas",
+                      icon: ArrowUpRight,
+                      value: money(totals.expenses),
+                    },
+                    {
+                      id: "income",
+                      label: "Receitas",
+                      icon: ArrowDownLeft,
+                      value: money(totals.income),
+                    },
+                    {
+                      id: totals.balance < 0 ? "result neg" : "result",
+                      label: "Resultado",
+                      icon: Wallet,
+                      value: money(totals.balance),
+                    },
+                    {
+                      id: "outside",
+                      label: "Fora do saldo",
+                      icon: ArrowLeftRight,
+                      value: money(outside),
+                      title:
+                        "Transferências entre suas contas e pagamentos de fatura: não contam como receita nem despesa.",
+                    },
+                  ];
+                  return (
+                    <dl className="tx-stats">
+                      {tiles.map((tile) => (
+                        <div
+                          key={tile.label}
+                          className={cn("tx-stat", tile.id)}
+                          title={tile.title}
+                        >
+                          <dt>
+                            <tile.icon size={13} aria-hidden="true" />
+                            {tile.label}
+                          </dt>
+                          <dd>{tile.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  );
+                })()}
                 <div className="table-filters tx-toolbar">
                   <label className="search-box">
                     <Search size={16} />
@@ -2268,18 +2296,31 @@ export default function FinanceApp({
                       </button>
                     )}
                   </label>
-                  <select
-                    aria-label="Filtrar categoria"
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
+                  <label
+                    className={cn(
+                      "toolbar-select category-select",
+                      category !== "all" && "active",
+                    )}
                   >
-                    <option value="all">Todas as categorias</option>
-                    {state.categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                    <Tags size={15} aria-hidden="true" />
+                    <select
+                      aria-label="Filtrar categoria"
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value)}
+                    >
+                      <option value="all">Todas as categorias</option>
+                      {state.categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      size={15}
+                      className="toolbar-chevron"
+                      aria-hidden="true"
+                    />
+                  </label>
                   <button
                     type="button"
                     className={cn(
@@ -2295,8 +2336,8 @@ export default function FinanceApp({
                     Filtros
                     {extraCount > 0 && <b>{extraCount}</b>}
                   </button>
-                  <label className="sort-select">
-                    <ArrowUpDown size={14} />
+                  <label className="toolbar-select sort-select">
+                    <ArrowUpDown size={15} aria-hidden="true" />
                     <select
                       aria-label="Ordenar lançamentos"
                       value={`${sort.key}-${sort.dir}`}
@@ -2313,6 +2354,11 @@ export default function FinanceApp({
                         </option>
                       ))}
                     </select>
+                    <ChevronDown
+                      size={15}
+                      className="toolbar-chevron"
+                      aria-hidden="true"
+                    />
                   </label>
                 </div>
                 {showFilters && (

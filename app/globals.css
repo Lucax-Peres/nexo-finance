@@ -5432,10 +5432,7 @@ tbody tr.row-new {
   animation: bk-nope 0.55s ease-in-out 2;
 }
 .bk-pupils {
-  transform: translate(
-    calc(var(--lx, 0) * 7px),
-    calc(var(--ly, 0) * 6px)
-  );
+  transform: translate(calc(var(--lx, 0) * 7px), calc(var(--ly, 0) * 6px));
   transition: transform 0.14s ease-out;
 }
 .banker:not([data-tracking]) .bk-pupils {
@@ -5799,8 +5796,162 @@ tbody tr.row-new {
 /* =====================================================================
    Transações: busca, filtros, ordenação e agrupamento por dia.
    ===================================================================== */
-.tx-toolbar {
-  grid-template-columns: minmax(0, 1fr) 200px auto 196px;
+/* One gutter for every block of the panel, so the title, the totals, the
+   toolbar, the day rows and the table cells all start and end on the same line. */
+.tx-panel {
+  --gutter: 22px;
+  --control-h: 44px;
+}
+.tx-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 22px var(--gutter) 0;
+}
+.tx-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.2px;
+}
+.tx-head .count-badge {
+  margin: 0;
+  padding: 2px 9px;
+  border-radius: 20px;
+  background: #1d2c40;
+  color: #9fb3cc;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tx-export {
+  display: inline-flex;
+  align-items: stretch;
+  height: 36px;
+  border: 1px solid #2a3b52;
+  border-radius: 10px;
+  background: #0e1928;
+  overflow: hidden;
+}
+.tx-export-label,
+.tx-export button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 13px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.tx-export-label {
+  color: #7f91aa;
+}
+.tx-export button {
+  border: 0;
+  border-left: 1px solid #2a3b52;
+  background: none;
+  color: #dbe7f5;
+  font-weight: 600;
+}
+.tx-export button:hover {
+  background: #17263a;
+  color: #fff;
+}
+.tx-export button:focus-visible {
+  outline-offset: -3px;
+}
+.tx-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 16px var(--gutter) 0;
+}
+.tx-stat {
+  --accent: #7f91ac;
+  position: relative;
+  min-width: 0;
+  padding: 12px 14px 12px 17px;
+  border: 1px solid #213147;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #111f31, #0e1928);
+  overflow: hidden;
+}
+.tx-stat::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+}
+.tx-stat dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #7f91aa;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+.tx-stat dt svg {
+  color: var(--accent);
+}
+.tx-stat dd {
+  margin: 6px 0 0;
+  overflow: hidden;
+  color: var(--value, #dbe7f5);
+  font-size: 19px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.3px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tx-stat.expense {
+  --accent: #f47b91;
+  --value: #f7a1b2;
+}
+.tx-stat.income {
+  --accent: #47d9a3;
+  --value: #6fe0bd;
+}
+.tx-stat.result {
+  --accent: var(--cyan);
+  --value: #6fe0bd;
+}
+.tx-stat.result.neg {
+  --accent: #f47b91;
+  --value: #f7a1b2;
+}
+.tx-stat.outside {
+  --value: #b7c5d8;
+}
+.tx-panel .tx-toolbar {
+  grid-template-columns: minmax(0, 1fr) 220px auto 210px;
+  gap: 10px;
+  padding: 16px var(--gutter) 0;
+}
+.tx-panel .tx-toolbar .search-box {
+  height: var(--control-h);
+  border-color: #2a3b52;
+  border-radius: 10px;
+}
+.tx-panel .tx-toolbar .search-box input {
+  min-height: 0;
+  height: 100%;
+  text-overflow: ellipsis;
+}
+.tx-panel .tx-toolbar .search-box:focus-within {
+  border-color: var(--cyan);
+}
+.tx-panel .tx-toolbar .search-box input:focus {
+  outline: none;
 }
 .search-clear {
   display: grid;
@@ -5818,13 +5969,13 @@ tbody tr.row-new {
   color: #fff;
 }
 .filter-toggle,
-.sort-select {
+.toolbar-select {
   display: inline-flex;
   flex-direction: row;
   align-items: center;
   gap: 8px;
-  min-height: 42px;
-  border: 1px solid #2c3d52;
+  height: var(--control-h, 42px);
+  border: 1px solid #2a3b52;
   border-radius: 10px;
   background: #0e1928;
   color: #b7c5d8;
@@ -5841,7 +5992,7 @@ tbody tr.row-new {
   font-weight: 600;
 }
 .filter-toggle:hover,
-.sort-select:hover {
+.toolbar-select:hover {
   border-color: #43576d;
 }
 .filter-toggle.open,
@@ -5863,21 +6014,47 @@ tbody tr.row-new {
   color: #062923;
   font-size: 11px;
 }
-.sort-select {
-  padding-left: 12px;
+/* Category and order pickers: same box as the search, with an icon and our own arrow. */
+.toolbar-select {
+  position: relative;
+  min-width: 0;
+  padding-left: 13px;
   color: #8ea1bb;
 }
-.sort-select select,
-.sort-select select:focus {
+.toolbar-select > svg:first-child {
+  flex-shrink: 0;
+}
+.toolbar-select select,
+.toolbar-select select:focus {
   flex: 1;
   min-width: 0;
-  min-height: 40px;
-  padding: 0 10px 0 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0 38px 0 0;
   border: 0;
   outline: none;
   background: none;
   color: #dbe7f5;
   font-size: 13px;
+  text-overflow: ellipsis;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.toolbar-select option {
+  background: #0e1928;
+}
+.toolbar-chevron {
+  position: absolute;
+  right: 13px;
+  pointer-events: none;
+  transition: transform 0.18s;
+}
+.toolbar-select:focus-within {
+  border-color: var(--cyan);
+}
+.toolbar-select.active {
+  border-color: #2f6f69;
+  color: var(--cyan);
 }
 .tx-filter-panel {
   display: grid;
@@ -6022,25 +6199,9 @@ tbody tr.row-new {
   background: #2a5554;
   color: #fff;
 }
-.tx-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  color: #7f91aa;
-}
-.panel-heading .tx-summary {
-  font-size: 12px;
-}
-.tx-summary strong {
-  color: #c7d4e7;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.tx-summary .neg,
 .tx-day .neg {
   color: #f7a1b2;
 }
-.tx-summary .pos,
 .tx-day .pos {
   color: #6fe0bd;
 }
@@ -6054,6 +6215,8 @@ tbody tr.row-new {
   color: inherit;
   font: inherit;
   letter-spacing: inherit;
+  text-transform: inherit;
+  vertical-align: middle;
   cursor: pointer;
 }
 .th-sort:hover,
@@ -6102,17 +6265,169 @@ th:hover .th-idle,
   background: #31d7cb40;
   color: #f0fffd;
 }
-
-@media (max-width: 760px) {
-  .tx-toolbar {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+.tx-panel .tx-filter-panel {
+  margin: 12px var(--gutter) 0;
+}
+.tx-panel .filter-chips {
+  padding: 12px var(--gutter) 0;
+}
+.tx-panel .bulk-tools {
+  margin: 14px var(--gutter) 0;
+}
+.tx-panel .table-scroll {
+  margin-top: 18px;
+}
+/* Table (wider screens; phones show cards): the header band, the checkbox and
+   the day rows start on the same line as the toolbar above them. */
+@media (min-width: 761px) {
+  .tx-table thead th {
+    padding-top: 12px;
+    padding-bottom: 12px;
+    border-top: 1px solid #1f2e42;
+    border-bottom: 1px solid #1f2e42;
+    background: #0f1a2a;
+    color: #7086a3;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
   }
-  .tx-toolbar .search-box,
-  .tx-toolbar > select {
+  .tx-table th:first-child,
+  .tx-table td:first-child {
+    width: 1%;
+    padding-left: var(--gutter);
+    padding-right: 4px;
+  }
+  .tx-table th:last-child,
+  .tx-table td:last-child {
+    padding-right: var(--gutter);
+  }
+  .tx-table th:first-child input,
+  .tx-table td:first-child input {
+    display: block;
+  }
+  .tx-table .tx-day td {
+    padding: 16px var(--gutter) 8px;
+  }
+  /* On right-aligned columns the arrow goes first, so the label lines up with the amounts. */
+  .tx-table th.align-right .th-sort {
+    flex-direction: row-reverse;
+  }
+  .tx-table td.cell-amount {
+    text-align: right;
+  }
+}
+
+/* Narrower screens: search and "Filtros" on the first line, category and order
+   side by side (same width) on the second. */
+@media (max-width: 1100px) {
+  .tx-panel .tx-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .tx-panel .tx-toolbar .search-box {
+    order: 0;
+    flex: 1 1 0;
+    width: auto;
+  }
+  .tx-panel .tx-toolbar .filter-toggle {
+    order: 1;
+    flex: 0 0 auto;
+  }
+  /* Line break after "Filtros". */
+  .tx-panel .tx-toolbar::after {
+    content: "";
+    order: 1;
+    flex-basis: 100%;
+    height: 0;
+  }
+  .tx-panel .tx-toolbar .category-select,
+  .tx-panel .tx-toolbar .sort-select {
+    order: 2;
+    flex: 1 1 0;
+    margin-top: 10px;
+  }
+  .tx-panel .tx-toolbar .sort-select {
+    order: 3;
+  }
+}
+@media (max-width: 960px) {
+  .tx-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .tx-panel {
+    --gutter: 16px;
+  }
+  .tx-head {
+    padding-top: 18px;
+  }
+  .tx-head h2 {
+    font-size: 16px;
+  }
+  .tx-export-label {
+    display: none;
+  }
+  .tx-export button {
+    padding: 0 12px;
+  }
+  .tx-export button:first-of-type {
+    border-left: 0;
+  }
+  .tx-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding-top: 14px;
+  }
+  .tx-stat {
+    padding: 10px 12px 10px 14px;
+  }
+  .tx-stat dd {
+    font-size: 16px;
+  }
+  /* The month is already at the top of the screen. */
+  .tx-head-period {
+    display: none;
+  }
+  /* Phones: search, then category, then "Filtros" and order side by side,
+     so no label gets cut. */
+  .tx-panel .tx-toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding-top: 14px;
+  }
+  .tx-panel .tx-toolbar::after {
+    display: none;
+  }
+  .tx-panel .tx-toolbar .search-box,
+  .tx-panel .tx-toolbar .category-select {
     grid-column: 1 / -1;
   }
+  .tx-panel .tx-toolbar .category-select {
+    order: 1;
+  }
+  .tx-panel .tx-toolbar .filter-toggle {
+    order: 2;
+  }
+  .tx-panel .tx-toolbar .category-select,
+  .tx-panel .tx-toolbar .sort-select {
+    margin-top: 0;
+  }
+  /* Room for the text: the pickers drop their leading icon on phones. */
+  .toolbar-select > svg:first-child {
+    display: none;
+  }
+  .toolbar-select select,
+  .toolbar-select select:focus {
+    padding-right: 30px;
+  }
+  .toolbar-chevron {
+    right: 10px;
+  }
   .tx-filter-panel {
-    margin: 6px 17px 4px;
     padding: 14px;
   }
   .filter-fields {
@@ -6132,12 +6447,20 @@ th:hover .th-idle,
   .type-chip {
     flex-shrink: 0;
   }
-  .filter-chips {
-    padding: 8px 17px 2px;
+  .tx-panel .tx-table tr:not(.tx-day) {
+    padding-right: var(--gutter);
+  }
+  /* The hidden "Excluir" swipe label waits past the right edge; it must not
+     make the card list scroll sideways. */
+  .tx-panel .table-scroll {
+    overflow-x: clip;
+  }
+  .tx-panel .tx-table .cell-check {
+    left: var(--gutter);
   }
   .tx-table tr.tx-day {
     display: block;
-    padding: 14px 14px 8px;
+    padding: 14px var(--gutter) 8px;
     background: #0f1826;
   }
   .tx-table tr.tx-day::before,
