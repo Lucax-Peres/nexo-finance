@@ -65,6 +65,9 @@ import {
   BellRing,
   Trash2,
   Zap,
+  SlidersHorizontal,
+  ArrowUpDown,
+  ChevronUp,
 } from "lucide-react";
 import { Button, cn } from "./ui/button";
 import {
@@ -90,6 +93,22 @@ import { authClient } from "@/lib/auth-client";
 import { financialAlerts } from "@/lib/alerts";
 import { upcomingDues } from "@/lib/reminders";
 import { setCalendarPaid } from "@/lib/calendar";
+import {
+  defaultSort,
+  emptyFilters,
+  entryType,
+  extraFilterCount,
+  filterEntries,
+  groupByDay,
+  hasAnyFilter,
+  parseReais,
+  sortEntries,
+  sortOptions,
+  typeLabels,
+  type Sort,
+  type SortKey,
+  type TypeFilter,
+} from "@/lib/transaction-filters";
 import AlertsCenter, {
   unsubscribeDevice,
   useDueNotifications,
@@ -130,6 +149,8 @@ const nav = [
   { id: "workspace", label: "Central NEXO", icon: ChartNoAxesCombined },
 ];
 // Phone bottom bar: the most used tabs; everything else stays in the menu.
+// Everything "Limpar filtros" resets besides the search box and the category.
+const { query: _query, category: _category, ...emptyExtra } = emptyFilters;
 const bottomNav = [
   { id: "overview", label: "Início", icon: LayoutDashboard },
   { id: "transactions", label: "Transações", icon: ArrowLeftRight },
@@ -295,6 +316,10 @@ export default function FinanceApp({
   const [owner, setOwner] = useState("all");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
+  // Filters beyond the search box and category, opened from "Filtros".
+  const [extra, setExtra] = useState({ ...emptyExtra });
+  const [showFilters, setShowFilters] = useState(false);
+  const [sort, setSort] = useState<Sort>(defaultSort);
   const [sidebar, setSidebar] = useState(false);
   const [modal, setModal] = useState<
     | "transaction"
@@ -449,19 +474,87 @@ export default function FinanceApp({
       ),
     [state.transactions, month, owner],
   );
+  const filters = useMemo(
+    () => ({ query, category, ...extra }),
+    [query, category, extra],
+  );
   const filtered = useMemo(
     () =>
-      visible
-        .filter(
-          (t) =>
-            (category === "all" || t.category === category) &&
-            t.description
-              .toLocaleLowerCase("pt-BR")
-              .includes(query.toLocaleLowerCase("pt-BR")),
-        )
-        .sort((a, b) => b.date.localeCompare(a.date)),
-    [visible, category, query],
+      sortEntries(
+        filterEntries(visible, filters, state.categories),
+        sort,
+        state.categories,
+      ),
+    [visible, filters, sort, state.categories],
   );
+  // How many entries each "Tipo" would show with the other filters applied.
+  const typeCounts = useMemo(() => {
+    const counts: Record<TypeFilter, number> = {
+      all: 0,
+      expense: 0,
+      income: 0,
+      transfer_out: 0,
+      internal: 0,
+    };
+    for (const t of filterEntries(
+      visible,
+      { ...filters, type: "all" },
+      state.categories,
+    )) {
+      counts.all++;
+      counts[entryType(t)]++;
+    }
+    return counts;
+  }, [visible, filters, state.categories]);
+  const accounts = useMemo(
+    () => [...new Set(visible.map((t) => t.account))].sort(),
+    [visible],
+  );
+  const filteringActive = hasAnyFilter(filters),
+    extraCount = extraFilterCount(filters);
+  const clearFilters = () => {
+    setQuery("");
+    setCategory("all");
+    setExtra({ ...emptyExtra });
+  };
+  // The chosen order is a per-browser convenience.
+  useEffect(() => {
+    try {
+      const saved = sortOptions.find(
+        (o) => o.value === localStorage.getItem("nexo-tx-sort"),
+      );
+      if (saved) setSort(saved.sort);
+    } catch {}
+  }, []);
+  const changeSort = (next: Sort) => {
+    setSort(next);
+    try {
+      localStorage.setItem("nexo-tx-sort", `${next.key}-${next.dir}`);
+    } catch {}
+  };
+  const sortBy = (key: SortKey) =>
+    changeSort(
+      sort.key === key
+        ? { key, dir: sort.dir === "asc" ? "desc" : "asc" }
+        : {
+            key,
+            dir: key === "description" || key === "category" ? "asc" : "desc",
+          },
+    );
+  const highlight = (text: string) => {
+    const q = query.trim();
+    const at = q
+      ? text.toLocaleLowerCase("pt-BR").indexOf(q.toLocaleLowerCase("pt-BR"))
+      : -1;
+    if (at < 0) return text;
+    return (
+      <>
+        {text.slice(0, at)}
+        <mark>{text.slice(at, at + q.length)}</mark>
+        {text.slice(at + q.length)}
+      </>
+    );
+  };
   const selectedCount = selected.filter((id) =>
     filtered.some((t) => t.id === id),
   ).length;
@@ -540,6 +633,7 @@ export default function FinanceApp({
     setSidebar(false);
     setQuery("");
     setCategory("all");
+    setExtra({ ...emptyExtra });
     setError("");
     window.scrollTo(0, 0);
   };
@@ -1162,7 +1256,54 @@ export default function FinanceApp({
       </select>
     </label>
   );
+  function sortHeader(key: SortKey, label: string, className?: string) {
+    const active = sort.key === key;
+    return (
+      <th
+        className={className}
+        aria-sort={
+          active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"
+        }
+      >
+        <button
+          type="button"
+          className={cn("th-sort", active && "active")}
+          onClick={() => sortBy(key)}
+        >
+          {label}
+          {active ? (
+            sort.dir === "asc" ? (
+              <ChevronUp size={13} />
+            ) : (
+              <ChevronDown size={13} />
+            )
+          ) : (
+            <ArrowUpDown size={12} className="th-idle" />
+          )}
+        </button>
+      </th>
+    );
+  }
+  const dayLabel = (date: string) => {
+    if (date === currentDate()) return "Hoje";
+    const yesterday = new Date(`${currentDate()}T12:00:00Z`);
+    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+    if (date === yesterday.toISOString().slice(0, 10)) return "Ontem";
+    const label = new Date(`${date}T12:00:00Z`).toLocaleDateString("pt-BR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      timeZone: "UTC",
+    });
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  };
   function transactionsTable(txs: Transaction[], limit?: number) {
+    // The full list is split by day whenever it is ordered by date.
+    const grouped = !limit && sort.key === "date";
+    const items: (Transaction | ReturnType<typeof groupByDay>[number])[] =
+      grouped
+        ? groupByDay(txs).flatMap((g) => [g, ...g.rows])
+        : txs.slice(0, limit);
     return (
       <div className="table-scroll">
         <table className={limit ? undefined : "tx-table"}>
@@ -1183,20 +1324,50 @@ export default function FinanceApp({
                   />
                 </th>
               )}
-              <th>Descrição</th>
-              <th>Categoria</th>
-              <th>Visibilidade</th>
-              <th>Data</th>
-              <th className="align-right">Valor</th>
-              {!limit && (
-                <th>
-                  <span className="sr-only">Ações</span>
-                </th>
+              {limit ? (
+                <>
+                  <th>Descrição</th>
+                  <th>Categoria</th>
+                  <th>Visibilidade</th>
+                  <th>Data</th>
+                  <th className="align-right">Valor</th>
+                </>
+              ) : (
+                <>
+                  {sortHeader("description", "Descrição")}
+                  {sortHeader("category", "Categoria")}
+                  <th>Visibilidade</th>
+                  {sortHeader("date", "Data")}
+                  {sortHeader("amount", "Valor", "align-right")}
+                  <th>
+                    <span className="sr-only">Ações</span>
+                  </th>
+                </>
               )}
             </tr>
           </thead>
           <tbody>
-            {txs.slice(0, limit).map((t) => {
+            {items.map((t) => {
+              if ("rows" in t)
+                return (
+                  <tr key={`day-${t.date}`} className="tx-day">
+                    <td colSpan={7}>
+                      <div>
+                        <strong>{dayLabel(t.date)}</strong>
+                        <span>
+                          {t.rows.length}{" "}
+                          {t.rows.length === 1 ? "lançamento" : "lançamentos"}
+                          {t.expenses > 0 && (
+                            <b className="neg"> · −{money(t.expenses)}</b>
+                          )}
+                          {t.income > 0 && (
+                            <b className="pos"> · +{money(t.income)}</b>
+                          )}
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                );
               const c = state.categories.find((c) => c.id === t.category);
               const Icon = categoryIcons[t.category] ?? Tags;
               return (
@@ -1258,7 +1429,9 @@ export default function FinanceApp({
                         <Icon size={17} />
                       </span>
                       <div>
-                        <strong>{t.description}</strong>
+                        <strong>
+                          {limit ? t.description : highlight(t.description)}
+                        </strong>
                         <small>
                           {t.account}
                           {!isEconomic(t)
@@ -1345,17 +1518,31 @@ export default function FinanceApp({
             })}
           </tbody>
         </table>
-        {!txs.length && (
-          <div className="empty">
-            <Search size={28} />
-            <h3>Nenhum lançamento por aqui</h3>
-            <p>Experimente outro período ou adicione uma transação.</p>
-            <Button variant="outline" onClick={() => showModal("transaction")}>
-              <Plus size={15} />
-              Adicionar lançamento
-            </Button>
-          </div>
-        )}
+        {!txs.length &&
+          (!limit && filteringActive ? (
+            <div className="empty">
+              <SlidersHorizontal size={28} />
+              <h3>Nenhum lançamento com esses filtros</h3>
+              <p>Ajuste a busca ou os filtros para ver mais resultados.</p>
+              <Button variant="outline" onClick={clearFilters}>
+                <X size={15} />
+                Limpar filtros
+              </Button>
+            </div>
+          ) : (
+            <div className="empty">
+              <Search size={28} />
+              <h3>Nenhum lançamento por aqui</h3>
+              <p>Experimente outro período ou adicione uma transação.</p>
+              <Button
+                variant="outline"
+                onClick={() => showModal("transaction")}
+              >
+                <Plus size={15} />
+                Adicionar lançamento
+              </Button>
+            </div>
+          ))}
       </div>
     );
   }
@@ -2009,10 +2196,41 @@ export default function FinanceApp({
                       Lançamentos do período{" "}
                       <span className="count-badge">{filtered.length}</span>
                     </h2>
-                    <p>
-                      {money(summarize(filtered).expenses)} em despesas nos
-                      resultados
-                    </p>
+                    {(() => {
+                      const totals = summarize(filtered),
+                        outside = filtered
+                          .filter((t) => entryType(t) === "internal")
+                          .reduce((sum, t) => sum + Math.abs(t.amount), 0);
+                      return (
+                        <p className="tx-summary">
+                          <span>
+                            Despesas{" "}
+                            <strong className="neg">
+                              {money(totals.expenses)}
+                            </strong>
+                          </span>
+                          <span>
+                            Receitas{" "}
+                            <strong className="pos">
+                              {money(totals.income)}
+                            </strong>
+                          </span>
+                          <span>
+                            Resultado{" "}
+                            <strong
+                              className={totals.balance < 0 ? "neg" : "pos"}
+                            >
+                              {money(totals.balance)}
+                            </strong>
+                          </span>
+                          {outside > 0 && (
+                            <span>
+                              Fora do saldo <strong>{money(outside)}</strong>
+                            </span>
+                          )}
+                        </p>
+                      );
+                    })()}
                   </div>
                   <div className="file-actions">
                     <Button variant="outline" size="sm" onClick={exportCSV}>
@@ -2030,15 +2248,25 @@ export default function FinanceApp({
                     </Button>
                   </div>
                 </div>
-                <div className="table-filters">
+                <div className="table-filters tx-toolbar">
                   <label className="search-box">
                     <Search size={16} />
                     <input
                       aria-label="Buscar transações"
-                      placeholder="Buscar uma transação..."
+                      placeholder="Buscar por nome, categoria, conta ou valor"
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
                     />
+                    {query && (
+                      <button
+                        type="button"
+                        className="search-clear"
+                        aria-label="Limpar busca"
+                        onClick={() => setQuery("")}
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
                   </label>
                   <select
                     aria-label="Filtrar categoria"
@@ -2052,7 +2280,225 @@ export default function FinanceApp({
                       </option>
                     ))}
                   </select>
+                  <button
+                    type="button"
+                    className={cn(
+                      "filter-toggle",
+                      showFilters && "open",
+                      extraCount > 0 && "active",
+                    )}
+                    aria-expanded={showFilters}
+                    aria-controls="tx-filters"
+                    onClick={() => setShowFilters((open) => !open)}
+                  >
+                    <SlidersHorizontal size={15} />
+                    Filtros
+                    {extraCount > 0 && <b>{extraCount}</b>}
+                  </button>
+                  <label className="sort-select">
+                    <ArrowUpDown size={14} />
+                    <select
+                      aria-label="Ordenar lançamentos"
+                      value={`${sort.key}-${sort.dir}`}
+                      onChange={(e) =>
+                        changeSort(
+                          sortOptions.find((o) => o.value === e.target.value)
+                            ?.sort ?? defaultSort,
+                        )
+                      }
+                    >
+                      {sortOptions.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 </div>
+                {showFilters && (
+                  <div id="tx-filters" className="tx-filter-panel">
+                    <div className="filter-group">
+                      <span className="filter-label">Tipo</span>
+                      <div
+                        className="type-chips"
+                        role="group"
+                        aria-label="Tipo de lançamento"
+                      >
+                        {(
+                          [
+                            "all",
+                            "expense",
+                            "income",
+                            "transfer_out",
+                            "internal",
+                          ] as TypeFilter[]
+                        ).map((type) => (
+                          <button
+                            key={type}
+                            type="button"
+                            className={cn(
+                              "type-chip",
+                              type,
+                              extra.type === type && "selected",
+                            )}
+                            aria-pressed={extra.type === type}
+                            onClick={() => setExtra((x) => ({ ...x, type }))}
+                          >
+                            {typeLabels[type]}
+                            <small>{typeCounts[type]}</small>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="filter-fields">
+                      <div className="filter-range">
+                        <span className="filter-label">Valor (R$)</span>
+                        <div>
+                          <input
+                            aria-label="Valor mínimo"
+                            inputMode="decimal"
+                            placeholder="Mínimo"
+                            value={extra.min}
+                            onChange={(e) =>
+                              setExtra((x) => ({ ...x, min: e.target.value }))
+                            }
+                          />
+                          <span>até</span>
+                          <input
+                            aria-label="Valor máximo"
+                            inputMode="decimal"
+                            placeholder="Máximo"
+                            value={extra.max}
+                            onChange={(e) =>
+                              setExtra((x) => ({ ...x, max: e.target.value }))
+                            }
+                          />
+                        </div>
+                      </div>
+                      <div className="filter-range">
+                        <span className="filter-label">Dias do mês</span>
+                        <div>
+                          <input
+                            type="date"
+                            aria-label="A partir do dia"
+                            min={`${month}-01`}
+                            max={extra.to || `${month}-31`}
+                            value={extra.from}
+                            onChange={(e) =>
+                              setExtra((x) => ({ ...x, from: e.target.value }))
+                            }
+                          />
+                          <span>até</span>
+                          <input
+                            type="date"
+                            aria-label="Até o dia"
+                            min={extra.from || `${month}-01`}
+                            max={`${month}-31`}
+                            value={extra.to}
+                            onChange={(e) =>
+                              setExtra((x) => ({ ...x, to: e.target.value }))
+                            }
+                          />
+                        </div>
+                      </div>
+                      {accounts.length > 1 && (
+                        <label className="filter-account">
+                          <span className="filter-label">Conta</span>
+                          <select
+                            aria-label="Filtrar conta"
+                            value={extra.account}
+                            onChange={(e) =>
+                              setExtra((x) => ({
+                                ...x,
+                                account: e.target.value,
+                              }))
+                            }
+                          >
+                            <option value="all">Todas as contas</option>
+                            {accounts.map((a) => (
+                              <option key={a} value={a}>
+                                {a}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                    </div>
+                  </div>
+                )}
+                {filteringActive && (
+                  <div className="filter-chips" aria-label="Filtros ativos">
+                    {(() => {
+                      const chips: { label: string; clear: () => void }[] = [],
+                        min = parseReais(extra.min),
+                        max = parseReais(extra.max),
+                        day = (d: string) =>
+                          d.split("-").reverse().slice(0, 2).join("/");
+                      if (query.trim())
+                        chips.push({
+                          label: `Busca: “${query.trim()}”`,
+                          clear: () => setQuery(""),
+                        });
+                      if (category !== "all")
+                        chips.push({
+                          label: `Categoria: ${state.categories.find((c) => c.id === category)?.name ?? category}`,
+                          clear: () => setCategory("all"),
+                        });
+                      if (extra.type !== "all")
+                        chips.push({
+                          label: `Tipo: ${typeLabels[extra.type]}`,
+                          clear: () => setExtra((x) => ({ ...x, type: "all" })),
+                        });
+                      if (extra.account !== "all")
+                        chips.push({
+                          label: `Conta: ${extra.account}`,
+                          clear: () =>
+                            setExtra((x) => ({ ...x, account: "all" })),
+                        });
+                      if (min !== null || max !== null)
+                        chips.push({
+                          label:
+                            min !== null && max !== null
+                              ? `${money(min)} a ${money(max)}`
+                              : min !== null
+                                ? `A partir de ${money(min)}`
+                                : `Até ${money(max!)}`,
+                          clear: () =>
+                            setExtra((x) => ({ ...x, min: "", max: "" })),
+                        });
+                      if (extra.from || extra.to)
+                        chips.push({
+                          label:
+                            extra.from && extra.to
+                              ? `Dias ${day(extra.from)} a ${day(extra.to)}`
+                              : extra.from
+                                ? `A partir de ${day(extra.from)}`
+                                : `Até ${day(extra.to)}`,
+                          clear: () =>
+                            setExtra((x) => ({ ...x, from: "", to: "" })),
+                        });
+                      return chips.map((chip) => (
+                        <span key={chip.label} className="filter-chip">
+                          {chip.label}
+                          <button
+                            type="button"
+                            aria-label={`Remover filtro ${chip.label}`}
+                            onClick={chip.clear}
+                          >
+                            <X size={12} />
+                          </button>
+                        </span>
+                      ));
+                    })()}
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={clearFilters}
+                    >
+                      Limpar filtros
+                    </button>
+                  </div>
+                )}
                 {selectedCount > 0 && (
                   <form
                     className="bulk-tools"

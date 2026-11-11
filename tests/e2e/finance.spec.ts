@@ -193,7 +193,9 @@ test("avisos no dia do vencimento, central no sino e edição de lançamento", a
   await expect(
     page.getByText("Farmácia do bairro", { exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".tx-table").getByText(/52,30/)).toBeVisible();
+  await expect(
+    page.locator(".tx-table .cell-amount").getByText(/52,30/),
+  ).toBeVisible();
   await page
     .getByRole("button", { name: /^Editar Farmácia do bairro/ })
     .click();
@@ -376,6 +378,56 @@ test("orçamento pessoal: renda, divisão ajustável, gastos por parte e persist
   await page.getByRole("button", { name: "Usar 50/30/20" }).click();
   await expect(needs).toContainText("gastos de R$ 2.500,00");
   expect(errors).toEqual([]);
+});
+test("transações: filtros por tipo, valor e busca, ordenação e agrupamento por dia", async ({
+  page,
+}) => {
+  await page.goto("/");
+  for (const [description, value, type] of [
+    ["Mercado grande", "300,00", "expense"],
+    ["Salário", "1000,00", "income"],
+    ["Pix amigo", "50,00", "transfer_out"],
+  ]) {
+    await page
+      .getByRole("button", { name: "Nova transação", exact: true })
+      .click();
+    const d = page.getByRole("dialog");
+    await d.getByLabel("Descrição", { exact: true }).fill(description);
+    await d.getByLabel("Valor (R$)").fill(value);
+    await d.getByLabel("Tipo").selectOption(type);
+    await d.getByRole("button", { name: "Salvar transação" }).click();
+    await expect(d).toBeHidden();
+  }
+  await page.getByRole("button", { name: "Transações", exact: true }).click();
+  const names = page.locator(
+    ".tx-table tbody tr:not(.tx-day) .transaction-name strong",
+  );
+  // Ordered by date, the list is split by day.
+  await expect(page.locator(".tx-day").getByText("Hoje")).toBeVisible();
+  await page.getByLabel("Ordenar lançamentos").selectOption("amount-desc");
+  await expect(names).toHaveText(["Salário", "Mercado grande", "Pix amigo"]);
+  await expect(page.locator(".tx-day")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Valor/ }).click();
+  await expect(names).toHaveText(["Pix amigo", "Mercado grande", "Salário"]);
+
+  await page.getByRole("button", { name: /^Filtros/ }).click();
+  const types = page.getByRole("group", { name: "Tipo de lançamento" });
+  await types.getByRole("button", { name: /^Despesas/ }).click();
+  await expect(names).toHaveText(["Mercado grande"]);
+  await expect(page.getByText("Tipo: Despesas")).toBeVisible();
+  await types.getByRole("button", { name: /^Transferências de saída/ }).click();
+  await expect(names).toHaveText(["Pix amigo"]);
+  await types.getByRole("button", { name: /^Todos/ }).click();
+  await page.getByLabel("Valor mínimo").fill("100");
+  await expect(names).toHaveText(["Mercado grande", "Salário"]);
+  await page.getByLabel("Buscar transações").fill("300");
+  await expect(names).toHaveText(["Mercado grande"]);
+  await page.getByRole("button", { name: "Limpar filtros" }).click();
+  await expect(names).toHaveCount(3);
+  await page.getByLabel("Buscar transações").fill("nada parecido");
+  await expect(
+    page.getByText("Nenhum lançamento com esses filtros"),
+  ).toBeVisible();
 });
 test("tela de acesso: robô reage à senha e ao erro, e o login entra no espaço privado", async ({
   page,
