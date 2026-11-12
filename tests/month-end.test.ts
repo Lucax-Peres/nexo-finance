@@ -102,3 +102,51 @@ test("sem histórico usa o ritmo do mês; mês encerrado mostra só o resultado"
   assert.equal(past.variable, 0);
   assert.equal(past.projected, 40000);
 });
+
+test("entradas do calendário entram em 'ainda deve entrar' sem somar com a renda prevista", () => {
+  const s = emptyState();
+  s.planning = {
+    ...emptyPlanning(),
+    inflows: [
+      {
+        id: "sal",
+        name: "Salário",
+        amount: 600000,
+        date: "2026-11-05",
+        repeat: "monthly",
+        received: [],
+      },
+      {
+        id: "freela",
+        name: "Freela",
+        amount: 100000,
+        date: "2026-11-25",
+        repeat: "once",
+        received: [],
+      },
+    ],
+  };
+  // Only the calendar: both entries are still to come.
+  let f = monthEndForecast(s, [], "2026-11", "2026-11-03");
+  assert.equal(f.inflowsPending, 700000);
+  assert.equal(f.incomePending, 700000);
+  assert.deepEqual(
+    f.inflows.map((i) => i.name),
+    ["Salário", "Freela"],
+  );
+  // With a monthly estimate too, the larger of the two counts.
+  s.planning.expectedIncome = 900000;
+  f = monthEndForecast(s, [], "2026-11", "2026-11-03");
+  assert.equal(f.incomePending, 900000);
+  // A received entry leaves the list.
+  s.planning.inflows![0].received = ["2026-11"];
+  s.planning.expectedIncome = 0;
+  f = monthEndForecast(
+    s,
+    [tx("sal", "2026-11-05", 600000)],
+    "2026-11",
+    "2026-11-10",
+  );
+  assert.equal(f.received, 600000);
+  assert.equal(f.incomePending, 100000);
+});

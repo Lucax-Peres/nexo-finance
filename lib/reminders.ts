@@ -35,21 +35,24 @@ export function upcomingDues(
       date: p.date,
       status: "overdue",
     }));
-  return [
-    ...olderPayments,
-    ...calendarEntries(state, month, today),
-    ...calendarEntries(state, next, today),
-  ]
-    .filter((e) => e.status !== "paid")
-    .map((e) => ({ ...e, daysLeft: daysBetween(today, e.date) }))
-    .filter(
-      (e) =>
-        e.daysLeft <= horizon &&
-        (e.daysLeft >= 0 || e.kind === "payment" || e.date >= `${month}-01`),
-    )
-    .sort(
-      (a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name),
-    );
+  return (
+    [
+      ...olderPayments,
+      ...calendarEntries(state, month, today),
+      ...calendarEntries(state, next, today),
+    ]
+      // Money coming in is never a due date to warn about.
+      .filter((e) => e.status !== "paid" && e.kind !== "inflow")
+      .map((e) => ({ ...e, daysLeft: daysBetween(today, e.date) }))
+      .filter(
+        (e) =>
+          e.daysLeft <= horizon &&
+          (e.daysLeft >= 0 || e.kind === "payment" || e.date >= `${month}-01`),
+      )
+      .sort(
+        (a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name),
+      )
+  );
 }
 
 /** What deserves a notification: due today or tomorrow, not yet paid. */

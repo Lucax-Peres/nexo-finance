@@ -24,11 +24,25 @@ const statusLabel: Record<CalendarStatus, string> = {
   today: "Vence hoje",
   upcoming: "A vencer",
 };
+// Money coming in reads differently: "received", not "paid".
+const inflowStatusLabel: Record<CalendarStatus, string> = {
+  paid: "Recebido",
+  overdue: "Ainda não recebido",
+  today: "Entra hoje",
+  upcoming: "A receber",
+};
+const statusText = (e: CalendarEntry) =>
+  (e.kind === "inflow" ? inflowStatusLabel : statusLabel)[e.status];
 const kindLabel: Record<CalendarEntry["kind"], string> = {
   payment: "Pagamento agendado",
   bill: "Conta recorrente",
   card: "Fatura do cartão",
+  inflow: "Entrada prevista",
 };
+const signed = (e: CalendarEntry) =>
+  e.kind === "inflow" ? `+${money(e.amount)}` : money(e.amount);
+const itemsLabel = (count: number) =>
+  count ? `, ${count} ${count === 1 ? "item" : "itens"}` : "";
 const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 export default function CalendarTools({
@@ -52,7 +66,8 @@ export default function CalendarTools({
     entries = calendarEntries(state, month, today),
     [picked, setPicked] = useState<string | null>(null),
     [busy, setBusy] = useState(false),
-    [message, setMessage] = useState("");
+    [message, setMessage] = useState(""),
+    [scheduleKind, setScheduleKind] = useState<"payment" | "inflow">("payment");
   // Keep the selection inside the month being shown.
   const selected = picked?.startsWith(month)
     ? picked
@@ -67,7 +82,9 @@ export default function CalendarTools({
       { length },
       (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`,
     ),
-    open = entries.filter((e) => e.status !== "paid"),
+    outgoing = entries.filter((e) => e.kind !== "inflow"),
+    incoming = entries.filter((e) => e.kind === "inflow"),
+    open = outgoing.filter((e) => e.status !== "paid"),
     dayEntries = entries.filter((e) => e.date === selected);
   // Phones show the month as weeks (Sunday to Saturday) instead of a cramped grid.
   const weeks: string[][] = [];
@@ -110,52 +127,101 @@ export default function CalendarTools({
       setMessage("Informe um valor positivo.");
       return;
     }
-    const date = String(f.get("date"));
-    const payment = {
-      id: crypto.randomUUID(),
-      name: String(f.get("name") ?? "").trim(),
-      amount,
-      date,
-      paid: false,
-    };
+    const date = String(f.get("date")),
+      name = String(f.get("name") ?? "").trim();
+    const next: Planning =
+      scheduleKind === "inflow"
+        ? {
+            ...planning,
+            inflows: [
+              ...(planning.inflows ?? []),
+              {
+                id: crypto.randomUUID(),
+                name,
+                amount,
+                date,
+                repeat: f.get("monthly") ? "monthly" : "once",
+                received: [],
+              },
+            ],
+          }
+        : {
+            ...planning,
+            payments: [
+              ...(planning.payments ?? []),
+              { id: crypto.randomUUID(), name, amount, date, paid: false },
+            ],
+          };
     if (
       await persist(
-        { ...planning, payments: [...(planning.payments ?? []), payment] },
-        `Pagamento agendado para ${longDate(date)}.`,
+        next,
+        scheduleKind === "inflow"
+          ? f.get("monthly")
+            ? `Entrada mensal a partir de ${longDate(date)}.`
+            : `Entrada prevista para ${longDate(date)}.`
+          : `Pagamento agendado para ${longDate(date)}.`,
       )
     ) {
       form.reset();
       setPicked(date);
     }
   }
-  /** Paying records the expense in Transações (unless `record` is off); unpaying removes it. */
+  /**
+   * Paying (or receiving) records the expense (or income) in Transações unless
+   * `record` is off; unmarking removes what it recorded.
+   */
   async function toggle(entry: CalendarEntry, record = true) {
-    const paying = entry.status !== "paid";
+    const paying = entry.status !== "paid",
+      inflow = entry.kind === "inflow";
     setBusy(true);
     setMessage("");
     try {
       if (await markPaid(entry, paying, record))
         setMessage(
-          !paying
-            ? "Pagamento desmarcado. A despesa que ele lançou foi removida de Transações."
-            : record
-              ? "Pago e lançado em Transações: o saldo do período já foi atualizado."
-              : "Marcado como pago, sem lançar despesa.",
+          inflow
+            ? !paying
+              ? "Recebimento desmarcado. A receita que ele lançou foi removida de Transações."
+              : record
+                ? "Recebido e lançado em Transações: a receita já entrou no saldo do período."
+                : "Marcado como recebido, sem lançar receita."
+            : !paying
+              ? "Pagamento desmarcado. A despesa que ele lançou foi removida de Transações."
+              : record
+                ? "Pago e lançado em Transações: o saldo do período já foi atualizado."
+                : "Marcado como pago, sem lançar despesa.",
         );
     } finally {
       setBusy(false);
     }
   }
   function remove(entry: CalendarEntry) {
-    if (!window.confirm(`Remover "${entry.name}" do calendário?`)) return;
+    const monthly =
+      entry.kind === "inflow" &&
+      planning.inflows?.find((i) => i.id === entry.sourceId)?.repeat ===
+        "monthly";
+    if (
+      !window.confirm(
+        monthly
+          ? `Remover "${entry.name}" de todos os meses?`
+          : `Remover "${entry.name}" do calendário?`,
+      )
+    )
+      return;
     return persist(
-      {
-        ...planning,
-        payments: (planning.payments ?? []).filter(
-          (p) => p.id !== entry.sourceId,
-        ),
-      },
-      "Pagamento removido.",
+      entry.kind === "inflow"
+        ? {
+            ...planning,
+            inflows: (planning.inflows ?? []).filter(
+              (i) => i.id !== entry.sourceId,
+            ),
+          }
+        : {
+            ...planning,
+            payments: (planning.payments ?? []).filter(
+              (p) => p.id !== entry.sourceId,
+            ),
+          },
+      entry.kind === "inflow" ? "Entrada removida." : "Pagamento removido.",
     );
   }
 
@@ -168,14 +234,24 @@ export default function CalendarTools({
       )}
       <section className="panel calendar-summary" aria-label="Resumo do mês">
         <div>
-          <small>Em aberto no mês</small>
+          <small>A pagar no mês</small>
           <strong>{money(open.reduce((s, e) => s + e.amount, 0))}</strong>
+        </div>
+        <div>
+          <small>A receber no mês</small>
+          <strong className="inflow">
+            {money(
+              incoming
+                .filter((e) => e.status !== "paid")
+                .reduce((s, e) => s + e.amount, 0),
+            )}
+          </strong>
         </div>
         <div>
           <small>Já pago</small>
           <strong>
             {money(
-              entries
+              outgoing
                 .filter((e) => e.status === "paid")
                 .reduce((s, e) => s + e.amount, 0),
             )}
@@ -184,7 +260,7 @@ export default function CalendarTools({
         <div>
           <small>Vencidos</small>
           <strong>
-            {entries.filter((e) => e.status === "overdue").length}
+            {outgoing.filter((e) => e.status === "overdue").length}
           </strong>
         </div>
       </section>
@@ -221,7 +297,7 @@ export default function CalendarTools({
                         .filter(Boolean)
                         .join(" ")}
                       aria-pressed={date === selected}
-                      aria-label={`${longDate(date)}${dayItems.length ? `, ${dayItems.length} pagamento(s)` : ""}`}
+                      aria-label={`${longDate(date)}${itemsLabel(dayItems.length)}`}
                       onClick={() => pickDay(date, true)}
                     >
                       <small>{weekdays[weekday].slice(0, 1)}</small>
@@ -238,7 +314,10 @@ export default function CalendarTools({
               {items.length > 0 && (
                 <ul className="calendar-list">
                   {items.map((e) => (
-                    <li key={e.id} className={`calendar-entry ${e.status}`}>
+                    <li
+                      key={e.id}
+                      className={`calendar-entry ${e.kind} ${e.status}`}
+                    >
                       <button
                         type="button"
                         className="calendar-jump"
@@ -248,9 +327,9 @@ export default function CalendarTools({
                           {e.date.split("-").reverse().slice(0, 2).join("/")}
                         </span>
                         <strong>{e.name}</strong>
-                        <small>{statusLabel[e.status]}</small>
+                        <small>{statusText(e)}</small>
                       </button>
-                      <span className="calendar-amount">{money(e.amount)}</span>
+                      <span className="calendar-amount">{signed(e)}</span>
                     </li>
                   ))}
                 </ul>
@@ -284,7 +363,7 @@ export default function CalendarTools({
                     .filter(Boolean)
                     .join(" ")}
                   aria-pressed={date === selected}
-                  aria-label={`${longDate(date)}${items.length ? `, ${items.length} pagamento(s)` : ""}`}
+                  aria-label={`${longDate(date)}${itemsLabel(items.length)}`}
                   onClick={() => setPicked(date)}
                 >
                   <span className="calendar-number">
@@ -316,6 +395,7 @@ export default function CalendarTools({
             <span className="payment">Agendado</span>
             <span className="bill">Conta recorrente</span>
             <span className="card">Fatura do cartão</span>
+            <span className="inflow">Entrada</span>
           </p>
         </section>
         <section className="panel calendar-side">
@@ -323,14 +403,22 @@ export default function CalendarTools({
           {dayEntries.length ? (
             <ul className="calendar-list">
               {dayEntries.map((e) => (
-                <li key={e.id} className={`calendar-entry ${e.status}`}>
+                <li
+                  key={e.id}
+                  className={`calendar-entry ${e.kind} ${e.status}`}
+                >
                   <div>
                     <strong>{e.name}</strong>
                     <small>
-                      {kindLabel[e.kind]} · {statusLabel[e.status]}
+                      {e.kind === "inflow" &&
+                      planning.inflows?.find((i) => i.id === e.sourceId)
+                        ?.repeat === "monthly"
+                        ? "Entrada mensal"
+                        : kindLabel[e.kind]}{" "}
+                      · {statusText(e)}
                     </small>
                   </div>
-                  <span className="calendar-amount">{money(e.amount)}</span>
+                  <span className="calendar-amount">{signed(e)}</span>
                   {e.kind === "card" ? (
                     <small className="calendar-hint">
                       Quitada ao registrar o pagamento da fatura.
@@ -343,20 +431,30 @@ export default function CalendarTools({
                         disabled={busy}
                         onClick={() => toggle(e)}
                       >
-                        {e.status === "paid" ? "Desmarcar" : "Pagar e lançar"}
+                        {e.status === "paid"
+                          ? "Desmarcar"
+                          : e.kind === "inflow"
+                            ? "Receber e lançar"
+                            : "Pagar e lançar"}
                       </Button>
                       {e.status !== "paid" && (
                         <Button
                           size="sm"
                           variant="ghost"
                           disabled={busy}
-                          title="Use se você já lançou essa despesa em Transações"
+                          title={
+                            e.kind === "inflow"
+                              ? "Use se essa receita já está em Transações"
+                              : "Use se você já lançou essa despesa em Transações"
+                          }
                           onClick={() => toggle(e, false)}
                         >
-                          Só marcar como pago
+                          {e.kind === "inflow"
+                            ? "Só marcar como recebido"
+                            : "Só marcar como pago"}
                         </Button>
                       )}
-                      {e.kind === "payment" && (
+                      {(e.kind === "payment" || e.kind === "inflow") && (
                         <Button
                           size="sm"
                           variant="ghost"
@@ -373,21 +471,47 @@ export default function CalendarTools({
               ))}
             </ul>
           ) : (
-            <p className="muted">Nenhum pagamento neste dia.</p>
+            <p className="muted">Nada agendado neste dia.</p>
           )}
           <form
             className="tool-form calendar-form"
             key={selected}
             onSubmit={schedule}
           >
-            <h3>Agendar pagamento</h3>
+            <h3>Agendar</h3>
+            <div
+              className="calendar-kind"
+              role="radiogroup"
+              aria-label="O que agendar"
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={scheduleKind === "payment"}
+                onClick={() => setScheduleKind("payment")}
+              >
+                Pagamento
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={scheduleKind === "inflow"}
+                onClick={() => setScheduleKind("inflow")}
+              >
+                Entrada
+              </button>
+            </div>
             <label>
               Descrição
               <input
                 name="name"
                 required
                 maxLength={80}
-                placeholder="Ex.: IPVA, consulta"
+                placeholder={
+                  scheduleKind === "inflow"
+                    ? "Ex.: Salário, freela, 13º"
+                    : "Ex.: IPVA, consulta"
+                }
               />
             </label>
             <label>
@@ -403,22 +527,32 @@ export default function CalendarTools({
               Data
               <input name="date" type="date" required defaultValue={selected} />
             </label>
-            <Button disabled={busy}>Agendar</Button>
+            {scheduleKind === "inflow" && (
+              <label className="calendar-repeat">
+                <input type="checkbox" name="monthly" />
+                Repete todo mês neste dia (ex.: salário)
+              </label>
+            )}
+            <Button disabled={busy}>
+              {scheduleKind === "inflow"
+                ? "Agendar entrada"
+                : "Agendar pagamento"}
+            </Button>
           </form>
           <p className="muted calendar-note">
             Visível para os dois membros da casa. &ldquo;Pagar e lançar&rdquo;
-            registra a despesa compartilhada em Transações e reduz o saldo do
-            período. Se você já lançou a despesa, use &ldquo;Só marcar como
-            pago&rdquo;.
+            registra a despesa compartilhada em Transações; &ldquo;Receber e
+            lançar&rdquo; registra a receita. Se já estiver lançado (ou veio do
+            extrato), use &ldquo;Só marcar&rdquo;.
           </p>
         </section>
       </div>
       <section className="panel calendar-month-list">
-        <h2>Pagamentos do mês</h2>
+        <h2>Agenda do mês</h2>
         {entries.length ? (
           <ul className="calendar-list">
             {entries.map((e) => (
-              <li key={e.id} className={`calendar-entry ${e.status}`}>
+              <li key={e.id} className={`calendar-entry ${e.kind} ${e.status}`}>
                 <button
                   type="button"
                   className="calendar-jump"
@@ -428,9 +562,9 @@ export default function CalendarTools({
                     {e.date.split("-").reverse().slice(0, 2).join("/")}
                   </span>
                   <strong>{e.name}</strong>
-                  <small>{statusLabel[e.status]}</small>
+                  <small>{statusText(e)}</small>
                 </button>
-                <span className="calendar-amount">{money(e.amount)}</span>
+                <span className="calendar-amount">{signed(e)}</span>
               </li>
             ))}
           </ul>

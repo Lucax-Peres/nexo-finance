@@ -52,6 +52,23 @@ export const planningSchema = z.object({
     )
     .max(500)
     .optional(),
+  // Money expected to come in (salary, freelance, a sale). A monthly one repeats from its
+  // first date on; `received` lists the months already received. Optional for older settings.
+  inflows: z
+    .array(
+      z.object({
+        id: z.string().max(100),
+        name: z.string().trim().min(1).max(80),
+        amount: cents.refine((v) => v > 0),
+        date: dateSchema,
+        repeat: z.enum(["once", "monthly"]),
+        received: z
+          .array(z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/))
+          .max(1200),
+      }),
+    )
+    .max(200)
+    .optional(),
   // How shared spending is divided; optional so older settings still parse (they split by income).
   split: z
     .object({

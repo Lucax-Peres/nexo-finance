@@ -482,6 +482,52 @@ test("acerto do casal, previsão do fim do mês e simuladores de investimento", 
   await expect(page.locator(".sim-headline strong")).toContainText("/mês");
   expect(errors).toEqual([]);
 });
+test("calendário: entrada prevista entra na previsão e, ao receber, vira receita", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Calendário", exact: true }).click();
+  const form = page.locator(".calendar-form");
+  await form.getByRole("radio", { name: "Entrada" }).click();
+  await form.getByLabel("Descrição").fill("Freela design");
+  await form.getByLabel("Valor (R$)").fill("1.500,00");
+  await form.getByRole("button", { name: "Agendar entrada" }).click();
+  const side = page.locator(".calendar-side");
+  await expect(side.getByText("Freela design")).toBeVisible();
+  await expect(side.getByText("Entrada prevista · Entra hoje")).toBeVisible();
+  await expect(side.locator(".calendar-amount")).toHaveText("+R$ 1.500,00");
+  await expect(page.locator(".calendar-summary strong.inflow")).toHaveText(
+    "R$ 1.500,00",
+  );
+
+  // The forecast counts it as income still to come.
+  await page.getByRole("button", { name: "Visão geral", exact: true }).click();
+  const forecast = page.locator(".forecast-card");
+  await expect(
+    forecast.getByText("Freela design", { exact: false }),
+  ).toBeVisible();
+  await expect(forecast.locator(".forecast-lines")).toContainText(
+    "+R$ 1.500,00",
+  );
+
+  // Receiving records the income; unmarking removes it again.
+  await page.getByRole("button", { name: "Calendário", exact: true }).click();
+  await side.getByRole("button", { name: "Receber e lançar" }).click();
+  await expect(page.locator(".calendar-page .inline-note")).toContainText(
+    "Recebido e lançado",
+  );
+  await expect(side.getByText("Entrada prevista · Recebido")).toBeVisible();
+  await page.getByRole("button", { name: "Transações", exact: true }).click();
+  await page.getByLabel("Buscar transações").fill("Freela design");
+  await expect(page.locator(".tx-table .cell-amount")).toContainText(
+    "R$ 1.500,00",
+  );
+  await page.getByRole("button", { name: "Calendário", exact: true }).click();
+  await side.getByRole("button", { name: "Desmarcar" }).click();
+  await expect(page.locator(".calendar-page .inline-note")).toContainText(
+    "Recebimento desmarcado",
+  );
+});
 test("transações: filtros por tipo, valor e busca, ordenação e agrupamento por dia", async ({
   page,
 }) => {
