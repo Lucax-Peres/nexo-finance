@@ -528,6 +528,79 @@ test("calendário: entrada prevista entra na previsão e, ao receber, vira recei
     "Recebimento desmarcado",
   );
 });
+test("contas e assinaturas: cadastrar, pagar e lançar, editar e remover", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "Contas e assinaturas", exact: true })
+    .click();
+  // Only recurring items live here now.
+  await expect(page.getByText("Cartões e faturas")).toHaveCount(0);
+  await expect(page.getByText("Metas da casa")).toHaveCount(0);
+  const add = page.locator(".recurring-add");
+  await add
+    .getByRole("group", { name: "Sugestões rápidas" })
+    .getByRole("button", { name: "Netflix" })
+    .click();
+  await expect(add.getByLabel("Nome")).toHaveValue("Netflix");
+  await add.getByLabel("Valor por mês (R$)").fill("55,90");
+  await add.getByLabel("Dia da cobrança").fill("40");
+  await add.getByRole("button", { name: "Adicionar assinatura" }).click();
+  await expect(add.getByRole("alert")).toContainText("Informe o dia");
+  await add.getByLabel("Dia da cobrança").fill("10");
+  await add.getByRole("button", { name: "Adicionar assinatura" }).click();
+  const subscriptions = page
+    .locator(".recurring-list")
+    .filter({ hasText: "Assinaturas" });
+  await expect(subscriptions.locator(".recurring-item")).toHaveCount(1);
+  await expect(subscriptions).toContainText("Todo dia 10 · Lazer");
+  await expect(page.locator(".recurring-stat.main strong")).toHaveText(
+    "R$ 55,90",
+  );
+  // A fixed bill goes to the other list.
+  await add.getByRole("radio", { name: "Conta fixa" }).click();
+  await add.getByLabel("Nome").fill("Internet fibra");
+  await add.getByLabel("Valor por mês (R$)").fill("120,00");
+  await add.getByLabel("Dia da cobrança").fill("15");
+  await add.getByRole("button", { name: "Adicionar conta" }).click();
+  await expect(
+    page.locator(".recurring-list").filter({ hasText: "Contas fixas" }),
+  ).toContainText("Internet fibra");
+  await expect(page.locator(".recurring-stat.main strong")).toHaveText(
+    "R$ 175,90",
+  );
+
+  // Paying records the expense in its category.
+  await subscriptions.getByRole("button", { name: "Pagar e lançar" }).click();
+  await expect(subscriptions.locator(".recurring-status")).toHaveText("Paga");
+  await page.getByRole("button", { name: "Transações", exact: true }).click();
+  await page.getByLabel("Buscar transações").fill("Netflix");
+  await expect(page.locator(".tx-table .cell-amount")).toContainText(
+    "R$ 55,90",
+  );
+  await expect(page.locator(".tx-table .category-pill")).toHaveText(/Lazer/);
+
+  // Edit, then remove.
+  await page
+    .getByRole("button", { name: "Contas e assinaturas", exact: true })
+    .click();
+  await subscriptions.getByRole("button", { name: "Editar Netflix" }).click();
+  const edit = page.getByRole("form", { name: "Editar Netflix" });
+  await edit.getByLabel("Valor (R$)").fill("59,90");
+  await edit.getByRole("button", { name: "Salvar" }).click();
+  await expect(subscriptions).toContainText("R$ 59,90");
+  await subscriptions.getByRole("button", { name: "Editar Netflix" }).click();
+  await edit.getByRole("button", { name: "Remover" }).click();
+  await expect(subscriptions.locator(".recurring-item")).toHaveCount(0);
+  await expect(page.locator(".recurring-stat.main strong")).toHaveText(
+    "R$ 120,00",
+  );
+  expect(errors).toEqual([]);
+});
 test("transações: filtros por tipo, valor e busca, ordenação e agrupamento por dia", async ({
   page,
 }) => {

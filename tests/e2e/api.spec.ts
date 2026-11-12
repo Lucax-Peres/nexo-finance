@@ -361,6 +361,59 @@ test("API: autenticação, privacidade, persistência, deduplicação e logout r
       })
     ).status(),
   ).toBe(200);
+  // Recurring bills: type and category are kept; removing needs its own action
+  // (saving the planning never drops bills another member may rely on).
+  const withBills = {
+    ...scheduled,
+    bills: [
+      {
+        id: "stream",
+        name: "Streaming · API",
+        amount: 5590,
+        day: 10,
+        paidMonths: [],
+        type: "subscription",
+        category: "leisure",
+      },
+    ],
+  };
+  expect(
+    (
+      await a.post("/api/finance", {
+        data: { action: "planning", planning: withBills },
+      })
+    ).status(),
+  ).toBe(200);
+  expect((await (await b.get("/api/finance")).json()).planning.bills).toEqual(
+    withBills.bills,
+  );
+  expect(
+    (
+      await a.post("/api/finance", {
+        data: { action: "planning", planning: scheduled },
+      })
+    ).status(),
+  ).toBe(200);
+  expect(
+    (await (await b.get("/api/finance")).json()).planning.bills,
+  ).toHaveLength(1);
+  expect(
+    (
+      await b.post("/api/finance", {
+        data: { action: "removeBill", id: "stream" },
+      })
+    ).status(),
+  ).toBe(200);
+  expect(
+    (await (await a.get("/api/finance")).json()).planning.bills,
+  ).toHaveLength(0);
+  expect(
+    (
+      await b.post("/api/finance", {
+        data: { action: "removeBill", id: "stream" },
+      })
+    ).status(),
+  ).toBe(404);
   const personalPlan = {
     income: 650000,
     split: { needs: 60, wants: 25, savings: 15 },
