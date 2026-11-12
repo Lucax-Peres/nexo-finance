@@ -52,6 +52,13 @@ export const planningSchema = z.object({
     )
     .max(500)
     .optional(),
+  // How shared spending is divided; optional so older settings still parse (they split by income).
+  split: z
+    .object({
+      mode: z.enum(["equal", "income", "custom"]),
+      share: z.number().int().min(0).max(100),
+    })
+    .optional(),
 });
 export type Planning = z.infer<typeof planningSchema>;
 export const emptyPlanning = (): Planning => ({

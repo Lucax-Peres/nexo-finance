@@ -25,6 +25,7 @@ import { z } from "zod";
 import { recordChanges, undoHistory, HistoryConflict } from "@/lib/history";
 import { importProfileSchema, settlementSchema } from "@/lib/preferences";
 import { transferCandidates } from "@/lib/analysis";
+import { withPayer } from "@/lib/couple";
 import { readSnapshot } from "@/lib/snapshots";
 export const dynamic = "force-dynamic";
 async function authorize(req: Request) {
@@ -54,6 +55,15 @@ const mutation = z.discriminatedUnion("action", [
     profile: importProfileSchema,
   }),
   z.object({ action: z.literal("settlement"), settlement: settlementSchema }),
+  z.object({
+    action: z.literal("deleteSettlement"),
+    id: z.string().max(100),
+  }),
+  z.object({
+    action: z.literal("payers"),
+    ids: z.array(z.string().max(100)).min(1).max(2000),
+    paidBy: z.union([z.literal(1), z.literal(2)]),
+  }),
   z.object({
     action: z.literal("matchBill"),
     id: z.string().max(100),
@@ -124,7 +134,14 @@ const mutation = z.discriminatedUnion("action", [
         category: true,
         kind: true,
       })
-      .extend({ owner: z.enum(["me", "shared"]) }),
+      .extend({
+        owner: z.enum(["me", "shared"]),
+        // Omitted keeps the current payer; null clears it.
+        paidBy: z
+          .union([z.literal(1), z.literal(2)])
+          .nullable()
+          .optional(),
+      }),
   }),
   z.object({ action: z.literal("delete"), id: z.string().max(100) }),
   z.object({ action: z.literal("restore"), id: z.string().max(100) }),
@@ -218,6 +235,28 @@ export async function POST(req: Request) {
           return json({ error: "Data inválida." }, 400);
         state.settlements = [...(state.settlements ?? []), body.settlement];
         await saveSettings(member, state, connection);
+      } else if (body.action === "deleteSettlement") {
+        if (!state.settlements?.some((s) => s.id === body.id))
+          return json({ error: "Acerto não encontrado." }, 404);
+        state.settlements = state.settlements.filter((s) => s.id !== body.id);
+        await saveSettings(member, state, connection);
+      } else if (body.action === "payers") {
+        const targets = state.transactions.filter(
+          (t) =>
+            body.ids.includes(t.id) && t.owner === "shared" && t.amount < 0,
+        );
+        if (!targets.length)
+          return json({ error: "Nenhuma despesa compartilhada." }, 400);
+        for (const tx of targets)
+          await execute(
+            "UPDATE finance_transaction SET payload=? WHERE id=? AND household_id=? AND owner_id IS NULL AND deleted_at=0",
+            [
+              JSON.stringify({ ...tx, id: undefined, paidBy: body.paidBy }),
+              tx.id,
+              member.household_id,
+            ],
+            connection,
+          );
       } else if (
         body.action === "payer" ||
         body.action === "matchInvoice" ||
@@ -373,9 +412,10 @@ export async function POST(req: Request) {
           )
         )
           return json({ error: "Categoria inválida." }, 400);
+        // Only shared spending has a payer.
         inserted = await insertTransactions(
           member,
-          body.transactions,
+          body.transactions.map((t) => withPayer(t, t.paidBy)),
           connection,
         );
       } else if (body.action === "personalBudget") {
@@ -463,9 +503,13 @@ export async function POST(req: Request) {
             },
             409,
           );
-        const { kind, ...rest } = changes,
-          updated = { ...tx, ...rest, ...(kind ? { kind } : {}) };
-        if (!kind) delete updated.kind;
+        const { kind, paidBy, ...rest } = changes,
+          merged = { ...tx, ...rest, ...(kind ? { kind } : {}) };
+        if (!kind) delete merged.kind;
+        const updated = withPayer(
+          merged,
+          paidBy === undefined ? tx.paidBy : paidBy,
+        );
         await execute(
           "UPDATE finance_transaction SET payload=? WHERE id=? AND household_id=? AND deleted_at=0 AND (owner_id IS NULL OR owner_id=?)",
           [

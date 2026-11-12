@@ -66,6 +66,8 @@ import {
   Trash2,
   Zap,
   SlidersHorizontal,
+  HeartHandshake,
+  Landmark,
   ArrowUpDown,
   ChevronUp,
 } from "lucide-react";
@@ -115,6 +117,11 @@ import AlertsCenter, {
 } from "./alerts-center";
 import { bucketLabels, personalBudgetSummary } from "@/lib/personal-budget";
 import AdvancedTools from "./advanced-tools";
+import CouplePage from "./couple-page";
+import MonthForecast from "./month-forecast";
+import InvestPage from "./invest-page";
+import { memberLabel, withPayer, type Slot } from "@/lib/couple";
+import { emptyPlanning } from "@/lib/planning";
 import MobileTools from "./mobile-tools";
 import { categorySuggestion } from "@/lib/analysis";
 import { profileHeader, type ImportProfile } from "@/lib/preferences";
@@ -144,6 +151,8 @@ const nav = [
   { id: "planning", label: "Planejamento e cartões", icon: CreditCard },
   { id: "calendar", label: "Calendário", icon: CalendarDays },
   { id: "budgets", label: "Orçamento pessoal", icon: PiggyBank },
+  { id: "couple", label: "Acerto do casal", icon: HeartHandshake },
+  { id: "invest", label: "Investimentos", icon: Landmark },
   { id: "categories", label: "Categorias e regras", icon: Tags },
   { id: "insights", label: "Insights", icon: Sparkles },
   { id: "workspace", label: "Central NEXO", icon: ChartNoAxesCombined },
@@ -333,6 +342,8 @@ export default function FinanceApp({
     | null
   >(null);
   const [editing, setEditing] = useState<Transaction | null>(null);
+  // Visibility and type chosen in the open form: "Quem pagou" only applies to shared spending.
+  const [draft, setDraft] = useState({ owner: "shared", type: "expense" });
   const [hiddenBanner, setHiddenBanner] = useState<string | null>(null);
   const swipe = useRef<{
     t: Transaction;
@@ -626,8 +637,40 @@ export default function FinanceApp({
     : null;
   const showModal = (value: typeof modal) => {
     setError("");
+    if (value === "transaction")
+      setDraft({ owner: owner === "me" ? "me" : "shared", type: "expense" });
     setModal(value);
   };
+  // Keeps the payer field in sync with the visibility and type picked in a form.
+  const trackDraft = (e: FormEvent<HTMLFormElement>) => {
+    const field = e.target as HTMLSelectElement;
+    if (field.name === "owner" || field.name === "type")
+      setDraft((d) => ({ ...d, [field.name]: field.value }));
+  };
+  const viewer = (state.viewerSlot === 2 ? 2 : 1) as Slot;
+  // New entries default to the viewer; an edited one keeps its payer, or none.
+  const payerField = (editingPayer?: Slot | null) =>
+    draft.owner === "shared" &&
+    !["income", "transfer", "card_payment"].includes(draft.type) && (
+      <label>
+        Quem pagou
+        <select
+          name="paidBy"
+          defaultValue={
+            editingPayer === undefined ? viewer : (editingPayer ?? "")
+          }
+        >
+          {editingPayer !== undefined && (
+            <option value="">Não informado</option>
+          )}
+          {[viewer, (viewer === 1 ? 2 : 1) as Slot].map((slot) => (
+            <option key={slot} value={slot}>
+              {memberLabel(state, slot)}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
   const go = (id: string) => {
     setPage(id);
     setSidebar(false);
@@ -690,6 +733,10 @@ export default function FinanceApp({
   const openEdit = (t: Transaction) => {
     if (suppressClick.current) return;
     setEditing(t);
+    setDraft({
+      owner: t.owner === "shared" ? "shared" : "me",
+      type: typeOf(t),
+    });
     showModal("edit");
   };
   async function saveEdit(e: FormEvent<HTMLFormElement>) {
@@ -724,6 +771,14 @@ export default function FinanceApp({
               : "me"
             : String(f.get("owner"))) as "me" | "shared",
           ...(kind ? { kind } : {}),
+          // Present only when the form shows "Quem pagou"; empty clears it.
+          ...(f.has("paidBy")
+            ? {
+                paidBy: f.get("paidBy")
+                  ? (Number(f.get("paidBy")) as Slot)
+                  : null,
+              }
+            : {}),
         };
       if (!changes.description || !/^\d{4}-\d{2}-\d{2}$/.test(changes.date))
         throw Error();
@@ -733,9 +788,10 @@ export default function FinanceApp({
           ...s,
           transactions: s.transactions.map((t) => {
             if (t.id !== tx.id) return t;
-            const next: Transaction = { ...t, ...changes };
+            const { paidBy, ...rest } = changes;
+            const next: Transaction = { ...t, ...rest };
             if (!kind) delete next.kind;
-            return next;
+            return withPayer(next, paidBy === undefined ? t.paidBy : paidBy);
           }),
         }),
       );
@@ -1156,18 +1212,21 @@ export default function FinanceApp({
     try {
       const cents = parseAmount(f.get("amount"));
       if (cents <= 0) throw Error("Informe um valor positivo.");
-      const tx = transactionSchema.parse({
-        id: crypto.randomUUID(),
-        date: f.get("date"),
-        description: f.get("description"),
-        amount: f.get("type") === "income" ? cents : -cents,
-        kind: f.get("type"),
-        category: f.get("category"),
-        owner: f.get("owner"),
-        account: "Conta principal",
-        // Typed on purpose: identical or previously deleted entries must not make the save a no-op.
-        externalId: `manual:${crypto.randomUUID()}`,
-      });
+      const tx = withPayer(
+        transactionSchema.parse({
+          id: crypto.randomUUID(),
+          date: f.get("date"),
+          description: f.get("description"),
+          amount: f.get("type") === "income" ? cents : -cents,
+          kind: f.get("type"),
+          category: f.get("category"),
+          owner: f.get("owner"),
+          account: "Conta principal",
+          // Typed on purpose: identical or previously deleted entries must not make the save a no-op.
+          externalId: `manual:${crypto.randomUUID()}`,
+        }),
+        f.get("paidBy") ? (Number(f.get("paidBy")) as Slot) : null,
+      );
       let inserted: number | undefined;
       const saved = await mutate(
         { action: "transactions", transactions: [tx] },
@@ -1790,6 +1849,10 @@ export default function FinanceApp({
                     "Sua próxima etapa, em um só lugar."
                   ) : page === "insights" ? (
                     "Pequenas escolhas. Novas possibilidades."
+                  ) : page === "couple" ? (
+                    "Cada um com a sua parte."
+                  ) : page === "invest" ? (
+                    "Seu dinheiro trabalhando por vocês."
                   ) : (
                     "Um espaço só de vocês."
                   )}
@@ -1809,7 +1872,11 @@ export default function FinanceApp({
                               ? "Sugestões calculadas a partir dos lançamentos visíveis no período."
                               : page === "calendar"
                                 ? "Marque pagamentos futuros e acompanhe as contas e faturas da casa."
-                                : "Privacidade, segurança e clareza em cada detalhe."}
+                                : page === "couple"
+                                  ? "Veja quem pagou cada despesa compartilhada e quanto falta acertar entre vocês."
+                                  : page === "invest"
+                                    ? "Indicadores do Banco Central e simuladores para comparar aplicações de renda fixa."
+                                    : "Privacidade, segurança e clareza em cada detalhe."}
                 </p>
               </div>
               <div
@@ -1847,12 +1914,14 @@ export default function FinanceApp({
               "planning",
               "calendar",
               "workspace",
+              "couple",
             ].includes(page) && (
               <div className="filter-bar">
                 {page !== "budgets" &&
                 page !== "planning" &&
                 page !== "calendar" &&
-                page !== "workspace" ? (
+                page !== "workspace" &&
+                page !== "couple" ? (
                   <div className="segmented" aria-label="Visibilidade">
                     {[
                       { id: "all", name: "Todos visíveis", icon: Users },
@@ -1877,7 +1946,9 @@ export default function FinanceApp({
                         ? "Pagamentos da casa"
                         : page === "workspace"
                           ? "Análises dos lançamentos visíveis"
-                          : "Mês de referência"}
+                          : page === "couple"
+                            ? "Despesas compartilhadas da casa"
+                            : "Mês de referência"}
                   </span>
                 )}
                 <label className="month-select">
@@ -1948,6 +2019,28 @@ export default function FinanceApp({
                     tone="purple"
                   />
                 </section>
+                {ready && (
+                  <MonthForecast
+                    state={state}
+                    rows={state.transactions}
+                    month={month}
+                    today={currentDate()}
+                    busy={busy}
+                    onOpenCalendar={() => go("calendar")}
+                    onSaveIncome={async (expectedIncome) => {
+                      const planning = {
+                        ...(state.planning ?? emptyPlanning()),
+                        expectedIncome,
+                      };
+                      const saved = await mutate(
+                        { action: "planning", planning },
+                        (s) => ({ ...s, planning }),
+                      );
+                      if (saved) setToast("Renda prevista salva.");
+                      return saved;
+                    }}
+                  />
+                )}
                 <div className="chart-grid">
                   <section className="panel evolution">
                     <div className="panel-heading">
@@ -2188,6 +2281,17 @@ export default function FinanceApp({
                 </div>
               </>
             )}
+            {page === "couple" && (
+              <CouplePage
+                state={state}
+                month={month}
+                today={currentDate()}
+                busy={busy}
+                mutate={mutate}
+                notify={setToast}
+              />
+            )}
+            {page === "invest" && <InvestPage />}
             {page === "transactions" && (
               <section className="panel tx-panel">
                 <div className="tx-head">
@@ -3585,7 +3689,7 @@ export default function FinanceApp({
             </p>
           )}
           {modal === "transaction" && (
-            <form onSubmit={addTransaction}>
+            <form onSubmit={addTransaction} onChange={trackDraft}>
               <div className="form-grid">
                 <label>
                   Descrição
@@ -3639,6 +3743,7 @@ export default function FinanceApp({
                     <option value="me">Pessoal</option>
                   </select>
                 </label>
+                {payerField()}
               </div>
               <Button className="form-submit" disabled={busy}>
                 Salvar transação <Check size={16} />
@@ -3775,7 +3880,7 @@ export default function FinanceApp({
             />
           )}
           {modal === "edit" && editing && (
-            <form onSubmit={saveEdit} key={editing.id}>
+            <form onSubmit={saveEdit} onChange={trackDraft} key={editing.id}>
               {editing.reconciliationId && (
                 <p className="modal-description">
                   Este lançamento faz parte de uma transferência conciliada: só
@@ -3845,6 +3950,7 @@ export default function FinanceApp({
                     <option value="me">Pessoal</option>
                   </select>
                 </label>
+                {payerField(editing.paidBy ?? null)}
               </div>
               <p className="muted edit-account">Conta: {editing.account}</p>
               <div className="edit-actions">

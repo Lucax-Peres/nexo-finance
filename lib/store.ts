@@ -49,8 +49,18 @@ export async function readStateWithIds(
   const personalBudget = personalBudgetSchema.safeParse(
     preferences ? JSON.parse(preferences.payload).personalBudget : undefined,
   );
+  // Names only: the couple sees each other's name in the settlement screen.
+  const members = await query<{ slot: number | string; name: string | null }>(
+    'SELECT m.slot AS slot, u.name AS name FROM member m JOIN "user" u ON u.id=m.user_id WHERE m.household_id=? ORDER BY m.slot',
+    [member.household_id],
+    connection,
+  );
   return {
     ...config,
+    members: members.map((m) => ({
+      slot: Number(m.slot) === 2 ? 2 : 1,
+      name: m.name ?? "",
+    })),
     categories: withDefaultCategories(config.categories),
     importProfiles: preferences
       ? (JSON.parse(preferences.payload).importProfiles ?? [])
@@ -148,6 +158,7 @@ export async function saveSettings(
     transactions: _,
     importProfiles: _profiles,
     viewerSlot: _slot,
+    members: _members,
     notificationSettings: _notifications,
     personalBudget: _personalBudget,
     ...settings

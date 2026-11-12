@@ -379,6 +379,109 @@ test("orçamento pessoal: renda, divisão ajustável, gastos por parte e persist
   await expect(needs).toContainText("gastos de R$ 2.500,00");
   expect(errors).toEqual([]);
 });
+test("acerto do casal, previsão do fim do mês e simuladores de investimento", async ({
+  page,
+}) => {
+  // Fixed indicators: the test must not depend on the Banco Central being up.
+  await page.route("**/api/market", (route) =>
+    route.fulfill({
+      json: {
+        updatedAt: "2026-11-12T12:00:00.000Z",
+        indicators: {
+          selicTarget: { value: 13.75, date: "2026-11-12" },
+          selic: { value: 13.65, date: "2026-11-11" },
+          cdi: { value: 13.65, date: "2026-11-11" },
+          ipca: { value: 4.63, date: "2026-10-01" },
+          dollar: { value: 5.6143, date: "2026-11-12" },
+          euro: { value: 6.2133, date: "2026-11-12" },
+          tr: { value: 0.17, date: "2026-11-11" },
+        },
+      },
+    }),
+  );
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  for (const [description, value, payer] of [
+    ["Mercado casal", "300,00", "1"],
+    ["Luz casal", "100,00", "2"],
+  ]) {
+    await page
+      .getByRole("button", { name: "Nova transação", exact: true })
+      .click();
+    const d = page.getByRole("dialog");
+    await d.getByLabel("Descrição", { exact: true }).fill(description);
+    await d.getByLabel("Valor (R$)").fill(value);
+    await d.getByLabel("Quem pagou").selectOption(payer);
+    await d.getByRole("button", { name: "Salvar transação" }).click();
+    await expect(d).toBeHidden();
+  }
+  // "Quem pagou" only exists for shared spending.
+  await page
+    .getByRole("button", { name: "Nova transação", exact: true })
+    .click();
+  const d = page.getByRole("dialog");
+  await d.getByLabel("Tipo").selectOption("income");
+  await expect(d.getByLabel("Quem pagou")).toHaveCount(0);
+  await d.getByLabel("Tipo").selectOption("expense");
+  await d.getByLabel("Visibilidade").selectOption("me");
+  await expect(d.getByLabel("Quem pagou")).toHaveCount(0);
+  await d.getByLabel("Visibilidade").selectOption("shared");
+  await expect(d.getByLabel("Quem pagou")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Month-end forecast on the overview.
+  const forecast = page.locator(".forecast-card");
+  await forecast
+    .getByLabel("Quanto a casa espera receber por mês?")
+    .fill("5.000,00");
+  await forecast.getByRole("button", { name: "Salvar" }).click();
+  await expect(forecast.getByText("de R$ 5.000,00 previstos")).toBeVisible();
+  await expect(forecast.locator(".forecast-lines")).toContainText("−R$ 400,00");
+  await expect(forecast.locator(".forecast-result")).toContainText(
+    /Deve sobrar|Pode faltar/,
+  );
+
+  // Couple: 400 shared, half each; "Você" paid 300, so the partner owes 100.
+  await page
+    .getByRole("button", { name: "Acerto do casal", exact: true })
+    .click();
+  const hero = page.locator(".couple-hero h2");
+  await expect(hero).toHaveText(/Parceiro\(a\) deve R\$\s100,00 para você/);
+  await page
+    .getByRole("button", { name: "Registrar acerto de R$ 100,00" })
+    .click();
+  await page.getByRole("button", { name: "Confirmar acerto" }).click();
+  await expect(hero).toContainText("Tudo certo entre vocês");
+  await page
+    .getByRole("button", { name: "Desfazer acerto de R$ 100,00" })
+    .click();
+  await expect(hero).toContainText("R$ 100,00");
+  await page
+    .getByRole("group", { name: "Quem pagou Luz casal" })
+    .getByRole("button", { name: "Você" })
+    .click();
+  await expect(hero).toContainText("R$ 200,00");
+  await page.getByRole("radio", { name: "Personalizado" }).click();
+  await page.locator(".couple-range input").fill("70");
+  await page.getByRole("button", { name: "Salvar divisão" }).click();
+  // "Você" now carries 70% (280) and paid 400: the partner owes 120.
+  await expect(hero).toContainText("R$ 120,00");
+
+  // Investments: indicators and the three simulators.
+  await page
+    .getByRole("button", { name: "Investimentos", exact: true })
+    .click();
+  await expect(page.locator(".indicator").first()).toContainText("13,75% a.a.");
+  await expect(page.locator(".sim-headline")).toContainText(
+    "Em 3 anos você terá",
+  );
+  await page.getByRole("tab", { name: "Comparar aplicações" }).click();
+  await expect(page.locator(".sim-ranking li")).toHaveCount(5);
+  await page.getByRole("tab", { name: "Quanto guardar por mês" }).click();
+  await expect(page.locator(".sim-headline strong")).toContainText("/mês");
+  expect(errors).toEqual([]);
+});
 test("transações: filtros por tipo, valor e busca, ordenação e agrupamento por dia", async ({
   page,
 }) => {

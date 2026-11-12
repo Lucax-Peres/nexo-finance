@@ -6,6 +6,9 @@ const { membership, insertTransactions, readStateWithIds } =
   await import("../lib/store");
 const { demoState } = await import("../lib/domain");
 test("membros só leem lançamentos próprios e compartilhados e dedup persistente", async () => {
+  // Owned by Better Auth in the app; the store reads members' names from it.
+  db.exec('CREATE TABLE "user" (id TEXT PRIMARY KEY,name TEXT)');
+  db.prepare('INSERT INTO "user" VALUES (?,?)').run("u1", "Ana");
   db.prepare("INSERT INTO household VALUES (?,?)").run("home", "Casa");
   db.prepare("INSERT INTO member VALUES (?,?,?)").run("u1", "home", 1);
   db.prepare("INSERT INTO member VALUES (?,?,?)").run("u2", "home", 2);

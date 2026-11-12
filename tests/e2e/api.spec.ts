@@ -528,6 +528,128 @@ test("API: autenticação, privacidade, persistência, deduplicação e logout r
   expect(
     (await (await b.get("/api/finance")).json()).transactions[0].paidBy,
   ).toBe(2);
+  // Couple settlement: both see each other's name, payers in bulk, settlements can be undone.
+  const viewOfB = await (await b.get("/api/finance")).json();
+  expect(viewOfB.members).toHaveLength(2);
+  expect(
+    viewOfB.members.every((m: { name: string }) => m.name.length > 0),
+  ).toBe(true);
+  const coupleRows = (
+    await (
+      await a.post("/api/finance", {
+        data: {
+          action: "transactions",
+          transactions: [
+            {
+              ...tx,
+              id: "couple-shared",
+              owner: "shared",
+              externalId: "couple-shared",
+              amount: -20000,
+              description: "Rateio API",
+              date: "2026-11-04",
+              // A payer is kept on shared spending...
+              paidBy: 2,
+            },
+            {
+              ...tx,
+              id: "couple-private",
+              owner: "me",
+              externalId: "couple-private",
+              amount: -5000,
+              description: "Pessoal API",
+              date: "2026-11-04",
+              // ...and dropped from personal entries.
+              paidBy: 2,
+            },
+          ],
+        },
+      })
+    ).json()
+  ).state.transactions;
+  const rateio = coupleRows.find(
+      (t: { description: string }) => t.description === "Rateio API",
+    ),
+    pessoal = coupleRows.find(
+      (t: { description: string }) => t.description === "Pessoal API",
+    );
+  expect(rateio.paidBy).toBe(2);
+  expect(pessoal.paidBy).toBeUndefined();
+  expect(
+    (
+      await b.post("/api/finance", {
+        data: { action: "payers", ids: [rateio.id], paidBy: 1 },
+      })
+    ).status(),
+  ).toBe(200);
+  const payerOf = async () =>
+    (await (await b.get("/api/finance")).json()).transactions.find(
+      (t: { id: string }) => t.id === rateio.id,
+    ).paidBy;
+  expect(await payerOf()).toBe(1);
+  expect(
+    (
+      await a.post("/api/finance", {
+        data: { action: "payers", ids: [pessoal.id], paidBy: 1 },
+      })
+    ).status(),
+  ).toBe(400);
+  const settled = await b.post("/api/finance", {
+    data: {
+      action: "settlement",
+      settlement: {
+        id: "settle-api",
+        date: "2026-11-05",
+        amount: 10000,
+        from: 2,
+        note: "Pix",
+      },
+    },
+  });
+  expect(settled.status()).toBe(200);
+  expect(
+    (await (await a.get("/api/finance")).json()).settlements.some(
+      (x: { id: string }) => x.id === "settle-api",
+    ),
+  ).toBe(true);
+  expect(
+    (
+      await a.post("/api/finance", {
+        data: { action: "deleteSettlement", id: "settle-api" },
+      })
+    ).status(),
+  ).toBe(200);
+  expect(
+    ((await (await b.get("/api/finance")).json()).settlements ?? []).some(
+      (x: { id: string }) => x.id === "settle-api",
+    ),
+  ).toBe(false);
+  // Editing keeps the payer unless told otherwise; null clears it.
+  const editRateio = (paidBy?: 1 | 2 | null) =>
+    a.post("/api/finance", {
+      data: {
+        action: "edit",
+        id: rateio.id,
+        changes: {
+          description: "Rateio API",
+          amount: -20000,
+          date: "2026-11-04",
+          category: "food",
+          owner: "shared",
+          ...(paidBy === undefined ? {} : { paidBy }),
+        },
+      },
+    });
+  expect((await editRateio()).status()).toBe(200);
+  expect(await payerOf()).toBe(1);
+  expect((await editRateio(null)).status()).toBe(200);
+  expect(await payerOf()).toBeUndefined();
+  expect((await editRateio(2)).status()).toBe(200);
+  expect(await payerOf()).toBe(2);
+  for (const id of [rateio.id, pessoal.id])
+    await a.post("/api/finance", { data: { action: "delete", id } });
+  // Market indicators are public data and never require a session.
+  expect((await request.get("/api/market")).status()).toBe(200);
   expect(
     (
       await a.post("/api/finance", {

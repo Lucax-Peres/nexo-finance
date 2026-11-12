@@ -10,6 +10,16 @@ const { membership, insertTransactions, readStateWithIds, setDeleted } =
   await import("../lib/store");
 test("PostgreSQL: isolamento, deduplicação, exclusão e restauração persistentes", async () => {
   try {
+    // Owned by Better Auth in the app; the store reads members' names from it.
+    await execute(
+      'CREATE TABLE IF NOT EXISTS "user" (id TEXT PRIMARY KEY, name TEXT)',
+    );
+    await execute('INSERT INTO "user"(id,name) VALUES (?,?),(?,?)', [
+      "a",
+      "Ana Souza",
+      "b",
+      "Bruno",
+    ]);
     await execute("INSERT INTO household(id,name) VALUES (?,?)", [
       "pg-home",
       "Casa",
@@ -36,6 +46,11 @@ test("PostgreSQL: isolamento, deduplicação, exclusão e restauração persiste
     assert.equal(await insertTransactions(a, [tx]), 1);
     assert.equal(await insertTransactions(a, [tx]), 0);
     assert.equal((await readStateWithIds(b)).transactions.length, 0);
+    // Both members see each other's name (and nothing else) for the settlement screen.
+    assert.deepEqual((await readStateWithIds(b)).members, [
+      { slot: 1, name: "Ana Souza" },
+      { slot: 2, name: "Bruno" },
+    ]);
     const saved = (await readStateWithIds(a)).transactions[0];
     assert.equal(await setDeleted(b, saved.id, true), 0);
     assert.equal(await setDeleted(a, saved.id, true), 1);
