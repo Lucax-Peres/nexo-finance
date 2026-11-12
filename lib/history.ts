@@ -11,6 +11,8 @@ export function settingsOf(state: State) {
   const {
     transactions: _,
     viewerSlot: _slot,
+    // Read from the accounts at request time, not household settings.
+    members: _members,
     importProfiles: _profiles,
     notificationSettings: _notifications,
     // Private to its owner; household history entries are visible to both members.

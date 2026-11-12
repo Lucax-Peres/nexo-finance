@@ -7,7 +7,6 @@ import {
   recurringBreakdown,
   closingReport,
   forecast,
-  householdSettlement,
   monthComparison,
   transferCandidates,
 } from "@/lib/analysis";
@@ -23,7 +22,6 @@ const date = (value: number) =>
 const sections = [
   ["analysis", "Comparar e prever"],
   ["reconcile", "Conciliação"],
-  ["household", "Acertos do casal"],
   ["history", "Histórico"],
   ["backups", "Backups"],
   ["services", "Integrações"],
@@ -106,16 +104,7 @@ export default function AdvancedTools({
     report = closingReport(state, month),
     planning = state.planning ?? emptyPlanning(),
     projection = forecast(state, month, planning.expectedIncome ?? 0),
-    pairs = transferCandidates(state.transactions),
-    split = householdSettlement(state, month);
-  const shared = state.transactions.filter(
-    (t) =>
-      t.owner === "shared" &&
-      t.amount < 0 &&
-      t.date.startsWith(month) &&
-      t.kind !== "transfer" &&
-      t.kind !== "card_payment",
-  );
+    pairs = transferCandidates(state.transactions);
   async function change(
     action: Record<string, unknown>,
     update: (state: State) => State,
@@ -577,158 +566,6 @@ export default function AdvancedTools({
           </section>
         </>
       )}
-      {tab === "household" && (
-        <>
-          <section className="panel settings-card">
-            <h2>Quem pagou as despesas da casa?</h2>
-            <p>
-              A divisão usa as rendas de referência do planejamento. O membro 1{" "}
-              {state.viewerSlot === 1 ? "é você" : ""}; o membro 2{" "}
-              {state.viewerSlot === 2 ? "é você" : ""}.
-            </p>
-            <div className="advanced-stats">
-              <article>
-                <span>Total compartilhado</span>
-                <strong>{money(split.total)}</strong>
-              </article>
-              <article>
-                <span>Parte do membro 1</span>
-                <strong>{money(split.shares[0])}</strong>
-              </article>
-              <article>
-                <span>Parte do membro 2</span>
-                <strong>{money(split.shares[1])}</strong>
-              </article>
-            </div>
-            {split.unassigned > 0 ? (
-              <p className="inline-note">
-                Falta indicar quem pagou {money(split.unassigned)}. O acerto
-                definitivo será mostrado depois de atribuir todas as despesas.
-              </p>
-            ) : (
-              <p className="inline-note">
-                {split.memberOneOwes === 0
-                  ? "Contribuições equilibradas."
-                  : split.memberOneOwes > 0
-                    ? `Membro 1 deve acertar ${money(split.memberOneOwes)} com membro 2.`
-                    : `Membro 2 deve acertar ${money(-split.memberOneOwes)} com membro 1.`}
-              </p>
-            )}
-            <div className="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Despesa</th>
-                    <th>Valor</th>
-                    <th>Quem pagou</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shared.map((t) => (
-                    <tr key={t.id}>
-                      <td>{t.description}</td>
-                      <td>{money(-t.amount)}</td>
-                      <td>
-                        <select
-                          aria-label={`Quem pagou ${t.description}`}
-                          disabled={busy}
-                          value={t.paidBy ?? ""}
-                          onChange={(e) => {
-                            const paidBy = Number(e.target.value) as 1 | 2;
-                            if (paidBy)
-                              void change(
-                                { action: "payer", id: t.id, paidBy },
-                                (s) => ({
-                                  ...s,
-                                  transactions: s.transactions.map((x) =>
-                                    x.id === t.id ? { ...x, paidBy } : x,
-                                  ),
-                                }),
-                              );
-                          }}
-                        >
-                          <option value="">Não informado</option>
-                          <option value="1">Membro 1</option>
-                          <option value="2">Membro 2</option>
-                        </select>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-          <section className="panel settings-card">
-            <h2>Registrar acerto já realizado</h2>
-            <p>
-              Este registro apenas documenta o acerto entre vocês. Não movimenta
-              dinheiro nem cria receita ou despesa.
-            </p>
-            <form
-              className="tool-form"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const form = e.currentTarget,
-                  f = new FormData(form);
-                try {
-                  const amount = parseAmount(f.get("amount"));
-                  if (amount <= 0) throw Error();
-                  const settlement = {
-                    id: crypto.randomUUID(),
-                    date: String(f.get("date")),
-                    amount,
-                    from: Number(f.get("from")) as 1 | 2,
-                    note: String(f.get("note") ?? ""),
-                  };
-                  if (
-                    await change({ action: "settlement", settlement }, (s) => ({
-                      ...s,
-                      settlements: [...(s.settlements ?? []), settlement],
-                    }))
-                  )
-                    form.reset();
-                } catch {
-                  setMessage("Revise o valor e a data do acerto.");
-                }
-              }}
-            >
-              <label>
-                Quem transferiu
-                <select name="from">
-                  <option value="1">Membro 1 → membro 2</option>
-                  <option value="2">Membro 2 → membro 1</option>
-                </select>
-              </label>
-              <label>
-                Valor (R$)
-                <input name="amount" required inputMode="decimal" />
-              </label>
-              <label>
-                Data
-                <input
-                  name="date"
-                  required
-                  type="date"
-                  defaultValue={month + "-01"}
-                />
-              </label>
-              <label>
-                Observação
-                <input name="note" maxLength={160} />
-              </label>
-              <Button disabled={busy}>Registrar acerto</Button>
-            </form>
-            {(state.settlements ?? [])
-              .filter((s) => s.date.startsWith(month))
-              .map((s) => (
-                <p key={s.id}>
-                  {s.date} · membro {s.from} → membro {s.from === 1 ? 2 : 1} ·{" "}
-                  {money(s.amount)} {s.note}
-                </p>
-              ))}
-          </section>
-        </>
-      )}
       {tab === "history" && (
         <section className="panel settings-card">
           <h2>Histórico de alterações</h2>
@@ -761,6 +598,8 @@ export default function AdvancedTools({
                           restore: "Restaurado",
                           planning: "Planejamento",
                           payer: "Pagador atribuído",
+                          payers: "Pagadores atribuídos",
+                          deleteSettlement: "Acerto desfeito",
                           reconcile: "Transferência conciliada",
                           undoHistory: "Reversão",
                           backup: "Restauração",

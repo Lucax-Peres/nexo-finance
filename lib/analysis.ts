@@ -5,7 +5,8 @@ import {
   type State,
   type Transaction,
 } from "./domain";
-import { addMonths, emptyPlanning, proportionalSplit } from "./planning";
+import { addMonths, emptyPlanning } from "./planning";
+import { coupleSettlement } from "./couple";
 export function transferCandidates(rows: Transaction[]) {
   const candidates: {
     outgoing: Transaction;
@@ -150,34 +151,11 @@ export function forecast(
   });
 }
 export function householdSettlement(state: State, month: string) {
-  const rows = state.transactions.filter(
-    (t) =>
-      t.owner === "shared" &&
-      t.date.startsWith(month) &&
-      t.amount < 0 &&
-      isEconomic(t),
+  const { total, shares, paid, unassigned, memberOneOwes } = coupleSettlement(
+    state,
+    month,
   );
-  const total = Math.abs(rows.reduce((s, t) => s + t.amount, 0)),
-    shares = proportionalSplit(total, state.planning?.incomes ?? [0, 0]);
-  const paid: [number, number] = [0, 0];
-  let unassigned = 0;
-  for (const tx of rows)
-    if (tx.paidBy) paid[tx.paidBy - 1] += -tx.amount;
-    else unassigned += -tx.amount;
-  const settlements =
-    state.settlements?.filter((s) => s.date.startsWith(month)) ?? [];
-  // A transfer from member 1 to member 2 increases member 1's contribution.
-  const adjustment = settlements.reduce(
-    (sum, s) => sum + (s.from === 1 ? s.amount : -s.amount),
-    0,
-  );
-  return {
-    total,
-    shares,
-    paid,
-    unassigned,
-    memberOneOwes: shares[0] - paid[0] - adjustment,
-  };
+  return { total, shares, paid, unassigned, memberOneOwes };
 }
 export function closingReport(state: State, month: string) {
   const comparison = monthComparison(state, month);

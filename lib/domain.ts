@@ -66,6 +66,8 @@ export type State = {
     typeof import("./preferences").settlementSchema
   >[];
   viewerSlot?: number;
+  // Household members' display names, read at request time; never stored in settings.
+  members?: { slot: 1 | 2; name: string }[];
   notificationSettings?: { emailAlerts: boolean; monthlySummary: boolean };
   // Private to the viewer: stored in their own preferences, never in household settings.
   personalBudget?: import("./personal-budget").PersonalBudget;
