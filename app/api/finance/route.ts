@@ -117,7 +117,7 @@ const mutation = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("calendarPaid"),
-    kind: z.enum(["payment", "bill"]),
+    kind: z.enum(["payment", "bill", "inflow"]),
     id: z.string().max(100),
     date: dateSchema,
     paid: z.boolean(),
@@ -463,7 +463,8 @@ export async function POST(req: Request) {
             uuid: crypto.randomUUID(),
           },
         );
-        if (!result) return json({ error: "Pagamento não encontrado." }, 404);
+        if (!result)
+          return json({ error: "Item do calendário não encontrado." }, 404);
         state.planning = result.planning;
         await saveSettings(member, state, connection);
         if (result.add)

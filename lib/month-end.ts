@@ -1,5 +1,6 @@
 import { isEconomic, type State, type Transaction } from "./domain";
 import { addMonths, emptyPlanning } from "./planning";
+import { inflowsOfMonth } from "./calendar";
 
 export const daysInMonth = (month: string) => {
   const [year, m] = month.split("-").map(Number);
@@ -50,8 +51,26 @@ export function monthEndForecast(
   );
   const spent = spending(monthRows);
   const expectedIncome = planning.expectedIncome ?? 0;
+  // Income scheduled in the calendar and not received yet.
+  const inflows =
+    status === "past"
+      ? []
+      : inflowsOfMonth(planning, month)
+          .filter((i) => !i.received)
+          .map((i) => ({
+            id: i.sourceId,
+            name: i.name,
+            amount: i.amount,
+            date: i.date,
+          }))
+          .sort((a, b) => a.date.localeCompare(b.date));
+  const inflowsPending = inflows.reduce((sum, i) => sum + i.amount, 0);
+  // The monthly estimate and the scheduled entries usually describe the same
+  // money (the salary is in both), so the larger one counts, never the sum.
   const incomePending =
-    status === "past" ? 0 : Math.max(0, expectedIncome - received);
+    status === "past"
+      ? 0
+      : Math.max(0, expectedIncome - received, inflowsPending);
 
   // Calendar entries still to pay this month (late ones included: they are still owed).
   const bills =
@@ -113,6 +132,8 @@ export function monthEndForecast(
     remainingDays,
     received,
     expectedIncome,
+    inflows,
+    inflowsPending,
     incomePending,
     spent,
     bills,

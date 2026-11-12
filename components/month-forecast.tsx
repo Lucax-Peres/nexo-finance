@@ -38,7 +38,9 @@ export default function MonthForecast({
   const [editing, setEditing] = useState(false),
     [invalid, setInvalid] = useState(false);
   if (f.status === "past") return null;
-  const askIncome = editing || f.expectedIncome === 0;
+  // Entries scheduled in the calendar are enough to forecast without a monthly estimate.
+  const askIncome =
+    editing || (f.expectedIncome === 0 && f.inflows.length === 0);
   const positive = f.projected >= 0;
   const inflow = f.received + f.incomePending,
     outflow = f.spent + f.billsPending + f.variable,
@@ -146,7 +148,18 @@ export default function MonthForecast({
                 </button>
               )}
               {!askIncome && (
-                <small>de {money(f.expectedIncome)} previstos</small>
+                <small>
+                  {f.inflows.length
+                    ? f.inflows
+                        .slice(0, 3)
+                        .map((i) => `${i.name} ${dayMonth(i.date)}`)
+                        .join(" · ") +
+                      (f.inflows.length > 3 ? " …" : "") +
+                      (f.expectedIncome
+                        ? ` · renda prevista ${money(f.expectedIncome)}`
+                        : "")
+                    : `de ${money(f.expectedIncome)} previstos`}
+                </small>
               )}
             </dt>
             <dd className="pos">+{money(f.incomePending)}</dd>

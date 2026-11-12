@@ -290,6 +290,77 @@ test("API: autenticação, privacidade, persistência, deduplicação e logout r
       })
     ).status(),
   ).toBe(404);
+  // Expected income: receiving it from the calendar records a shared income both
+  // members see; unmarking removes it. Never more than its own entry.
+  const withInflow = {
+    ...scheduled,
+    inflows: [
+      {
+        id: "bonus",
+        name: "Bônus · API",
+        amount: 120000,
+        date: "2027-01-20",
+        repeat: "once",
+        received: [],
+      },
+    ],
+  };
+  expect(
+    (
+      await a.post("/api/finance", {
+        data: { action: "planning", planning: withInflow },
+      })
+    ).status(),
+  ).toBe(200);
+  expect(
+    (
+      await a.post("/api/finance", {
+        data: {
+          action: "planning",
+          planning: {
+            ...withInflow,
+            inflows: [{ ...withInflow.inflows[0], amount: 0 }],
+          },
+        },
+      })
+    ).status(),
+  ).toBe(400);
+  const receiveBonus = (paid: boolean) =>
+    a.post("/api/finance", {
+      data: {
+        action: "calendarPaid",
+        kind: "inflow",
+        id: "bonus",
+        date: "2027-01-20",
+        paid,
+        record: true,
+      },
+    });
+  expect((await receiveBonus(true)).status()).toBe(200);
+  const afterBonus = await (await b.get("/api/finance")).json();
+  const bonus = afterBonus.transactions.find((t: { externalId?: string }) =>
+    t.externalId?.startsWith("calendar:inflow:bonus:2027-01:"),
+  );
+  expect(bonus).toMatchObject({
+    description: "Bônus · API",
+    amount: 120000,
+    kind: "income",
+    owner: "shared",
+  });
+  expect(afterBonus.planning.inflows[0].received).toEqual(["2027-01"]);
+  expect((await receiveBonus(false)).status()).toBe(200);
+  expect(
+    (await (await b.get("/api/finance")).json()).transactions.some(
+      (t: { id: string }) => t.id === bonus.id,
+    ),
+  ).toBe(false);
+  expect(
+    (
+      await a.post("/api/finance", {
+        data: { action: "planning", planning: scheduled },
+      })
+    ).status(),
+  ).toBe(200);
   const personalPlan = {
     income: 650000,
     split: { needs: 60, wants: 25, savings: 15 },

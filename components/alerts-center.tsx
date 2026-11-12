@@ -34,6 +34,8 @@ const kinds = {
   payment: { label: "Pagamento agendado", icon: CalendarClock },
   bill: { label: "Conta recorrente", icon: Repeat },
   card: { label: "Fatura do cartão", icon: CreditCard },
+  // Never listed as a due item; here so every calendar kind has a label.
+  inflow: { label: "Entrada prevista", icon: CalendarClock },
 } as const;
 
 const readFlag = () => {
@@ -155,7 +157,9 @@ function DeviceNotifications({ mode }: { mode: "local" | "private" }) {
         next = needsHomeScreen() ? "home-screen" : "unsupported";
       else if (Notification.permission === "denied") next = "blocked";
       else {
-        let info: { enabled: boolean; publicKey: string; subscribed: boolean } | undefined;
+        let info:
+          | { enabled: boolean; publicKey: string; subscribed: boolean }
+          | undefined;
         const registration = await navigator.serviceWorker.getRegistration();
         const subscription = await registration?.pushManager
           ?.getSubscription()
@@ -203,7 +207,9 @@ function DeviceNotifications({ mode }: { mode: "local" | "private" }) {
         });
         if (!response.ok) throw Error();
         setStatus("push");
-        setNotice("Pronto. Você será avisado no dia e um dia antes de cada vencimento.");
+        setNotice(
+          "Pronto. Você será avisado no dia e um dia antes de cada vencimento.",
+        );
       } else {
         setStatus("open-only");
         setNotice("Avisos ativados enquanto o app estiver aberto.");
@@ -279,11 +285,18 @@ function DeviceNotifications({ mode }: { mode: "local" | "private" }) {
           <p>{text[status]}</p>
         </div>
       </div>
-      {!["checking", "unsupported", "home-screen", "blocked"].includes(status) && (
+      {!["checking", "unsupported", "home-screen", "blocked"].includes(
+        status,
+      ) && (
         <div className="alerts-device-actions">
           {on ? (
             <>
-              <Button variant="outline" size="sm" disabled={busy} onClick={disable}>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={disable}
+              >
                 Desativar
               </Button>
               <Button variant="ghost" size="sm" onClick={test}>
@@ -347,10 +360,26 @@ export default function AlertsCenter({
   const dues = upcomingDues(state, today),
     budget = budgetAlerts(state, today),
     groups = [
-      { id: "overdue", title: "Vencidos", items: dues.filter((d) => d.daysLeft < 0) },
-      { id: "today", title: "Hoje", items: dues.filter((d) => d.daysLeft === 0) },
-      { id: "tomorrow", title: "Amanhã", items: dues.filter((d) => d.daysLeft === 1) },
-      { id: "week", title: "Próximos 7 dias", items: dues.filter((d) => d.daysLeft > 1) },
+      {
+        id: "overdue",
+        title: "Vencidos",
+        items: dues.filter((d) => d.daysLeft < 0),
+      },
+      {
+        id: "today",
+        title: "Hoje",
+        items: dues.filter((d) => d.daysLeft === 0),
+      },
+      {
+        id: "tomorrow",
+        title: "Amanhã",
+        items: dues.filter((d) => d.daysLeft === 1),
+      },
+      {
+        id: "week",
+        title: "Próximos 7 dias",
+        items: dues.filter((d) => d.daysLeft > 1),
+      },
     ].filter((g) => g.items.length);
   return (
     <div className="alerts-center">
@@ -373,8 +402,8 @@ export default function AlertsCenter({
         ))
       ) : (
         <p className="alerts-empty">
-          Nenhum vencimento nos próximos 7 dias. Marque pagamentos no
-          Calendário para ser lembrado.
+          Nenhum vencimento nos próximos 7 dias. Marque pagamentos no Calendário
+          para ser lembrado.
         </p>
       )}
       {budget.length > 0 && (

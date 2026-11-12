@@ -2,7 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { emptyState, type Transaction } from "../lib/domain";
 import { emptyPlanning, planningSchema } from "../lib/planning";
-import { calendarEntries, dueDate, paymentStatus } from "../lib/calendar";
+import {
+  calendarEntries,
+  dueDate,
+  inflowsOfMonth,
+  paymentStatus,
+  setCalendarPaid,
+} from "../lib/calendar";
 import { financialAlerts } from "../lib/alerts";
 
 const state = () => {
@@ -253,4 +259,113 @@ test("conta recorrente paga no mês lança a despesa ligada à conta", async () 
   assert.equal(result.add!.date, "2027-02-28");
   assert.equal(result.add!.recurringBillId, "luz");
   assert.equal(result.add!.externalId, "calendar:bill:luz:2027-02:u");
+});
+
+test("entradas previstas: única só no seu mês, mensal a partir do primeiro mês", () => {
+  const s = state();
+  s.planning!.inflows = [
+    {
+      id: "freela",
+      name: "Freela",
+      amount: 150000,
+      date: "2026-11-20",
+      repeat: "once",
+      received: [],
+    },
+    {
+      id: "salario",
+      name: "Salário",
+      amount: 600000,
+      date: "2026-10-31",
+      repeat: "monthly",
+      received: ["2026-10"],
+    },
+  ];
+  assert.deepEqual(inflowsOfMonth(s.planning!, "2026-09"), []);
+  const nov = calendarEntries(s, "2026-11", "2026-11-25").filter(
+    (e) => e.kind === "inflow",
+  );
+  assert.deepEqual(
+    nov.map((e) => [e.name, e.date, e.status]),
+    [
+      ["Freela", "2026-11-20", "overdue"],
+      ["Salário", "2026-11-30", "upcoming"],
+    ],
+  );
+  const oct = calendarEntries(s, "2026-10", "2026-11-25").filter(
+    (e) => e.kind === "inflow",
+  );
+  assert.deepEqual(
+    oct.map((e) => [e.name, e.status]),
+    [["Salário", "paid"]],
+  );
+  // Money coming in never becomes a due-date alert.
+  assert.ok(
+    financialAlerts(s, "2026-11-25").every(
+      (a) => !/Freela|Salário/.test(a.text),
+    ),
+  );
+});
+
+test("receber pelo calendário lança a receita; desmarcar remove; só marcar não lança", () => {
+  const s = state();
+  s.rules = [];
+  s.planning!.inflows = [
+    {
+      id: "salario",
+      name: "Salário",
+      amount: 600000,
+      date: "2026-10-05",
+      repeat: "monthly",
+      received: [],
+    },
+  ];
+  const options = { record: true, today: "2026-11-03", id: "tx", uuid: "u" };
+  const item = {
+    kind: "inflow" as const,
+    sourceId: "salario",
+    date: "2026-11-05",
+  };
+  const received = setCalendarPaid(s, item, true, options)!;
+  assert.deepEqual(received.planning.inflows![0].received, ["2026-11"]);
+  // Received early: dated today, positive, in "Rendimentos".
+  assert.deepEqual(
+    {
+      date: received.add!.date,
+      amount: received.add!.amount,
+      kind: received.add!.kind,
+      category: received.add!.category,
+      owner: received.add!.owner,
+    },
+    {
+      date: "2026-11-03",
+      amount: 600000,
+      kind: "income",
+      category: "income",
+      owner: "shared",
+    },
+  );
+  assert.ok(
+    received.add!.externalId!.startsWith("calendar:inflow:salario:2026-11:"),
+  );
+  s.planning = received.planning;
+  s.transactions = [received.add!];
+  const undone = setCalendarPaid(s, item, false, options)!;
+  assert.deepEqual(undone.remove, ["tx"]);
+  assert.deepEqual(undone.planning.inflows![0].received, []);
+  const onlyMark = setCalendarPaid({ ...s, transactions: [] }, item, true, {
+    ...options,
+    record: false,
+  })!;
+  assert.equal(onlyMark.add, undefined);
+  assert.equal(
+    setCalendarPaid(s, { ...item, sourceId: "nao-existe" }, true, options),
+    null,
+  );
+  // A one-off entry outside its month cannot be marked.
+  s.planning!.inflows![0].repeat = "once";
+  assert.equal(
+    setCalendarPaid(s, { ...item, date: "2026-12-05" }, true, options),
+    null,
+  );
 });

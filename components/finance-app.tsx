@@ -94,7 +94,7 @@ import {
 import { authClient } from "@/lib/auth-client";
 import { financialAlerts } from "@/lib/alerts";
 import { upcomingDues } from "@/lib/reminders";
-import { setCalendarPaid } from "@/lib/calendar";
+import { setCalendarPaid, type MarkableKind } from "@/lib/calendar";
 import {
   defaultSort,
   emptyFilters,
@@ -1871,7 +1871,7 @@ export default function FinanceApp({
                             : page === "insights"
                               ? "Sugestões calculadas a partir dos lançamentos visíveis no período."
                               : page === "calendar"
-                                ? "Marque pagamentos futuros e acompanhe as contas e faturas da casa."
+                                ? "Marque pagamentos e entradas futuras e acompanhe as contas e faturas da casa."
                                 : page === "couple"
                                   ? "Veja quem pagou cada despesa compartilhada e quanto falta acertar entre vocês."
                                   : page === "invest"
@@ -1943,7 +1943,7 @@ export default function FinanceApp({
                     {page === "planning"
                       ? "Planejamento da casa e faturas visíveis"
                       : page === "calendar"
-                        ? "Pagamentos da casa"
+                        ? "Pagamentos e entradas da casa"
                         : page === "workspace"
                           ? "Análises dos lançamentos visíveis"
                           : page === "couple"
@@ -3444,7 +3444,7 @@ export default function FinanceApp({
                       const result = setCalendarPaid(
                         s,
                         {
-                          kind: entry.kind as "payment" | "bill",
+                          kind: entry.kind as MarkableKind,
                           sourceId: entry.sourceId,
                           date: entry.date,
                         },
