@@ -600,6 +600,7 @@ export default function AdvancedTools({
                           payer: "Pagador atribuído",
                           payers: "Pagadores atribuídos",
                           deleteSettlement: "Acerto desfeito",
+                          removeBill: "Conta recorrente removida",
                           reconcile: "Transferência conciliada",
                           undoHistory: "Reversão",
                           backup: "Restauração",

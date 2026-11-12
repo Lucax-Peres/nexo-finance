@@ -25,6 +25,9 @@ export const planningSchema = z.object({
         paidMonths: z
           .array(z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/))
           .max(1200),
+        // Optional for bills saved before: they count as fixed bills with no category.
+        type: z.enum(["subscription", "bill"]).optional(),
+        category: z.string().max(80).optional(),
       }),
     )
     .max(100),

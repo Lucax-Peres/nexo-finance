@@ -239,7 +239,11 @@ export function setCalendarPaid(
   );
   if (!paid) return { planning: next, remove: recorded.map((t) => t.id) };
   if (!options.record || recorded.length) return { planning: next, remove: [] };
-  const suggested = classify(source.name, state.rules),
+  // A bill's own category wins; otherwise the rules decide.
+  const suggested =
+      bill?.category && state.categories.some((c) => c.id === bill.category)
+        ? bill.category
+        : classify(source.name, state.rules),
     category = state.categories.some((c) => c.id === suggested)
       ? suggested
       : (state.categories.find((c) => c.id === "other") ??

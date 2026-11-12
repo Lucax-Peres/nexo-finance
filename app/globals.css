@@ -7549,3 +7549,338 @@ th:hover .th-idle,
 .calendar-entry.inflow.overdue {
   border-left-color: #f8b86c;
 }
+
+/* =====================================================================
+   Contas e assinaturas (recorrentes).
+   ===================================================================== */
+.recurring-page {
+  display: grid;
+  gap: 20px;
+}
+.recurring-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.recurring-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid #213147;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #111f31, #0e1928);
+}
+.recurring-stat.main {
+  border-color: #2f6f69;
+  background:
+    radial-gradient(ellipse at 0% 0%, #1b4a4555, transparent 70%),
+    linear-gradient(180deg, #112a2c, #0e1928);
+}
+.recurring-stat span {
+  color: #7f91aa;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+.recurring-stat strong {
+  color: #e3ecf8;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.4px;
+  font-variant-numeric: tabular-nums;
+}
+.recurring-stat.main strong {
+  color: var(--cyan);
+}
+.recurring-stat small {
+  color: #6e829f;
+  font-size: 12px;
+}
+.recurring-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.recurring-lists,
+.recurring-side {
+  display: grid;
+  gap: 20px;
+}
+.recurring-list .panel-heading h2,
+.recurring-add .panel-heading h2,
+.recurring-suggest .panel-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.recurring-list .count-badge {
+  margin: 0;
+}
+.recurring-list ul,
+.recurring-suggest ul {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.recurring-item {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 22px;
+  border-top: 1px solid #1b293b;
+}
+.recurring-item.editing {
+  display: block;
+  background: #0f1a2a;
+}
+.recurring-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.recurring-name,
+.recurring-amount {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.recurring-name strong {
+  overflow: hidden;
+  color: #dbe7f5;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recurring-name small {
+  color: #6e829f;
+  font-size: 12px;
+}
+.recurring-amount {
+  align-items: flex-end;
+  text-align: right;
+}
+.recurring-amount strong {
+  color: #dbe7f5;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.recurring-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #8ea1bb;
+  font-size: 11px;
+  font-weight: 600;
+}
+.recurring-status.paid {
+  color: #6fe0bd;
+}
+.recurring-status.today {
+  color: #f5c98a;
+}
+.recurring-status.overdue {
+  color: #f7a1b2;
+}
+.recurring-item.paid .recurring-name strong {
+  color: #9fb0c6;
+}
+.recurring-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.recurring-edit {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #2a3b52;
+  border-radius: 8px;
+  background: #0e1928;
+  color: #9fb0c6;
+}
+.recurring-edit:hover {
+  border-color: #43576d;
+  color: #fff;
+}
+.recurring-edit-form {
+  display: grid;
+  gap: 12px;
+}
+.recurring-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.recurring-fields.wide {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 72px minmax(
+      0,
+      1fr
+    ) minmax(0, 1fr);
+}
+.recurring-fields input,
+.recurring-fields select,
+.recurring-add input,
+.recurring-add select {
+  min-height: 40px;
+  padding: 8px 12px;
+}
+.recurring-edit-actions {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  gap: 8px;
+}
+.recurring-add form {
+  display: grid;
+  gap: 12px;
+  padding: 16px 22px 22px;
+}
+.recurring-add form > .btn {
+  justify-self: start;
+}
+.recurring-type {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid #2a3b52;
+  border-radius: 10px;
+  background: #0e1928;
+}
+.recurring-type button {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: #8ea1bb;
+  font-size: 13px;
+  font-weight: 600;
+}
+.recurring-type button[aria-checked="true"] {
+  background: #123a36;
+  color: #e3fffb;
+  box-shadow: inset 0 0 0 1px #2f6f69;
+}
+.recurring-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.recurring-presets button {
+  padding: 5px 11px;
+  border: 1px solid #2a3b52;
+  border-radius: 20px;
+  background: #111d2e;
+  color: #b7c5d8;
+  font-size: 12px;
+}
+.recurring-presets button:hover {
+  border-color: #43576d;
+  color: #fff;
+}
+.recurring-presets button.selected {
+  border-color: var(--cyan);
+  background: #123a36;
+  color: #e3fffb;
+}
+.recurring-error {
+  margin: 0;
+  color: #f7a1b2;
+  font-size: 13px;
+}
+.recurring-suggest li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 22px;
+  border-top: 1px solid #1b293b;
+}
+.recurring-suggest li div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.recurring-suggest strong {
+  overflow: hidden;
+  color: #dbe7f5;
+  font-size: 13px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recurring-suggest small {
+  color: #6e829f;
+  font-size: 12px;
+}
+.recurring-suggest ul {
+  padding-bottom: 8px;
+}
+.recurring-note {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  color: #6e829f;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.recurring-note svg {
+  margin-top: 2px;
+}
+@media (max-width: 1100px) {
+  .recurring-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .recurring-fields.wide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 960px) {
+  .recurring-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .recurring-stats {
+    gap: 8px;
+  }
+  .recurring-stat {
+    padding: 12px;
+  }
+  .recurring-stat strong {
+    font-size: 18px;
+  }
+  .recurring-item {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    padding: 12px 16px;
+  }
+  .recurring-icon {
+    width: 34px;
+    height: 34px;
+  }
+  .recurring-actions {
+    grid-column: 2 / -1;
+    justify-content: flex-end;
+  }
+  .recurring-add form {
+    padding: 14px 16px 18px;
+  }
+  .recurring-suggest li {
+    padding: 10px 16px;
+  }
+  .recurring-edit-actions {
+    grid-template-columns: auto 1fr auto auto;
+  }
+}

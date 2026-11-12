@@ -60,12 +60,12 @@ import {
   Info,
   RotateCcw,
   LoaderCircle,
-  CreditCard,
   PiggyBank,
   BellRing,
   Trash2,
   Zap,
   SlidersHorizontal,
+  Repeat,
   HeartHandshake,
   Landmark,
   ArrowUpDown,
@@ -125,7 +125,7 @@ import { emptyPlanning } from "@/lib/planning";
 import MobileTools from "./mobile-tools";
 import { categorySuggestion } from "@/lib/analysis";
 import { profileHeader, type ImportProfile } from "@/lib/preferences";
-import PlanningTools from "./planning-tools";
+import RecurringPage from "./recurring-page";
 import CalendarTools from "./calendar-tools";
 import PersonalBudgetView from "./personal-budget";
 import UserPanel, { Avatar } from "./user-panel";
@@ -148,7 +148,7 @@ const nav = [
   { id: "overview", label: "Visão geral", icon: LayoutDashboard },
   { id: "transactions", label: "Transações", icon: ArrowLeftRight },
   { id: "import", label: "Importar extrato", icon: Upload },
-  { id: "planning", label: "Planejamento e cartões", icon: CreditCard },
+  { id: "planning", label: "Contas e assinaturas", icon: Repeat },
   { id: "calendar", label: "Calendário", icon: CalendarDays },
   { id: "budgets", label: "Orçamento pessoal", icon: PiggyBank },
   { id: "couple", label: "Acerto do casal", icon: HeartHandshake },
@@ -471,6 +471,8 @@ export default function FinanceApp({
         ...new Set([
           ...state.transactions.map((t) => t.date.slice(0, 7)),
           month,
+          // Always reachable, even before anything is recorded in it.
+          currentMonth(),
         ]),
       ]
         .sort()
@@ -730,6 +732,50 @@ export default function FinanceApp({
       : t.amount > 0
         ? "income"
         : "expense";
+  /** "Pagar e lançar" (or "Receber e lançar") from the calendar or the recurring list. */
+  const markCalendarPaid = (
+    entry: { kind: string; sourceId: string; date: string },
+    paid: boolean,
+    record: boolean,
+  ) => {
+    const options = {
+      record,
+      today: currentDate(),
+      id: crypto.randomUUID(),
+      uuid: crypto.randomUUID(),
+    };
+    return mutate(
+      {
+        action: "calendarPaid",
+        kind: entry.kind,
+        id: entry.sourceId,
+        date: entry.date,
+        paid,
+        record,
+      },
+      (s) => {
+        const result = setCalendarPaid(
+          s,
+          {
+            kind: entry.kind as MarkableKind,
+            sourceId: entry.sourceId,
+            date: entry.date,
+          },
+          paid,
+          options,
+        );
+        if (!result) return s;
+        return {
+          ...s,
+          planning: result.planning,
+          transactions: [
+            ...s.transactions.filter((t) => !result.remove.includes(t.id)),
+            ...(result.add ? [result.add] : []),
+          ],
+        };
+      },
+    );
+  };
   const openEdit = (t: Transaction) => {
     if (suppressClick.current) return;
     setEditing(t);
@@ -1842,7 +1888,7 @@ export default function FinanceApp({
                   ) : page === "categories" ? (
                     "Organize do seu jeito."
                   ) : page === "planning" ? (
-                    "Planejamento e cartões"
+                    "O que se repete, sob controle."
                   ) : page === "calendar" ? (
                     "Cada vencimento no seu tempo."
                   ) : page === "workspace" ? (
@@ -1876,7 +1922,9 @@ export default function FinanceApp({
                                   ? "Veja quem pagou cada despesa compartilhada e quanto falta acertar entre vocês."
                                   : page === "invest"
                                     ? "Indicadores do Banco Central e simuladores para comparar aplicações de renda fixa."
-                                    : "Privacidade, segurança e clareza em cada detalhe."}
+                                    : page === "planning"
+                                      ? "Assinaturas e contas fixas da casa, com o total do mês e do ano."
+                                      : "Privacidade, segurança e clareza em cada detalhe."}
                 </p>
               </div>
               <div
@@ -1941,7 +1989,7 @@ export default function FinanceApp({
                 ) : (
                   <span className="muted">
                     {page === "planning"
-                      ? "Planejamento da casa e faturas visíveis"
+                      ? "Contas e assinaturas da casa"
                       : page === "calendar"
                         ? "Pagamentos e entradas da casa"
                         : page === "workspace"
@@ -3396,21 +3444,28 @@ export default function FinanceApp({
               </>
             )}
             {page === "planning" && (
-              <PlanningTools
+              <RecurringPage
                 state={state}
                 month={month}
+                today={currentDate()}
+                busy={busy}
                 save={(planning) =>
                   mutate({ action: "planning", planning }, (s) => ({
                     ...s,
                     planning,
                   }))
                 }
-                add={(transactions) =>
-                  mutate({ action: "transactions", transactions }, (s) => ({
+                removeBill={(id) =>
+                  mutate({ action: "removeBill", id }, (s) => ({
                     ...s,
-                    transactions: [...s.transactions, ...transactions],
+                    planning: s.planning && {
+                      ...s.planning,
+                      bills: s.planning.bills.filter((b) => b.id !== id),
+                    },
                   }))
                 }
+                markPaid={markCalendarPaid}
+                notify={setToast}
               />
             )}
             {page === "calendar" && (
@@ -3424,47 +3479,7 @@ export default function FinanceApp({
                     planning,
                   }))
                 }
-                markPaid={(entry, paid, record) => {
-                  const options = {
-                    record,
-                    today: currentDate(),
-                    id: crypto.randomUUID(),
-                    uuid: crypto.randomUUID(),
-                  };
-                  return mutate(
-                    {
-                      action: "calendarPaid",
-                      kind: entry.kind,
-                      id: entry.sourceId,
-                      date: entry.date,
-                      paid,
-                      record,
-                    },
-                    (s) => {
-                      const result = setCalendarPaid(
-                        s,
-                        {
-                          kind: entry.kind as MarkableKind,
-                          sourceId: entry.sourceId,
-                          date: entry.date,
-                        },
-                        paid,
-                        options,
-                      );
-                      if (!result) return s;
-                      return {
-                        ...s,
-                        planning: result.planning,
-                        transactions: [
-                          ...s.transactions.filter(
-                            (t) => !result.remove.includes(t.id),
-                          ),
-                          ...(result.add ? [result.add] : []),
-                        ],
-                      };
-                    },
-                  );
-                }}
+                markPaid={markCalendarPaid}
               />
             )}
             {page === "workspace" && (

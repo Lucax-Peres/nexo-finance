@@ -59,6 +59,7 @@ const mutation = z.discriminatedUnion("action", [
     action: z.literal("deleteSettlement"),
     id: z.string().max(100),
   }),
+  z.object({ action: z.literal("removeBill"), id: z.string().max(100) }),
   z.object({
     action: z.literal("payers"),
     ids: z.array(z.string().max(100)).min(1).max(2000),
@@ -239,6 +240,17 @@ export async function POST(req: Request) {
         if (!state.settlements?.some((s) => s.id === body.id))
           return json({ error: "Acerto não encontrado." }, 404);
         state.settlements = state.settlements.filter((s) => s.id !== body.id);
+        await saveSettings(member, state, connection);
+      } else if (body.action === "removeBill") {
+        // Saving the planning keeps bills it does not list (another member's
+        // entries may point to them), so removing one is its own action.
+        // Entries already linked keep their link; it just stops matching.
+        if (!state.planning?.bills.some((b) => b.id === body.id))
+          return json({ error: "Conta recorrente não encontrada." }, 404);
+        state.planning = {
+          ...state.planning,
+          bills: state.planning.bills.filter((b) => b.id !== body.id),
+        };
         await saveSettings(member, state, connection);
       } else if (body.action === "payers") {
         const targets = state.transactions.filter(

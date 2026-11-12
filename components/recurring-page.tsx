@@ -1,0 +1,655 @@
+"use client";
+import { useState, type FormEvent } from "react";
+import {
+  CalendarClock,
+  Check,
+  Pencil,
+  Plus,
+  Repeat,
+  Sparkles,
+  Trash2,
+  Tv,
+  X,
+} from "lucide-react";
+import { Button, cn } from "./ui/button";
+import type { State } from "@/lib/domain";
+import { emptyPlanning, type Planning } from "@/lib/planning";
+import type { CalendarStatus } from "@/lib/calendar";
+import {
+  presets,
+  recurringItems,
+  recurringSuggestions,
+  recurringSummary,
+  type Bill,
+  type RecurringType,
+} from "@/lib/recurring";
+import { parseReais } from "@/lib/transaction-filters";
+
+const money = (n: number) =>
+  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
+    (n || 0) / 100,
+  );
+const reais = (cents: number) =>
+  (cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+const statusText: Record<CalendarStatus, string> = {
+  paid: "Paga",
+  overdue: "Vencida",
+  today: "Vence hoje",
+  upcoming: "A vencer",
+};
+const typeText: Record<RecurringType, { title: string; empty: string }> = {
+  subscription: {
+    title: "Assinaturas",
+    empty: "Streaming, música, nuvem, academia… o que é cobrado todo mês.",
+  },
+  bill: {
+    title: "Contas fixas",
+    empty: "Aluguel, condomínio, luz, água, internet…",
+  },
+};
+
+type Draft = {
+  type: RecurringType;
+  name: string;
+  amount: string;
+  day: string;
+  category: string;
+};
+const blank = (type: RecurringType): Draft => ({
+  type,
+  name: "",
+  amount: "",
+  day: "",
+  category: type === "subscription" ? "leisure" : "home",
+});
+
+export default function RecurringPage({
+  state,
+  month,
+  today,
+  busy,
+  save,
+  removeBill,
+  markPaid,
+  notify,
+}: {
+  state: State;
+  month: string;
+  today: string;
+  busy: boolean;
+  save: (planning: Planning) => Promise<boolean>;
+  removeBill: (id: string) => Promise<boolean>;
+  markPaid: (
+    item: { kind: "bill"; sourceId: string; date: string },
+    paid: boolean,
+    record: boolean,
+  ) => Promise<boolean>;
+  notify: (text: string) => void;
+}) {
+  const planning = state.planning ?? emptyPlanning();
+  const items = recurringItems(planning, month, today),
+    summary = recurringSummary(planning, month, today),
+    suggestions = recurringSuggestions(state);
+  const categories = state.categories.filter((c) => c.id !== "income");
+  const [draft, setDraft] = useState<Draft>(blank("subscription")),
+    [editing, setEditing] = useState<string | null>(null),
+    [error, setError] = useState("");
+
+  /** A valid bill from the form fields, or an error message. */
+  function read(form: Draft): Omit<Bill, "id" | "paidMonths"> | string {
+    const name = form.name.trim(),
+      amount = parseReais(form.amount),
+      day = Number(form.day);
+    if (!name) return "Informe o nome.";
+    if (!amount) return "Informe o valor mensal.";
+    if (!Number.isInteger(day) || day < 1 || day > 31)
+      return "Informe o dia da cobrança (1 a 31).";
+    return {
+      name,
+      amount,
+      day,
+      type: form.type,
+      ...(categories.some((c) => c.id === form.category)
+        ? { category: form.category }
+        : {}),
+    };
+  }
+
+  async function add(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const bill = read(draft);
+    if (typeof bill === "string") {
+      setError(bill);
+      return;
+    }
+    setError("");
+    if (
+      await save({
+        ...planning,
+        bills: [
+          ...planning.bills,
+          { id: crypto.randomUUID(), paidMonths: [], ...bill },
+        ],
+      })
+    ) {
+      notify(`Recorrente adicionada: ${bill.name}.`);
+      setDraft(blank(draft.type));
+    }
+  }
+
+  return (
+    <div className="recurring-page">
+      <section className="recurring-stats" aria-label="Resumo das recorrentes">
+        <article className="recurring-stat main">
+          <span>Por mês</span>
+          <strong>{money(summary.monthly)}</strong>
+          <small>
+            {summary.count}{" "}
+            {summary.count === 1 ? "item recorrente" : "itens recorrentes"}
+          </small>
+        </article>
+        <article className="recurring-stat">
+          <span>Por ano</span>
+          <strong>{money(summary.yearly)}</strong>
+          <small>Se nada mudar em 12 meses</small>
+        </article>
+        <article className="recurring-stat">
+          <span>Assinaturas</span>
+          <strong>{money(summary.subscriptions.total)}</strong>
+          <small>
+            {summary.subscriptions.count}{" "}
+            {summary.subscriptions.count === 1 ? "assinatura" : "assinaturas"}
+          </small>
+        </article>
+        <article className="recurring-stat">
+          <span>Pagas neste mês</span>
+          <strong>
+            {summary.paid.count} de {summary.count}
+          </strong>
+          <small>{money(summary.paid.total)} já pagos</small>
+        </article>
+      </section>
+
+      <div className="recurring-grid">
+        <div className="recurring-lists">
+          {(["subscription", "bill"] as RecurringType[]).map((type) => {
+            const list = items.filter((b) => b.type === type);
+            return (
+              <section
+                key={type}
+                className="panel recurring-list"
+                aria-labelledby={`recurring-${type}`}
+              >
+                <div className="panel-heading">
+                  <div>
+                    <h2 id={`recurring-${type}`}>
+                      {type === "subscription" ? (
+                        <Tv size={16} />
+                      ) : (
+                        <Repeat size={16} />
+                      )}
+                      {typeText[type].title}
+                      <span className="count-badge">{list.length}</span>
+                    </h2>
+                    <p>
+                      {list.length
+                        ? `${money(list.reduce((s, b) => s + b.amount, 0))} por mês`
+                        : typeText[type].empty}
+                    </p>
+                  </div>
+                </div>
+                {list.length > 0 && (
+                  <ul>
+                    {list.map((b) => {
+                      const category = state.categories.find(
+                        (c) => c.id === b.category,
+                      );
+                      if (editing === b.id)
+                        return (
+                          <li key={b.id} className="recurring-item editing">
+                            <EditForm
+                              bill={b}
+                              categories={categories}
+                              busy={busy}
+                              read={read}
+                              onCancel={() => setEditing(null)}
+                              onSave={async (next) => {
+                                if (
+                                  await save({
+                                    ...planning,
+                                    bills: planning.bills.map((x) =>
+                                      x.id === b.id ? { ...x, ...next } : x,
+                                    ),
+                                  })
+                                ) {
+                                  setEditing(null);
+                                  notify("Recorrente atualizada.");
+                                }
+                              }}
+                              onRemove={async () => {
+                                if (
+                                  !window.confirm(
+                                    `Remover "${b.name}" das recorrentes? Os lançamentos já feitos continuam em Transações.`,
+                                  )
+                                )
+                                  return;
+                                if (await removeBill(b.id)) {
+                                  setEditing(null);
+                                  notify(`Recorrente removida: ${b.name}.`);
+                                }
+                              }}
+                            />
+                          </li>
+                        );
+                      return (
+                        <li
+                          key={b.id}
+                          className={cn("recurring-item", b.status)}
+                        >
+                          <span
+                            className="recurring-icon"
+                            style={{
+                              color: category?.color ?? "#9fb0c6",
+                              background: `${category?.color ?? "#8899aa"}1f`,
+                            }}
+                            aria-hidden="true"
+                          >
+                            {b.name.trim()[0]?.toUpperCase()}
+                          </span>
+                          <div className="recurring-name">
+                            <strong>{b.name}</strong>
+                            <small>
+                              Todo dia {b.day}
+                              {category ? ` · ${category.name}` : ""}
+                            </small>
+                          </div>
+                          <div className="recurring-amount">
+                            <strong>{money(b.amount)}</strong>
+                            <small className={cn("recurring-status", b.status)}>
+                              {b.status === "paid" && <Check size={12} />}
+                              {statusText[b.status]}
+                            </small>
+                          </div>
+                          <div className="recurring-actions">
+                            {b.status === "paid" ? (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                disabled={busy}
+                                onClick={async () => {
+                                  if (
+                                    await markPaid(
+                                      {
+                                        kind: "bill",
+                                        sourceId: b.id,
+                                        date: b.date,
+                                      },
+                                      false,
+                                      true,
+                                    )
+                                  )
+                                    notify(
+                                      "Pagamento desmarcado. A despesa que ele lançou foi removida.",
+                                    );
+                                }}
+                              >
+                                Desmarcar
+                              </Button>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={busy}
+                                title="Marca como paga neste mês e lança a despesa em Transações"
+                                onClick={async () => {
+                                  if (
+                                    await markPaid(
+                                      {
+                                        kind: "bill",
+                                        sourceId: b.id,
+                                        date: b.date,
+                                      },
+                                      true,
+                                      true,
+                                    )
+                                  )
+                                    notify(
+                                      `Pagamento lançado em Transações: ${b.name}.`,
+                                    );
+                                }}
+                              >
+                                Pagar e lançar
+                              </Button>
+                            )}
+                            <button
+                              type="button"
+                              className="recurring-edit"
+                              aria-label={`Editar ${b.name}`}
+                              disabled={busy}
+                              onClick={() => setEditing(b.id)}
+                            >
+                              <Pencil size={14} />
+                            </button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+            );
+          })}
+        </div>
+
+        <div className="recurring-side">
+          <section className="panel recurring-add">
+            <div className="panel-heading">
+              <div>
+                <h2>
+                  <Plus size={16} /> Adicionar recorrente
+                </h2>
+                <p>Aparece no Calendário todo mês, no dia da cobrança.</p>
+              </div>
+            </div>
+            <form onSubmit={add}>
+              <div
+                className="recurring-type"
+                role="radiogroup"
+                aria-label="Tipo de recorrente"
+              >
+                {(["subscription", "bill"] as RecurringType[]).map((type) => (
+                  <button
+                    key={type}
+                    type="button"
+                    role="radio"
+                    aria-checked={draft.type === type}
+                    onClick={() =>
+                      setDraft((d) =>
+                        d.type === type
+                          ? d
+                          : { ...blank(type), amount: d.amount },
+                      )
+                    }
+                  >
+                    {type === "subscription" ? "Assinatura" : "Conta fixa"}
+                  </button>
+                ))}
+              </div>
+              <div
+                className="recurring-presets"
+                role="group"
+                aria-label="Sugestões rápidas"
+              >
+                {presets[draft.type]
+                  .filter(
+                    (p) =>
+                      !planning.bills.some(
+                        (b) => b.name.toLowerCase() === p.name.toLowerCase(),
+                      ),
+                  )
+                  .map((p) => (
+                    <button
+                      key={p.name}
+                      type="button"
+                      className={cn(draft.name === p.name && "selected")}
+                      onClick={() =>
+                        setDraft((d) => ({
+                          ...d,
+                          name: p.name,
+                          category: p.category,
+                        }))
+                      }
+                    >
+                      {p.name}
+                    </button>
+                  ))}
+              </div>
+              <label>
+                Nome
+                <input
+                  value={draft.name}
+                  maxLength={80}
+                  placeholder={
+                    draft.type === "subscription"
+                      ? "Ex.: Netflix"
+                      : "Ex.: Aluguel"
+                  }
+                  onChange={(e) =>
+                    setDraft((d) => ({ ...d, name: e.target.value }))
+                  }
+                />
+              </label>
+              <div className="recurring-fields">
+                <label>
+                  Valor por mês (R$)
+                  <input
+                    value={draft.amount}
+                    inputMode="decimal"
+                    placeholder="0,00"
+                    onChange={(e) =>
+                      setDraft((d) => ({ ...d, amount: e.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  Dia da cobrança
+                  <input
+                    value={draft.day}
+                    inputMode="numeric"
+                    placeholder="1 a 31"
+                    onChange={(e) =>
+                      setDraft((d) => ({ ...d, day: e.target.value }))
+                    }
+                  />
+                </label>
+              </div>
+              <label>
+                Categoria
+                <select
+                  value={draft.category}
+                  onChange={(e) =>
+                    setDraft((d) => ({ ...d, category: e.target.value }))
+                  }
+                >
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {error && (
+                <p className="recurring-error" role="alert">
+                  {error}
+                </p>
+              )}
+              <Button disabled={busy}>
+                <Plus size={15} />
+                Adicionar{" "}
+                {draft.type === "subscription" ? "assinatura" : "conta"}
+              </Button>
+            </form>
+          </section>
+
+          {suggestions.length > 0 && (
+            <section className="panel recurring-suggest">
+              <div className="panel-heading">
+                <div>
+                  <h2>
+                    <Sparkles size={16} /> Encontradas nos lançamentos
+                  </h2>
+                  <p>Gastos que se repetem há 3 meses ou mais.</p>
+                </div>
+              </div>
+              <ul>
+                {suggestions.map((s) => (
+                  <li key={s.name}>
+                    <div>
+                      <strong>{s.name}</strong>
+                      <small>
+                        {money(s.amount)} · dia {s.day} · {s.months} meses
+                      </small>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => {
+                        setDraft({
+                          type: "subscription",
+                          name: s.name,
+                          amount: reais(s.amount),
+                          day: String(s.day),
+                          category: categories.some((c) => c.id === s.category)
+                            ? s.category
+                            : "leisure",
+                        });
+                        setError("");
+                        document
+                          .querySelector(".recurring-add")
+                          ?.scrollIntoView({
+                            behavior: "smooth",
+                            block: "start",
+                          });
+                      }}
+                    >
+                      Usar
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <p className="recurring-note">
+            <CalendarClock size={14} />
+            &ldquo;Pagar e lançar&rdquo; marca como paga no mês e registra a
+            despesa compartilhada em Transações, como no Calendário.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EditForm({
+  bill,
+  categories,
+  busy,
+  read,
+  onSave,
+  onCancel,
+  onRemove,
+}: {
+  bill: Bill;
+  categories: State["categories"];
+  busy: boolean;
+  read: (form: Draft) => Omit<Bill, "id" | "paidMonths"> | string;
+  onSave: (next: Omit<Bill, "id" | "paidMonths">) => Promise<void>;
+  onCancel: () => void;
+  onRemove: () => Promise<void>;
+}) {
+  const [form, setForm] = useState<Draft>({
+      type: bill.type ?? "bill",
+      name: bill.name,
+      amount: reais(bill.amount),
+      day: String(bill.day),
+      category: bill.category ?? "",
+    }),
+    [error, setError] = useState("");
+  return (
+    <form
+      className="recurring-edit-form"
+      aria-label={`Editar ${bill.name}`}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const next = read(form);
+        if (typeof next === "string") {
+          setError(next);
+          return;
+        }
+        // Spelled out so a cleared category replaces the old one.
+        await onSave({ ...next, category: next.category });
+      }}
+    >
+      <div className="recurring-fields wide">
+        <label>
+          Nome
+          <input
+            value={form.name}
+            maxLength={80}
+            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+          />
+        </label>
+        <label>
+          Valor (R$)
+          <input
+            value={form.amount}
+            inputMode="decimal"
+            onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
+          />
+        </label>
+        <label>
+          Dia
+          <input
+            value={form.day}
+            inputMode="numeric"
+            onChange={(e) => setForm((f) => ({ ...f, day: e.target.value }))}
+          />
+        </label>
+        <label>
+          Tipo
+          <select
+            value={form.type}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, type: e.target.value as RecurringType }))
+            }
+          >
+            <option value="subscription">Assinatura</option>
+            <option value="bill">Conta fixa</option>
+          </select>
+        </label>
+        <label>
+          Categoria
+          <select
+            value={form.category}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, category: e.target.value }))
+            }
+          >
+            <option value="">Pelas regras</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {error && (
+        <p className="recurring-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="recurring-edit-actions">
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="danger-button"
+          disabled={busy}
+          onClick={() => void onRemove()}
+        >
+          <Trash2 size={14} /> Remover
+        </Button>
+        <span />
+        <Button type="button" size="sm" variant="outline" onClick={onCancel}>
+          <X size={14} /> Cancelar
+        </Button>
+        <Button size="sm" disabled={busy}>
+          <Check size={14} /> Salvar
+        </Button>
+      </div>
+    </form>
+  );
+}
