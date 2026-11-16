@@ -94,7 +94,11 @@ import {
 import { authClient } from "@/lib/auth-client";
 import { financialAlerts } from "@/lib/alerts";
 import { upcomingDues } from "@/lib/reminders";
-import { setCalendarPaid, type MarkableKind } from "@/lib/calendar";
+import {
+  calendarMonthHorizon,
+  setCalendarPaid,
+  type MarkableKind,
+} from "@/lib/calendar";
 import {
   defaultSort,
   emptyFilters,
@@ -470,6 +474,7 @@ export default function FinanceApp({
       [
         ...new Set([
           ...state.transactions.map((t) => t.date.slice(0, 7)),
+          ...calendarMonthHorizon(currentMonth()),
           month,
           // Always reachable, even before anything is recorded in it.
           currentMonth(),

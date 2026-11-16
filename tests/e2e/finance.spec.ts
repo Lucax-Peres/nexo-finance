@@ -487,6 +487,16 @@ test("calendário: entrada prevista entra na previsão e, ao receber, vira recei
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Calendário", exact: true }).click();
+  const period = page.getByLabel("Período");
+  const today = new Date().toLocaleDateString("sv-SE", {
+    timeZone: "America/Cuiaba",
+  });
+  const nextJune = `${Number(today.slice(0, 4)) + 1}-06`;
+  await period.selectOption(nextJune);
+  await expect(page.locator(".calendar-form input[type=date]")).toHaveValue(
+    `${nextJune}-01`,
+  );
+  await period.selectOption(today.slice(0, 7));
   const form = page.locator(".calendar-form");
   await form.getByRole("radio", { name: "Entrada" }).click();
   await form.getByLabel("Descrição").fill("Freela design");
