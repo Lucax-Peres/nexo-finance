@@ -8006,3 +8006,98 @@ th:hover .th-idle,
     grid-template-columns: auto 1fr auto auto;
   }
 }
+
+.sidebar,
+.workspace {
+  transition:
+    width 0.22s cubic-bezier(0.2, 0.7, 0.2, 1),
+    margin-left 0.22s cubic-bezier(0.2, 0.7, 0.2, 1),
+    transform 0.22s cubic-bezier(0.2, 0.7, 0.2, 1),
+    padding 0.22s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.sidebar-toggle {
+  position: absolute;
+  top: 21px;
+  right: -14px;
+  z-index: 40;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #2a3a50;
+  border-radius: 9px;
+  background: #111d2d;
+  color: #91a4bd;
+  box-shadow: 0 8px 24px #02071066;
+  transition:
+    color 0.18s,
+    border-color 0.18s,
+    transform 0.18s;
+}
+.sidebar-toggle:hover {
+  color: var(--cyan);
+  border-color: #3a5b65;
+  transform: scale(1.05);
+}
+@media (min-width: 761px) {
+  .sidebar.collapsed {
+    width: 72px;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .workspace.sidebar-collapsed {
+    margin-left: 72px;
+  }
+  .sidebar.collapsed .brand {
+    justify-content: center;
+    width: 52px;
+    padding: 0 0 30px;
+  }
+  .sidebar.collapsed .brand > span:last-child,
+  .sidebar.collapsed .household-card,
+  .sidebar.collapsed .nav-heading,
+  .sidebar.collapsed .nav-item > span,
+  .sidebar.collapsed .together-card,
+  .sidebar.collapsed .profile > span,
+  .sidebar.collapsed .profile > svg,
+  .sidebar.collapsed .new-dot {
+    display: none;
+  }
+  .sidebar.collapsed .brand-mark {
+    margin: 0;
+  }
+  .sidebar.collapsed .nav-item {
+    justify-content: center;
+    width: 52px;
+    min-height: 46px;
+    padding: 13px 0;
+  }
+  .sidebar.collapsed .nav-item.active::before {
+    left: -10px;
+  }
+  .sidebar.collapsed .sidebar-bottom {
+    align-items: center;
+  }
+  .sidebar.collapsed .profile {
+    width: 52px;
+    justify-content: center;
+    padding: 10px 0;
+  }
+  .sidebar.collapsed .profile .avatar {
+    margin: 0;
+  }
+  .sidebar.collapsed .sidebar-bottom {
+    width: 52px;
+  }
+}
+@media (max-width: 760px) {
+  .sidebar-toggle {
+    display: none;
+  }
+  .sidebar.collapsed {
+    width: 234px;
+  }
+  .workspace.sidebar-collapsed {
+    margin-left: 0;
+  }
+}
