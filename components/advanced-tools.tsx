@@ -9,6 +9,7 @@ import {
   forecast,
   monthComparison,
   transferCandidates,
+  duplicateCandidates,
 } from "@/lib/analysis";
 import { emptyPlanning } from "@/lib/planning";
 import { parseAmount } from "@/lib/import";
@@ -104,7 +105,8 @@ export default function AdvancedTools({
     report = closingReport(state, month),
     planning = state.planning ?? emptyPlanning(),
     projection = forecast(state, month, planning.expectedIncome ?? 0),
-    pairs = transferCandidates(state.transactions);
+    pairs = transferCandidates(state.transactions),
+    duplicates = duplicateCandidates(state.transactions);
   async function change(
     action: Record<string, unknown>,
     update: (state: State) => State,
@@ -151,6 +153,41 @@ export default function AdvancedTools({
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+  function printReport() {
+    const printable = window.open("", "_blank", "noopener,noreferrer");
+    if (!printable) {
+      setMessage("Permita pop-ups para gerar o PDF.");
+      return;
+    }
+    printable.document.write(`<!doctype html><html lang="pt-BR"><head>
+      <meta charset="utf-8"><title>NEXO - Fechamento ${month}</title>
+      <style>
+        body{font-family:Arial,sans-serif;color:#172033;padding:32px}h1{margin-bottom:4px}
+        .muted{color:#667085}.stats{display:flex;gap:16px;margin:24px 0}
+        .stat{border:1px solid #d9deea;border-radius:10px;padding:16px;min-width:160px}
+        table{width:100%;border-collapse:collapse}th,td{text-align:left;border-bottom:1px solid #e5e7eb;padding:10px}
+        @media print{body{padding:0}.stat{break-inside:avoid}}
+      </style></head><body>
+      <h1>Fechamento NEXO · ${month}</h1>
+      <p class="muted">Valores baseados somente nos lançamentos visíveis.</p>
+      <div class="stats">
+        <div class="stat"><strong>Receitas</strong><br>${money(report.current.income)}</div>
+        <div class="stat"><strong>Despesas</strong><br>${money(report.current.expenses)}</div>
+        <div class="stat"><strong>Resultado</strong><br>${money(report.current.balance)}</div>
+      </div>
+      <table><thead><tr><th>Categoria</th><th>Mês anterior</th><th>Atual</th><th>Variação</th></tr></thead>
+      <tbody>${report.categories
+        .map(
+          (c) =>
+            `<tr><td>${c.name}</td><td>${money(c.previous)}</td><td>${money(c.current)}</td><td>${money(c.difference)}</td></tr>`,
+        )
+        .join("")}</tbody></table>
+      <p><strong>Movimentos sem categoria:</strong> ${report.unclassified}</p>
+      </body></html>`);
+    printable.document.close();
+    printable.focus();
+    setTimeout(() => printable.print(), 300);
+  }
   return (
     <div className="advanced-tools">
       <nav className="advanced-tabs" aria-label="Ferramentas da central">
@@ -186,6 +223,9 @@ export default function AdvancedTools({
               </div>
               <Button variant="outline" onClick={downloadReport}>
                 Baixar fechamento
+              </Button>
+              <Button variant="outline" onClick={printReport}>
+                Gerar PDF
               </Button>
             </div>
             <div className="advanced-stats">
@@ -410,6 +450,49 @@ export default function AdvancedTools({
               <p className="muted">
                 Nenhum par inequívoco disponível. Movimentos ambíguos continuam
                 para revisão manual nas transações.
+              </p>
+            )}
+          </section>
+          <section className="panel settings-card">
+            <h2>Possíveis duplicidades</h2>
+            <p>
+              Lançamentos iguais na mesma conta e visibilidade, com até dois dias
+              de diferença.
+            </p>
+            {duplicates.slice(0, 50).map(({ first, second, dateGap }) => (
+              <article key={`${first.id}-${second.id}`} className="reconciliation-row">
+                <div>
+                  <strong>{first.description}</strong>
+                  <p>
+                    {money(Math.abs(first.amount))} · {first.date} / {second.date}
+                  </p>
+                  <small>
+                    Diferença de {dateGap === 1 ? "1 dia" : `${dateGap} dias`} ·
+                    compare antes de excluir
+                  </small>
+                </div>
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() =>
+                    change(
+                      { action: "delete", id: second.id },
+                      (s) => ({
+                        ...s,
+                        transactions: s.transactions.filter(
+                          (t) => t.id !== second.id,
+                        ),
+                      }),
+                    )
+                  }
+                >
+                  Excluir duplicado
+                </Button>
+              </article>
+            ))}
+            {!duplicates.length && (
+              <p className="muted">
+                Nenhuma duplicidade provável foi encontrada.
               </p>
             )}
           </section>

@@ -8,6 +8,7 @@ import {
   bucketOf,
   defaultSplit,
   emptyPersonalBudget,
+  personalBudgetHistory,
   personalBudgetSummary,
   type BucketId,
   type PersonalBudget,
@@ -42,6 +43,7 @@ export default function PersonalBudgetView({
     valid = total === 100,
     dirty = JSON.stringify(draft) !== JSON.stringify(saved),
     summary = personalBudgetSummary(state, draft, month),
+    history = personalBudgetHistory(state, draft, month),
     categories = state.categories.filter((c) => c.id !== "income");
 
   function setIncome(text: string) {
@@ -145,6 +147,52 @@ export default function PersonalBudgetView({
           {message && !dirty && <span role="status">{message}</span>}
         </div>
       </section>
+
+      {draft.income > 0 && (
+        <section className="panel settings-card">
+          <div className="panel-heading">
+            <div>
+              <h2>Sugestão inteligente dos últimos meses</h2>
+              <p>
+                Média dos gastos pessoais e compartilhados incluídos no orçamento.
+              </p>
+            </div>
+          </div>
+          <div className="advanced-stats">
+            <article>
+              <span>Média em necessidades</span>
+              <strong>{money(history.needs)}</strong>
+            </article>
+            <article>
+              <span>Média em desejos</span>
+              <strong>{money(history.wants)}</strong>
+            </article>
+            <article>
+              <span>Excesso médio disponível</span>
+              <strong>{money(history.available)}</strong>
+            </article>
+          </div>
+          <Button
+            variant="outline"
+            onClick={() => {
+              const needs = Math.min(
+                100,
+                Math.round((history.needs / Math.max(draft.income, 1)) * 100),
+              );
+              const wants = Math.min(
+                100 - needs,
+                Math.round((history.wants / Math.max(draft.income, 1)) * 100),
+              );
+              setDraft((d) => ({
+                ...d,
+                split: { needs, wants, savings: 100 - needs - wants },
+              }));
+            }}
+          >
+            Aplicar médias
+          </Button>
+        </section>
+      )}
 
       <div className="pb-buckets">
         {buckets.map((id) => {

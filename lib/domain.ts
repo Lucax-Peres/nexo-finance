@@ -42,6 +42,7 @@ export const transactionSchema = z.object({
     .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
     .optional(),
   paidBy: z.union([z.literal(1), z.literal(2)]).optional(),
+  splitShare: z.number().int().min(0).max(100).optional(),
   reconciliationId: z.string().max(100).optional(),
   recurringBillId: z.string().max(100).optional(),
   externalId: z.string().max(150).optional(),

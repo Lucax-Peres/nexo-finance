@@ -107,6 +107,17 @@ export default function CouplePage({
       }),
     );
 
+  const setSplitShare = (id: string, splitShare: number) =>
+    mutate(
+      { action: "splitShare", id, splitShare },
+      (s) => ({
+        ...s,
+        transactions: s.transactions.map((t) =>
+          t.id === id ? { ...t, splitShare } : t,
+        ),
+      }),
+    );
+
   async function registerSettlement(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!direction) return;
@@ -361,6 +372,25 @@ export default function CouplePage({
                       </button>
                     ))}
                   </div>
+                  <label className="couple-payer">
+                    Parte de {who(1)}
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={t.splitShare ?? share}
+                      disabled={busy}
+                      aria-label={`Porcentagem de ${who(1)} em ${t.description}`}
+                      onChange={(e) => {
+                        const value = Math.max(
+                          0,
+                          Math.min(100, Number(e.target.value) || 0),
+                        );
+                        void setSplitShare(t.id, value);
+                      }}
+                    />
+                  </label>
                 </li>
               ))}
             </ul>

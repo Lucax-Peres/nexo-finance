@@ -57,6 +57,36 @@ export function transferCandidates(rows: Transaction[]) {
   }
   return candidates;
 }
+
+export function duplicateCandidates(rows: Transaction[]) {
+  const active = rows.filter(
+    (t) => t.kind !== "transfer" && t.kind !== "card_payment",
+  );
+  const candidates: {
+    first: Transaction;
+    second: Transaction;
+    dateGap: number;
+  }[] = [];
+  for (let i = 0; i < active.length; i++) {
+    for (let j = i + 1; j < active.length; j++) {
+      const first = active[i],
+        second = active[j];
+      if (
+        first.amount !== second.amount ||
+        first.account !== second.account ||
+        first.owner !== second.owner ||
+        normalize(first.description) !== normalize(second.description)
+      )
+        continue;
+      const dateGap =
+        Math.abs(Date.parse(first.date) - Date.parse(second.date)) /
+        86400000;
+      if (dateGap <= 2)
+        candidates.push({ first, second, dateGap });
+    }
+  }
+  return candidates;
+}
 export function categorySuggestion(description: string, state: State) {
   const rule = state.rules.find((r) =>
     normalize(description).includes(normalize(r.keyword)),

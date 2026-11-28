@@ -8,6 +8,7 @@ import {
   householdSettlement,
   categorySuggestion,
   recurringBreakdown,
+  duplicateCandidates,
 } from "../lib/analysis";
 import { emptyPlanning } from "../lib/planning";
 import { profileHeader, importProfileSchema } from "../lib/preferences";
@@ -34,6 +35,14 @@ test("conciliação exige contas distintas, valores opostos e mesma visibilidade
   assert.equal(transferCandidates([tx, { ...income, account: "A" }]).length, 0);
   assert.equal(
     transferCandidates([tx, income, { ...income, id: "ambiguous" }]).length,
+    0,
+  );
+});
+test("duplicidades exigem descrição, conta, visibilidade e valor iguais", () => {
+  const duplicate = { ...tx, id: "duplicate", date: "2026-11-04" };
+  assert.equal(duplicateCandidates([tx, duplicate]).length, 1);
+  assert.equal(
+    duplicateCandidates([tx, { ...duplicate, date: "2026-11-10" }]).length,
     0,
   );
 });
