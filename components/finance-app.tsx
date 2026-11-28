@@ -70,6 +70,7 @@ import {
   Landmark,
   ArrowUpDown,
   ChevronUp,
+  BookOpen,
 } from "lucide-react";
 import { Button, cn } from "./ui/button";
 import {
@@ -138,6 +139,7 @@ import SecurityTools from "./security-tools";
 import { isEconomic, withDefaultCategories } from "@/lib/domain";
 import { toCSV } from "@/lib/export";
 import { apiRequest } from "@/lib/api-client";
+import HelpCenter from "./help-center";
 import { parseQuickCapture } from "@/lib/quick-capture";
 import {
   queueOfflineMutation,
@@ -168,6 +170,7 @@ const nav = [
   { id: "categories", label: "Categorias e regras", icon: Tags },
   { id: "insights", label: "Insights", icon: Sparkles },
   { id: "workspace", label: "Central NEXO", icon: ChartNoAxesCombined },
+  { id: "help", label: "Ajuda e documentação", icon: BookOpen },
 ];
 // Phone bottom bar: the most used tabs; everything else stays in the menu.
 // Everything "Limpar filtros" resets besides the search box and the category.
@@ -209,6 +212,7 @@ function Dialog({
   variant?: "side";
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
   const drag = useRef<{ y: number; dy: number } | null>(null);
   // On phones the dialog is a bottom sheet: dragging its top edge down closes it.
   const startDrag = (e: ReactPointerEvent<HTMLElement>) => {
@@ -252,11 +256,18 @@ function Dialog({
     onPointerCancel: endDrag,
   };
   useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+  useEffect(() => {
     const previous = document.activeElement as HTMLElement;
     const node = ref.current;
-    node?.querySelector<HTMLElement>("input,button,select")?.focus();
+    const focusTarget =
+      node?.querySelector<HTMLElement>("[autofocus]") ??
+      node?.querySelector<HTMLElement>('input:not([type="hidden"])') ??
+      node?.querySelector<HTMLElement>("button:not(:disabled),select");
+    focusTarget?.focus();
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onCloseRef.current();
       if (e.key === "Tab") {
         const els = node?.querySelectorAll<HTMLElement>(
           "button:not(:disabled),input,select,a[href]",
@@ -278,7 +289,7 @@ function Dialog({
       document.removeEventListener("keydown", handler);
       previous?.focus();
     };
-  }, [onClose]);
+  }, [title]);
   return (
     <div
       className={cn("modal-backdrop", variant)}
@@ -1333,15 +1344,19 @@ export default function FinanceApp({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   function exportCSV() {
+    if (!filtered.length) return;
     downloadFile(
       new Blob([toCSV(filtered, state.categories)], {
         type: "text/csv;charset=utf-8",
       }),
       `nexo-${mode}-${month}.csv`,
     );
-    setToast("CSV exportado com os filtros atuais.");
+    setToast(
+      `CSV exportado com ${filtered.length} ${filtered.length === 1 ? "lançamento" : "lançamentos"}.`,
+    );
   }
   async function exportExcel(template = false) {
+    if (!template && !filtered.length) return;
     setExporting(true);
     setError("");
     try {
@@ -1360,7 +1375,7 @@ export default function FinanceApp({
       setToast(
         template
           ? "Modelo Excel baixado. Substitua os exemplos pelos seus lançamentos."
-          : "Excel exportado com os filtros atuais.",
+          : `Excel exportado com ${filtered.length} ${filtered.length === 1 ? "lançamento" : "lançamentos"}.`,
       );
     } catch {
       setError("Não foi possível gerar o Excel. Tente novamente.");
@@ -1948,8 +1963,12 @@ export default function FinanceApp({
             <House size={15} />
             <span>Nossa casa</span>
             <ChevronRight size={12} />
-            <strong>
-              {nav.find((n) => n.id === page)?.label ?? "Configurações"}
+            <strong
+              aria-label={page === "help" ? "Ajuda e documentação" : undefined}
+            >
+              {page === "help"
+                ? "Ajuda"
+                : (nav.find((n) => n.id === page)?.label ?? "Configurações")}
             </strong>
           </div>
           <div className="topbar-right">
@@ -2066,6 +2085,8 @@ export default function FinanceApp({
                     "Cada vencimento no seu tempo."
                   ) : page === "workspace" ? (
                     "Sua próxima etapa, em um só lugar."
+                  ) : page === "help" ? (
+                    "Entenda o NEXO, passo a passo."
                   ) : page === "insights" ? (
                     "Pequenas escolhas. Novas possibilidades."
                   ) : page === "couple" ? (
@@ -2097,6 +2118,8 @@ export default function FinanceApp({
                                     ? "Indicadores do Banco Central e simuladores para comparar aplicações de renda fixa."
                                     : page === "planning"
                                       ? "Assinaturas e contas fixas da casa, com o total do mês e do ano."
+                                      : page === "help"
+                                        ? "Guias rápidos para cada funcionalidade."
                                       : "Privacidade, segurança e clareza em cada detalhe."}
                 </p>
               </div>
@@ -2571,31 +2594,40 @@ export default function FinanceApp({
                     </span>
                     <span className="count-badge">{filtered.length}</span>
                   </h2>
-                  <div
-                    className="tx-export"
-                    role="group"
-                    aria-label="Exportar lançamentos filtrados"
-                  >
-                    <span className="tx-export-label" aria-hidden="true">
-                      <Download size={14} />
-                      Exportar
-                    </span>
-                    <button
-                      type="button"
-                      aria-label="Exportar CSV"
-                      onClick={exportCSV}
+                  <div className="tx-export-wrap">
+                    <div
+                      className="tx-export"
+                      role="group"
+                      aria-label={`Exportar ${filtered.length} ${filtered.length === 1 ? "lançamento" : "lançamentos"} selecionados`}
                     >
-                      CSV
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Exportar Excel"
-                      disabled={exporting}
-                      onClick={() => void exportExcel()}
-                    >
-                      <FileSpreadsheet size={14} aria-hidden="true" />
-                      {exporting ? "Gerando…" : "Excel"}
-                    </button>
+                      <span className="tx-export-label" aria-hidden="true">
+                        <Download size={14} />
+                        Exportar
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Exportar ${filtered.length} ${filtered.length === 1 ? "lançamento" : "lançamentos"} em CSV`}
+                        disabled={!filtered.length || exporting}
+                        onClick={exportCSV}
+                      >
+                        CSV
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Exportar ${filtered.length} ${filtered.length === 1 ? "lançamento" : "lançamentos"} em Excel`}
+                        disabled={!filtered.length || exporting}
+                        onClick={() => void exportExcel()}
+                      >
+                        <FileSpreadsheet size={14} aria-hidden="true" />
+                        {exporting ? "Gerando…" : "Excel"}
+                      </button>
+                    </div>
+                    <p className="tx-export-scope">
+                      {filtered.length
+                        ? `${filtered.length} ${filtered.length === 1 ? "lançamento" : "lançamentos"} · ${monthLabel(month)} · respeita os filtros da lista`
+                        : `Nenhum lançamento para exportar · ${monthLabel(month)}`}
+                      {" · arquivo gerado neste dispositivo"}
+                    </p>
                   </div>
                 </div>
                 {(() => {
@@ -3712,6 +3744,7 @@ export default function FinanceApp({
                 mutate={mutate}
               />
             )}
+            {page === "help" && <HelpCenter onNavigate={go} />}
             {page === "settings" && (
               <div className="settings-grid">
                 <SecurityTools
@@ -3956,6 +3989,7 @@ export default function FinanceApp({
                   { label: "Calendário", page: "calendar", action: "navigate" },
                   { label: "Orçamento pessoal", page: "budgets", action: "navigate" },
                   { label: "Central NEXO", page: "workspace", action: "navigate" },
+                  { label: "Ajuda e documentação", page: "help", action: "navigate" },
                   { label: "Avisos e vencimentos", page: null, action: "alerts" },
                 ]
                   .filter((item) =>
