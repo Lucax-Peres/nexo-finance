@@ -78,6 +78,7 @@ import {
   deduplicate,
   fingerprint,
   summarize,
+  normalize,
   transactionSchema,
   type Transaction,
   type State,
@@ -343,6 +344,7 @@ export default function FinanceApp({
   const [sidebar, setSidebar] = useState(false);
   const [modal, setModal] = useState<
     | "transaction"
+    | "command"
     | "login"
     | "category"
     | "rule"
@@ -352,6 +354,10 @@ export default function FinanceApp({
     | "profile"
     | null
   >(null);
+  const [paletteQuery, setPaletteQuery] = useState("");
+  const [offline, setOffline] = useState(
+    typeof navigator !== "undefined" ? !navigator.onLine : false,
+  );
   const [editing, setEditing] = useState<Transaction | null>(null);
   // Visibility and type chosen in the open form: "Quem pagou" only applies to shared spending.
   const [draft, setDraft] = useState({ owner: "shared", type: "expense" });
@@ -438,6 +444,12 @@ export default function FinanceApp({
     const handler = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null,
         key = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && key === "k") {
+        e.preventDefault();
+        setPaletteQuery("");
+        setModal("command");
+        return;
+      }
       if (
         (key !== "n" && key !== "/") ||
         e.ctrlKey ||
@@ -529,6 +541,16 @@ export default function FinanceApp({
     window.addEventListener("online", replay);
     return () => window.removeEventListener("online", replay);
   }, [mode]);
+  useEffect(() => {
+    const online = () => setOffline(false);
+    const disconnected = () => setOffline(true);
+    window.addEventListener("online", online);
+    window.addEventListener("offline", disconnected);
+    return () => {
+      window.removeEventListener("online", online);
+      window.removeEventListener("offline", disconnected);
+    };
+  }, []);
   const months = useMemo(
     () =>
       [
@@ -1877,6 +1899,24 @@ export default function FinanceApp({
               <ShieldCheck size={13} />
               {mode === "local" ? "Armazenamento local" : "Espaço privado"}
             </span>
+            {offline && (
+              <span className="offline-badge" role="status">
+                Offline
+              </span>
+            )}
+            <button
+              className="command-trigger"
+              aria-label="Busca rápida"
+              aria-keyshortcuts="Control+K Meta+K"
+              onClick={() => {
+                setPaletteQuery("");
+                setModal("command");
+              }}
+            >
+              <Search size={15} />
+              <span>Buscar</span>
+              <kbd>⌘K</kbd>
+            </button>
             <button
               className="notification"
               aria-label={
@@ -3754,7 +3794,9 @@ export default function FinanceApp({
               : undefined
           }
           title={
-            modal === "transaction"
+            modal === "command"
+              ? "Busca rápida"
+              : modal === "transaction"
               ? "Nova transação"
               : modal === "profile"
                 ? "Seu perfil"
@@ -3778,6 +3820,68 @@ export default function FinanceApp({
             <p className="error-message" role="alert">
               {error}
             </p>
+          )}
+          {modal === "command" && (
+            <div className="command-palette">
+              <label>
+                <Search size={17} />
+                <input
+                  autoFocus
+                  value={paletteQuery}
+                  onChange={(e) => setPaletteQuery(e.target.value)}
+                  placeholder="Buscar páginas e ações"
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter") return;
+                    const first = e.currentTarget
+                      .closest(".command-palette")
+                      ?.querySelector<HTMLButtonElement>(
+                        ".command-results button",
+                      );
+                    first?.click();
+                  }}
+                />
+              </label>
+              <div className="command-results" role="listbox">
+                {[
+                  { label: "Nova transação", page: null, action: "transaction" },
+                  { label: "Visão geral", page: "overview", action: "navigate" },
+                  { label: "Transações", page: "transactions", action: "navigate" },
+                  { label: "Importar extrato", page: "import", action: "navigate" },
+                  { label: "Calendário", page: "calendar", action: "navigate" },
+                  { label: "Orçamento pessoal", page: "budgets", action: "navigate" },
+                  { label: "Central NEXO", page: "workspace", action: "navigate" },
+                  { label: "Avisos e vencimentos", page: null, action: "alerts" },
+                ]
+                  .filter((item) =>
+                    normalize(paletteQuery).length
+                      ? normalize(item.label).includes(normalize(paletteQuery))
+                      : true,
+                  )
+                  .map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      role="option"
+                      onClick={() => {
+                        setModal(
+                          item.action === "transaction"
+                            ? "transaction"
+                            : item.action === "alerts"
+                              ? "alerts"
+                              : null,
+                        );
+                        if (item.action === "navigate" && item.page) go(item.page);
+                      }}
+                    >
+                      <span>{item.label}</span>
+                      <ArrowRight size={15} />
+                    </button>
+                  ))}
+              </div>
+              <p className="command-shortcuts">
+                <kbd>↑</kbd><kbd>↓</kbd> navegar <kbd>Enter</kbd> abrir <kbd>Esc</kbd> fechar
+              </p>
+            </div>
           )}
           {modal === "transaction" && (
             <form onSubmit={addTransaction} onChange={trackDraft}>
