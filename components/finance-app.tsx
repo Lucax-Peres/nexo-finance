@@ -136,6 +136,7 @@ import UserPanel, { Avatar } from "./user-panel";
 import SecurityTools from "./security-tools";
 import { isEconomic, withDefaultCategories } from "@/lib/domain";
 import { toCSV } from "@/lib/export";
+import { apiRequest } from "@/lib/api-client";
 
 const money = (n: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
@@ -469,6 +470,30 @@ export default function FinanceApp({
     );
     setModal("alerts");
   }, []);
+  useEffect(() => {
+    if (mode !== "private") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("nova-despesa")) {
+      params.delete("nova-despesa");
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${params.size ? `?${params}` : ""}`,
+      );
+      setDraft({ owner: owner === "me" ? "me" : "shared", type: "expense" });
+      setModal("transaction");
+    }
+    if (params.has("importar")) {
+      params.delete("importar");
+      params.delete("private");
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${params.size ? `?${params}` : ""}`,
+      );
+      go("import");
+    }
+  }, [mode]);
   const months = useMemo(
     () =>
       [
@@ -697,13 +722,13 @@ export default function FinanceApp({
     try {
       if (mode === "local") setState((s) => update(s));
       else {
-        const res = await fetch("/api/finance", {
+        const result = await apiRequest<{
+          state: State;
+          inserted?: number;
+        }>("/api/finance", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify(action),
         });
-        const result = await res.json();
-        if (!res.ok) throw Error(result.error || "Não foi possível salvar.");
         setState(result.state);
         onResult?.(result);
       }

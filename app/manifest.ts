@@ -10,6 +10,22 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: "#080f20",
     theme_color: "#0b1628",
     lang: "pt-BR",
+    shortcuts: [
+      {
+        name: "Nova despesa",
+        short_name: "Despesa",
+        description: "Abrir o cadastro rápido de despesa",
+        url: "/?nova-despesa=1",
+        icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
+      },
+      {
+        name: "Importar extrato",
+        short_name: "Importar",
+        description: "Abrir a importação de extratos",
+        url: "/?private=1&importar=1",
+        icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
+      },
+    ],
     icons: [
       {
         src: "/icons/icon-192.png",

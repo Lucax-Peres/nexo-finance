@@ -62,6 +62,19 @@ export default function SecurityTools({
       setBusy(false);
     }
   }
+  async function revokeOtherSessions() {
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await authClient.revokeOtherSessions();
+      if (result.error) throw Error("Não foi possível encerrar outras sessões.");
+      setMessage("Todas as outras sessões foram encerradas.");
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Erro ao encerrar sessões.");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function backup(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget,
@@ -205,6 +218,22 @@ export default function SecurityTools({
               </form>
             </>
           )}
+        </section>
+      )}
+      {privateMode && (
+        <section className="panel settings-card">
+          <h2>Sessões</h2>
+          <p>
+            Encerre sessões abertas em outros computadores ou celulares. Esta
+            sessão atual continuará ativa.
+          </p>
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={revokeOtherSessions}
+          >
+            Encerrar outras sessões
+          </Button>
         </section>
       )}
       {message && (
