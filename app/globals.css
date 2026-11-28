@@ -729,7 +729,7 @@ main {
 .panel {
   background: linear-gradient(130deg, #121d2d, #101a29);
   border: 1px solid #223044;
-  border-radius: 9px;
+  border-radius: 14px;
   overflow: hidden;
 }
 .stats-grid {
@@ -8006,6 +8006,196 @@ th:hover .th-idle,
   }
   .recurring-edit-actions {
     grid-template-columns: auto 1fr auto auto;
+  }
+}
+
+/* Painel executivo da visão geral: uma ação clara antes dos detalhes. */
+.dashboard-command {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(390px, 0.65fr);
+  align-items: center;
+  gap: 24px;
+  min-height: 126px;
+  margin-bottom: 16px;
+  padding: 20px 22px;
+  border: 1px solid #24434a;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 82% -20%, rgba(71, 217, 163, 0.12), transparent 38%),
+    linear-gradient(135deg, #11202b 0%, #101b2a 100%);
+  box-shadow: 0 16px 42px rgba(2, 8, 18, 0.12);
+}
+.dashboard-command-copy {
+  min-width: 0;
+}
+.dashboard-eyebrow {
+  display: block;
+  margin-bottom: 7px;
+  color: #67cbbd;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.7px;
+}
+.dashboard-command h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.25;
+  letter-spacing: -0.35px;
+  color: #edf5fa;
+}
+.dashboard-command p {
+  max-width: 650px;
+  margin: 7px 0 0;
+  color: #8b9db3;
+  font-size: 11px;
+  line-height: 1.65;
+}
+.dashboard-command-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.dashboard-command-actions button {
+  min-width: 0;
+  min-height: 78px;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid #294054;
+  border-radius: 12px;
+  background: rgba(13, 24, 38, 0.78);
+  color: #dce7f3;
+  padding: 10px;
+  text-align: left;
+  transition:
+    transform 0.18s,
+    border-color 0.18s,
+    background 0.18s;
+}
+.dashboard-command-actions button:hover {
+  transform: translateY(-2px);
+  border-color: #3d5c67;
+  background: #132637;
+}
+.dashboard-command-actions button > span:nth-child(2) {
+  min-width: 0;
+}
+.dashboard-command-actions strong,
+.dashboard-command-actions small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-command-actions strong {
+  font-size: 11px;
+}
+.dashboard-command-actions small {
+  margin-top: 4px;
+  color: #7f93a9;
+  font-size: 9px;
+}
+.quick-action-icon {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #29485a;
+  border-radius: 10px;
+  background: #173440;
+  color: #67d7c9;
+}
+.quick-action-icon.add {
+  border-color: #3b5d55;
+  background: #16352f;
+  color: #82dfb9;
+}
+
+.page-heading h1 {
+  letter-spacing: -1.2px;
+}
+.page-heading {
+  margin: 30px 0 24px;
+}
+.panel {
+  box-shadow: 0 14px 36px rgba(2, 8, 18, 0.08);
+}
+.stat-card {
+  border-radius: 14px;
+  min-height: 146px;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.012), transparent 55%),
+    linear-gradient(130deg, #121d2d, #101a29);
+}
+.stat-accent {
+  background:
+    radial-gradient(circle at 100% 0, rgba(71, 217, 163, 0.13), transparent 48%),
+    linear-gradient(145deg, #12262c, #10212a);
+}
+.stat-value {
+  font-size: 30px;
+  letter-spacing: -1.1px;
+}
+.stat-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+.chart-grid .panel-heading,
+.bottom-grid .panel-heading {
+  padding-bottom: 4px;
+}
+
+@media (max-width: 1100px) {
+  .dashboard-command {
+    grid-template-columns: 1fr;
+  }
+  .dashboard-command-actions {
+    max-width: 520px;
+  }
+}
+@media (max-width: 760px) {
+  .dashboard-command {
+    min-height: 0;
+    gap: 14px;
+    margin-bottom: 14px;
+    padding: 15px;
+  }
+  .dashboard-command h2 {
+    font-size: 16px;
+  }
+  .dashboard-command p {
+    font-size: 10px;
+  }
+  .dashboard-command-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dashboard-command-actions button {
+    grid-template-columns: 32px minmax(0, 1fr);
+    min-height: 68px;
+  }
+  .dashboard-command-actions button > svg {
+    display: none;
+  }
+  .quick-action-icon {
+    width: 32px;
+    height: 32px;
+  }
+  .dashboard-command-actions strong {
+    font-size: 10px;
+  }
+  .dashboard-command-actions small {
+    display: none;
+  }
+  .page-heading {
+    margin: 18px 0 14px;
+  }
+  .stat-card {
+    min-height: 130px;
+  }
+  .stat-value {
+    font-size: 24px;
   }
 }
 

@@ -2198,6 +2198,54 @@ export default function FinanceApp({
             )}
             {page === "overview" && (
               <>
+                <section className="dashboard-command" aria-label="Ações recomendadas">
+                  <div className="dashboard-command-copy">
+                    <span className="dashboard-eyebrow">
+                      {state.transactions.length
+                        ? "SUA CLAREZA MENSAL"
+                        : "COMECE EM UM MINUTO"}
+                    </span>
+                    <h2>
+                      {state.transactions.length
+                        ? totals.balance >= 0
+                          ? "Seu mês está equilibrado."
+                          : "Hora de ajustar o ritmo do mês."
+                        : "Organize o dinheiro da casa."}
+                    </h2>
+                    <p>
+                      {state.transactions.length
+                        ? totals.balance >= 0
+                          ? `${money(totals.balance)} de resultado no período. Use a previsão abaixo para planejar os próximos dias.`
+                          : `${money(Math.abs(totals.balance))} acima do orçamento econômico do período. Revise vencimentos e despesas.`
+                        : "Importe um extrato ou registre o primeiro movimento para receber uma visão completa."}
+                    </p>
+                  </div>
+                  <div className="dashboard-command-actions">
+                    <button type="button" onClick={() => go("import")}>
+                      <span className="quick-action-icon">
+                        <Upload size={17} />
+                      </span>
+                      <span>
+                        <strong>Importar extrato</strong>
+                        <small>CSV, Excel ou OFX</small>
+                      </span>
+                      <ChevronRight size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => showModal("transaction")}
+                    >
+                      <span className="quick-action-icon add">
+                        <Plus size={17} />
+                      </span>
+                      <span>
+                        <strong>Novo lançamento</strong>
+                        <small>Despesa ou receita</small>
+                      </span>
+                      <ChevronRight size={15} />
+                    </button>
+                  </div>
+                </section>
                 <section className="stats-grid" aria-label="Resumo financeiro">
                   <Stat
                     label="Saldo do período"
