@@ -5,7 +5,7 @@ import { dueLabel, upcomingDues } from "./reminders";
 export type FinancialAlert = {
   id: string;
   text: string;
-  page: "budgets" | "calendar";
+  page: "budgets" | "calendar" | "transactions";
 };
 
 /** Personal budget parts that already used 80% or more of the month's plan. */
@@ -28,8 +28,49 @@ export function budgetAlerts(state: State, today: string): FinancialAlert[] {
 
 /** Everything worth following: budget warnings plus dues in the next 7 days (and overdue this month). */
 export function financialAlerts(state: State, today: string): FinancialAlert[] {
+  const month = today.slice(0, 7);
+  const [year, number] = month.split("-").map(Number);
+  const previous = Array.from({ length: 3 }, (_, index) => {
+    const date = new Date(Date.UTC(year, number - 2 - index, 1, 12));
+    return date.toISOString().slice(0, 7);
+  });
+  const abnormal: FinancialAlert[] = [];
+  for (const category of state.categories) {
+    const now = state.transactions
+      .filter(
+        (t) =>
+          t.date.startsWith(month) &&
+          t.category === category.id &&
+          t.amount < 0,
+      )
+      .reduce((sum, t) => sum - t.amount, 0);
+    const historical = previous
+      .map((m) =>
+        state.transactions
+          .filter(
+            (t) =>
+              t.date.startsWith(m) &&
+              t.category === category.id &&
+              t.amount < 0,
+          )
+          .reduce((sum, t) => sum - t.amount, 0),
+      )
+      .filter((amount) => amount > 0);
+    if (!historical.length) continue;
+    const average =
+      historical.reduce((sum, amount) => sum + amount, 0) /
+      historical.length;
+    if (now > average * 1.5) {
+      abnormal.push({
+        id: `unusual-${category.id}`,
+        text: `${category.name}: os gastos estão ${Math.round((now / average - 1) * 100)}% acima da média dos últimos meses.`,
+        page: "transactions",
+      });
+    }
+  }
   return [
     ...budgetAlerts(state, today),
+    ...abnormal,
     ...upcomingDues(state, today).map((d) => ({
       id: d.id,
       text: `${d.name}: ${dueLabel(d.daysLeft)}.`,
