@@ -8,6 +8,7 @@ import { notifyMember } from "@/lib/push";
 import { closingReport } from "@/lib/analysis";
 import { addMonths } from "@/lib/planning";
 import { sendDigest, mailReady } from "@/lib/mail";
+import { logEvent } from "@/lib/observability";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 async function job(id: string, run: () => Promise<unknown>) {
@@ -39,10 +40,16 @@ export async function GET(request: Request) {
     !timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))
   )
     return privateJson({ error: "Não autorizado." }, 401);
+  logEvent("info", "maintenance_started", {
+    membersRequested: 0,
+  });
   const day = new Date().toLocaleDateString("sv-SE", {
       timeZone: "America/Cuiaba",
     }),
     members = await query<Membership>("SELECT * FROM member");
+  logEvent("info", "maintenance_members_loaded", {
+    memberCount: members.length,
+  });
   let created = 0,
     verified = 0,
     emails = 0,
