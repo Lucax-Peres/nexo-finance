@@ -239,3 +239,39 @@ export function recurringBreakdown(state: State, month: string) {
     ),
   };
 }
+
+export function annualReport(state: State, year: number) {
+  const months = Array.from({ length: 12 }, (_, index) =>
+    `${year}-${String(index + 1).padStart(2, "0")}`,
+  );
+  const monthly = months.map((month) => {
+    const summary = summarize(
+      state.transactions.filter((t) => t.date.startsWith(month)),
+    );
+    return { month, ...summary };
+  });
+  return {
+    year,
+    monthly,
+    income: monthly.reduce((sum, m) => sum + m.income, 0),
+    expenses: monthly.reduce((sum, m) => sum + m.expenses, 0),
+    balance: monthly.reduce((sum, m) => sum + m.balance, 0),
+    categories: state.categories
+      .map((category) => ({
+        ...category,
+        amount: Math.abs(
+          state.transactions
+            .filter(
+              (t) =>
+                t.category === category.id &&
+                t.amount < 0 &&
+                t.date.startsWith(String(year)) &&
+                isEconomic(t),
+            )
+            .reduce((sum, t) => sum + t.amount, 0),
+        ),
+      }))
+      .filter((category) => category.amount > 0)
+      .sort((a, b) => b.amount - a.amount),
+  };
+}

@@ -9,6 +9,7 @@ import {
   categorySuggestion,
   recurringBreakdown,
   duplicateCandidates,
+  annualReport,
 } from "../lib/analysis";
 import { emptyPlanning } from "../lib/planning";
 import { profileHeader, importProfileSchema } from "../lib/preferences";

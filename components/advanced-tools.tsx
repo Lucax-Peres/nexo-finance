@@ -10,7 +10,10 @@ import {
   monthComparison,
   transferCandidates,
   duplicateCandidates,
+  annualReport,
 } from "@/lib/analysis";
+import { goalProjection } from "@/lib/planning";
+import ReceiptCapture from "./receipt-capture";
 import { emptyPlanning } from "@/lib/planning";
 import { parseAmount } from "@/lib/import";
 const money = (value: number) =>
@@ -23,6 +26,7 @@ const date = (value: number) =>
 const sections = [
   ["analysis", "Comparar e prever"],
   ["reconcile", "Conciliação"],
+  ["receipt", "Comprovantes"],
   ["history", "Histórico"],
   ["backups", "Backups"],
   ["services", "Integrações"],
@@ -43,11 +47,13 @@ type Mutate = (
 export default function AdvancedTools({
   state,
   month,
+  today,
   privateMode,
   mutate,
 }: {
   state: State;
   month: string;
+  today: string;
   privateMode: boolean;
   mutate: Mutate;
 }) {
@@ -188,6 +194,49 @@ export default function AdvancedTools({
     printable.focus();
     setTimeout(() => printable.print(), 300);
   }
+  function printAnnualReport() {
+    const year = Number(month.slice(0, 4));
+    const annual = annualReport(state, year);
+    const printable = window.open("", "_blank", "noopener,noreferrer");
+    if (!printable) {
+      setMessage("Permita pop-ups para gerar o PDF.");
+      return;
+    }
+    printable.document.write(`<!doctype html><html lang="pt-BR"><head>
+      <meta charset="utf-8"><title>NEXO - Relatório ${year}</title>
+      <style>
+        body{font-family:Arial,sans-serif;color:#172033;padding:32px}table{width:100%;border-collapse:collapse}
+        th,td{text-align:left;border-bottom:1px solid #e5e7eb;padding:8px}
+        .stats{display:flex;gap:16px;margin:20px 0}.stat{border:1px solid #d9deea;border-radius:10px;padding:14px}
+        @media print{body{padding:0}.stat{break-inside:avoid}}
+      </style></head><body>
+      <h1>Relatório anual NEXO · ${year}</h1>
+      <p>Somente lançamentos visíveis ao usuário atual.</p>
+      <div class="stats">
+        <div class="stat"><strong>Receitas</strong><br>${money(annual.income)}</div>
+        <div class="stat"><strong>Despesas</strong><br>${money(annual.expenses)}</div>
+        <div class="stat"><strong>Resultado</strong><br>${money(annual.balance)}</div>
+      </div>
+      <table><thead><tr><th>Mês</th><th>Receitas</th><th>Despesas</th><th>Resultado</th></tr></thead>
+      <tbody>${annual.monthly
+        .map(
+          (m) =>
+            `<tr><td>${m.month}</td><td>${money(m.income)}</td><td>${money(m.expenses)}</td><td>${money(m.balance)}</td></tr>`,
+        )
+        .join("")}</tbody></table>
+      <h2>Despesas por categoria</h2>
+      <table><thead><tr><th>Categoria</th><th>Total</th></tr></thead>
+      <tbody>${annual.categories
+        .map(
+          (category) =>
+            `<tr><td>${category.name}</td><td>${money(category.amount)}</td></tr>`,
+        )
+        .join("")}</tbody></table>
+      </body></html>`);
+    printable.document.close();
+    printable.focus();
+    setTimeout(() => printable.print(), 300);
+  }
   return (
     <div className="advanced-tools">
       <nav className="advanced-tabs" aria-label="Ferramentas da central">
@@ -315,6 +364,33 @@ export default function AdvancedTools({
             </div>
           </section>
           <section className="panel settings-card">
+            <div className="panel-heading">
+              <div>
+                <h2>Relatório anual</h2>
+                <p>Resumo dos últimos 12 meses do ano selecionado.</p>
+              </div>
+              <Button variant="outline" onClick={printAnnualReport}>
+                Gerar relatório anual
+              </Button>
+            </div>
+            {planning.goals.map((goal) => {
+              const projection = goalProjection(goal, today);
+              return (
+                <p key={goal.id}>
+                  {goal.name}: faltam {money(projection.remaining)}. Aporte
+                  recomendado de {money(projection.monthly)} por mês durante{" "}
+                  {projection.months}{" "}
+                  {projection.months === 1 ? "mês" : "meses"}.
+                </p>
+              );
+            })}
+            {!planning.goals.length && (
+              <p className="muted">
+                Cadastre metas no planejamento para calcular aportes mensais.
+              </p>
+            )}
+          </section>
+          <section className="panel settings-card">
             <h2>Previsão de compromissos</h2>
             <p>
               Cenário estimado: receitas previstas menos despesas registradas e
@@ -393,6 +469,13 @@ export default function AdvancedTools({
             </p>
           </section>
         </>
+      )}
+      {tab === "receipt" && (
+        <ReceiptCapture
+          state={state}
+          today={today}
+          mutate={mutate}
+        />
       )}
       {tab === "reconcile" && (
         <>

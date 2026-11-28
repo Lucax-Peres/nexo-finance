@@ -172,3 +172,25 @@ export function invoice(
   );
   return { purchases, paid, outstanding: Math.max(0, purchases - paid) };
 }
+
+export function goalProjection(goal: Planning["goals"][number], today: string) {
+  const remaining = Math.max(0, goal.target - goal.saved);
+  if (!remaining) {
+    return { remaining: 0, months: 0, monthly: 0, deadlineMet: true };
+  }
+  const deadline = new Date(`${goal.deadline}T12:00:00Z`);
+  const now = new Date(`${today.slice(0, 7)}-01T12:00:00Z`);
+  const months = Math.max(
+    1,
+    (deadline.getUTCFullYear() - now.getUTCFullYear()) * 12 +
+      deadline.getUTCMonth() -
+      now.getUTCMonth(),
+  );
+  const monthly = Math.ceil(remaining / months);
+  return {
+    remaining,
+    months,
+    monthly,
+    deadlineMet: false,
+  };
+}

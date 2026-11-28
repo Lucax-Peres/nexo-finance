@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { Button } from "./ui/button";
 import type { State } from "@/lib/domain";
-import { budgetAlerts } from "@/lib/alerts";
+import { budgetAlerts, financialAlerts } from "@/lib/alerts";
 import {
   dueLabel,
   dueReminders,
@@ -355,10 +355,11 @@ export default function AlertsCenter({
   state: State;
   today: string;
   mode: "local" | "private";
-  onOpenPage: (page: "calendar" | "budgets") => void;
+  onOpenPage: (page: "calendar" | "budgets" | "transactions") => void;
 }) {
   const dues = upcomingDues(state, today),
     budget = budgetAlerts(state, today),
+    unusual = financialAlerts(state, today).filter((a) => a.page === "transactions"),
     groups = [
       {
         id: "overdue",
@@ -416,6 +417,29 @@ export default function AlertsCenter({
                   type="button"
                   className="due-card"
                   onClick={() => onOpenPage("budgets")}
+                >
+                  <span className="due-icon budget">
+                    <PiggyBank size={17} />
+                  </span>
+                  <span className="due-main">
+                    <strong>{alert.text}</strong>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {unusual.length > 0 && (
+        <section className="alerts-group unusual">
+          <h3>Gastos fora do padrão</h3>
+          <ul>
+            {unusual.map((alert) => (
+              <li key={alert.id}>
+                <button
+                  type="button"
+                  className="due-card"
+                  onClick={() => onOpenPage("transactions")}
                 >
                   <span className="due-icon budget">
                     <PiggyBank size={17} />

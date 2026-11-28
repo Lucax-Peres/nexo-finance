@@ -1,6 +1,7 @@
 import { requestMember, privateJson } from "@/lib/access";
 import { mailReady } from "@/lib/mail";
 import { snapshotsConfigured } from "@/lib/snapshots";
+import { openFinanceStatus } from "@/lib/open-finance";
 export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   if (!(await requestMember(request)))
@@ -8,7 +9,7 @@ export async function GET(request: Request) {
   return privateJson({
     email: await mailReady(),
     backups: snapshotsConfigured(),
-    bankConnected: false,
+    ...openFinanceStatus(),
     openFinance: "requires_provider_and_consent",
   });
 }

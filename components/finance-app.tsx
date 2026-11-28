@@ -137,6 +137,12 @@ import SecurityTools from "./security-tools";
 import { isEconomic, withDefaultCategories } from "@/lib/domain";
 import { toCSV } from "@/lib/export";
 import { apiRequest } from "@/lib/api-client";
+import { parseQuickCapture } from "@/lib/quick-capture";
+import {
+  queueOfflineMutation,
+  readOfflineMutations,
+  clearOfflineMutation,
+} from "@/lib/offline-sync";
 
 const money = (n: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
@@ -349,6 +355,7 @@ export default function FinanceApp({
   const [editing, setEditing] = useState<Transaction | null>(null);
   // Visibility and type chosen in the open form: "Quem pagou" only applies to shared spending.
   const [draft, setDraft] = useState({ owner: "shared", type: "expense" });
+  const [quickText, setQuickText] = useState("");
   const [hiddenBanner, setHiddenBanner] = useState<string | null>(null);
   const swipe = useRef<{
     t: Transaction;
@@ -493,6 +500,34 @@ export default function FinanceApp({
       );
       go("import");
     }
+  }, [mode]);
+  useEffect(() => {
+    if (mode !== "private") return;
+    const replay = async () => {
+      const pending = readOfflineMutations();
+      if (!pending.length) return;
+      let synced = 0;
+      for (const item of pending) {
+        try {
+          const result = await apiRequest<{ state: State }>("/api/finance", {
+            method: "POST",
+            body: JSON.stringify(item.action),
+          });
+          clearOfflineMutation(item.id);
+          setState(result.state);
+          synced++;
+        } catch {
+          break;
+        }
+      }
+      if (synced)
+        setToast(
+          `${synced} ${synced === 1 ? "alteração sincronizada" : "alterações sincronizadas"}.`,
+        );
+    };
+    if (navigator.onLine) void replay();
+    window.addEventListener("online", replay);
+    return () => window.removeEventListener("online", replay);
   }, [mode]);
   const months = useMemo(
     () =>
@@ -734,6 +769,16 @@ export default function FinanceApp({
       }
       return true;
     } catch (e) {
+      if (
+        mode === "private" &&
+        typeof navigator !== "undefined" &&
+        !navigator.onLine
+      ) {
+        queueOfflineMutation(action);
+        setState((s) => update(s));
+        setToast("Alteração guardada offline. Será enviada ao reconectar.");
+        return true;
+      }
       setError(e instanceof Error ? e.message : "Erro ao salvar.");
       return false;
     } finally {
@@ -3516,6 +3561,7 @@ export default function FinanceApp({
               <AdvancedTools
                 state={state}
                 month={month}
+                today={today}
                 privateMode={mode === "private"}
                 mutate={mutate}
               />
@@ -3735,6 +3781,56 @@ export default function FinanceApp({
           )}
           {modal === "transaction" && (
             <form onSubmit={addTransaction} onChange={trackDraft}>
+              <div className="tool-form">
+                <label>
+                  Captura rápida
+                  <input
+                    value={quickText}
+                    onChange={(e) => setQuickText(e.target.value)}
+                    placeholder="Ex.: gastei 32,50 no mercado"
+                  />
+                </label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={async () => {
+                    const capture = parseQuickCapture(
+                      quickText,
+                      currentDate(),
+                      state.rules,
+                    );
+                    if (!capture) {
+                      setError("Não encontrei valor e descrição. Ex.: gastei 32,50 no mercado.");
+                      return;
+                    }
+                    const tx: Transaction = {
+                      id: crypto.randomUUID(),
+                      date: capture.date,
+                      description: capture.description,
+                      amount: capture.amount,
+                      category: capture.category,
+                      owner: draft.owner === "me" ? "me" : "shared",
+                      account,
+                    };
+                    if (
+                      await mutate(
+                        { action: "transactions", transactions: [tx] },
+                        (s) => ({
+                          ...s,
+                          transactions: [tx, ...s.transactions],
+                        }),
+                      )
+                    ) {
+                      setQuickText("");
+                      setModal(null);
+                      setToast("Lançamento rápido registrado.");
+                    }
+                  }}
+                >
+                  Registrar com um toque
+                </Button>
+              </div>
               <div className="form-grid">
                 <label>
                   Descrição
