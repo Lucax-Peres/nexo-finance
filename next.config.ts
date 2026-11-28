@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
   turbopack: {},
+  experimental: {
+    agentUpgrade: "security",
+  },
   serverExternalPackages: ["better-sqlite3"],
   webpack(config, { dev }) {
     if (dev)
@@ -29,3 +32,4 @@ const config: NextConfig = {
   },
 };
 export default config;
+
