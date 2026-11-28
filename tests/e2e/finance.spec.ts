@@ -46,6 +46,49 @@ test("painel, lançamento, persistência, filtros, orçamento e regra", async ({
   await expect(page.getByText("“padaria”")).toBeVisible();
   expect(errors).toEqual([]);
 });
+test("central de ajuda pesquisa orientações e abre a funcionalidade", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Abrir menu" }).click();
+  await page
+    .getByRole("button", { name: "Ajuda e documentação", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Entenda o NEXO, passo a passo." }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Bem-vindo ao NEXO Finance" }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await page.getByLabel("Buscar na documentação").fill("importar extrato");
+  await expect(
+    page.getByRole("heading", { name: "Importar um extrato" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Abrir Importar extrato" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Do extrato à clareza." }),
+  ).toBeVisible();
+});
+test("busca rápida mantém o foco enquanto a consulta é digitada", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Busca rápida" }).click();
+  const search = page.getByPlaceholder("Buscar páginas e ações");
+  await search.click();
+  await search.pressSequentially("Central");
+  await expect(search).toHaveValue("Central");
+  await expect(search).toBeFocused();
+  await expect(
+    page.getByRole("option", { name: "Central NEXO" }),
+  ).toBeVisible();
+});
 test("CSV, prévia, deduplicação entre importações e XLSX", async ({ page }) => {
   await page.goto("/");
   await page
@@ -59,6 +102,30 @@ test("CSV, prévia, deduplicação entre importações e XLSX", async ({ page })
     page.getByRole("heading", { name: "Revise antes de importar" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Confirmar 3 lançamentos" }).click();
+  await expect(
+    page.getByText(/3 lançamentos · .* · respeita os filtros da lista/),
+  ).toBeVisible();
+  const csvDownload = page.waitForEvent("download");
+  await page
+    .getByRole("button", { name: "Exportar 3 lançamentos em CSV" })
+    .click();
+  expect((await csvDownload).suggestedFilename()).toMatch(/\.csv$/);
+  await page.getByLabel("Buscar transações").fill("Uber");
+  await expect(
+    page.getByRole("button", { name: "Exportar 1 lançamento em CSV" }),
+  ).toBeEnabled();
+  await expect(
+    page.getByText(/1 lançamento · .* · respeita os filtros da lista/),
+  ).toBeVisible();
+  const filteredCsvDownload = page.waitForEvent("download");
+  await page
+    .getByRole("button", { name: "Exportar 1 lançamento em CSV" })
+    .click();
+  expect((await filteredCsvDownload).suggestedFilename()).toMatch(/\.csv$/);
+  await page.getByLabel("Buscar transações").fill("não existe");
+  await expect(
+    page.getByRole("button", { name: "Exportar 0 lançamentos em CSV" }),
+  ).toBeDisabled();
   await page
     .getByRole("button", { name: "Importar extrato", exact: true })
     .first()
