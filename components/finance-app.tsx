@@ -342,6 +342,10 @@ export default function FinanceApp({
   const [showFilters, setShowFilters] = useState(false);
   const [sort, setSort] = useState<Sort>(defaultSort);
   const [sidebar, setSidebar] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem("nexo-sidebar-collapsed") === "1";
+  });
   const [modal, setModal] = useState<
     | "transaction"
     | "command"
@@ -426,6 +430,20 @@ export default function FinanceApp({
       }
     }
   }, [state, ready, mode]);
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((collapsed) => {
+      const next = !collapsed;
+      try {
+        window.localStorage.setItem(
+          "nexo-sidebar-collapsed",
+          next ? "1" : "0",
+        );
+      } catch {
+        /* The preference is optional when browser storage is unavailable. */
+      }
+      return next;
+    });
+  };
   const toastTimed =
     Boolean(toast) && !(undo && toast === "Lançamento excluído.");
   useEffect(() => {
@@ -444,6 +462,13 @@ export default function FinanceApp({
     const handler = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null,
         key = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && key === "b") {
+        e.preventDefault();
+        if (window.matchMedia("(min-width: 761px)").matches)
+          toggleSidebarCollapsed();
+        else setSidebar(true);
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && key === "k") {
         e.preventDefault();
         setPaletteQuery("");
@@ -1791,7 +1816,31 @@ export default function FinanceApp({
       {sidebar && (
         <div className="sidebar-overlay" onClick={() => setSidebar(false)} />
       )}
-      <aside className={cn("sidebar", sidebar && "open")}>
+      <aside
+        className={cn(
+          "sidebar",
+          sidebar && "open",
+          sidebarCollapsed && "collapsed",
+        )}
+      >
+        <button
+          type="button"
+          className="sidebar-toggle"
+          onClick={toggleSidebarCollapsed}
+          aria-label={
+            sidebarCollapsed
+              ? "Expandir menu lateral"
+              : "Recolher menu lateral"
+          }
+          aria-pressed={sidebarCollapsed}
+          title="Recolher menu (Ctrl/Cmd+B)"
+        >
+          {sidebarCollapsed ? (
+            <ChevronRight size={16} />
+          ) : (
+            <ArrowLeft size={16} />
+          )}
+        </button>
         <a
           href="#"
           className="brand"
@@ -1825,6 +1874,8 @@ export default function FinanceApp({
               key={n.id}
               onClick={() => go(n.id)}
               className={cn("nav-item", page === n.id && "active")}
+              title={n.label}
+              aria-label={n.label}
             >
               <n.icon size={19} />
               <span>{n.label}</span>
@@ -1851,6 +1902,8 @@ export default function FinanceApp({
           <button
             className={cn("nav-item", page === "settings" && "active")}
             onClick={() => go("settings")}
+            title="Configurações"
+            aria-label="Configurações"
           >
             <Settings size={18} />
             Configurações
@@ -1875,7 +1928,12 @@ export default function FinanceApp({
           </button>
         </div>
       </aside>
-      <div className="workspace">
+      <div
+        className={cn(
+          "workspace",
+          sidebarCollapsed && "sidebar-collapsed",
+        )}
+      >
         <header className="topbar">
           <div className="breadcrumb">
             <Button
