@@ -21,6 +21,18 @@ export function dueDate(month: string, day: number) {
   return `${month}-${String(Math.min(day, last)).padStart(2, "0")}`;
 }
 
+export function calendarMonthHorizon(startMonth: string) {
+  const endMonth = `${Number(startMonth.slice(0, 4)) + 1}-06`;
+  const months: string[] = [];
+  for (
+    let month = startMonth;
+    month <= endMonth;
+    month = addMonths(`${month}-01`, 1).slice(0, 7)
+  )
+    months.push(month);
+  return months;
+}
+
 export function paymentStatus(
   date: string,
   paid: boolean,

@@ -76,6 +76,11 @@ const mutation = z.discriminatedUnion("action", [
     paidBy: z.union([z.literal(1), z.literal(2)]),
   }),
   z.object({
+    action: z.literal("splitShare"),
+    id: z.string().max(100),
+    splitShare: z.number().int().min(0).max(100),
+  }),
+  z.object({
     action: z.literal("reconcile"),
     outgoing: z.string().max(100),
     incoming: z.string().max(100),
@@ -271,12 +276,16 @@ export async function POST(req: Request) {
           );
       } else if (
         body.action === "payer" ||
+        body.action === "splitShare" ||
         body.action === "matchInvoice" ||
         body.action === "matchBill"
       ) {
         const tx = state.transactions.find((t) => t.id === body.id);
         if (!tx) return json({ error: "Lançamento não encontrado." }, 404);
         if (body.action === "payer" && tx.owner !== "shared")
+          return json({ error: "Apenas despesas compartilhadas." }, 400);
+        if (body.action === "splitShare" &&
+          (tx.owner !== "shared" || tx.amount >= 0))
           return json({ error: "Apenas despesas compartilhadas." }, 400);
         if (
           body.action === "matchInvoice" &&
@@ -295,6 +304,8 @@ export async function POST(req: Request) {
             ? { ...tx, recurringBillId: body.billId }
             : body.action === "payer"
               ? { ...tx, paidBy: body.paidBy }
+              : body.action === "splitShare"
+                ? { ...tx, splitShare: body.splitShare }
               : {
                   ...tx,
                   kind: "card_payment",

@@ -72,3 +72,30 @@ export function personalBudgetSummary(
     left: budget.income - spent.needs - spent.wants,
   };
 }
+
+export function personalBudgetHistory(
+  state: State,
+  budget: PersonalBudget,
+  month: string,
+) {
+  const [year, number] = month.split("-").map(Number);
+  const months = Array.from({ length: 3 }, (_, index) =>
+    new Date(Date.UTC(year, number - 1 - (2 - index), 1, 12))
+      .toISOString()
+      .slice(0, 7),
+  );
+  const totals = months.map((m) => personalBudgetSummary(state, budget, m));
+  const average = (kind: "needs" | "wants") =>
+    Math.round(
+      totals.reduce((sum, item) => sum + item.spent[kind], 0) /
+        months.length,
+    );
+  const needs = average("needs"),
+    wants = average("wants");
+  return {
+    needs,
+    wants,
+    income: budget.income,
+    available: budget.income - needs - wants,
+  };
+}

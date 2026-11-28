@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { emptyState, type Transaction } from "../lib/domain";
 import { emptyPlanning, planningSchema } from "../lib/planning";
 import {
+  calendarMonthHorizon,
   calendarEntries,
   dueDate,
   inflowsOfMonth,
@@ -22,6 +23,19 @@ const payment = (id: string, date: string, paid = false) => ({
   amount: 10000,
   date,
   paid,
+});
+
+test("calendário oferece meses do período atual até junho do próximo ano", () => {
+  assert.deepEqual(calendarMonthHorizon("2026-11"), [
+    "2026-11",
+    "2026-12",
+    "2027-01",
+    "2027-02",
+    "2027-03",
+    "2027-04",
+    "2027-05",
+    "2027-06",
+  ]);
 });
 
 test("vencimento mensal se ajusta ao último dia do mês", () => {

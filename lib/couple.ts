@@ -69,13 +69,37 @@ export function coupleSettlement(state: State, month: string) {
     (sum, s) => sum + (s.from === 1 ? s.amount : -s.amount),
     0,
   );
-  const assignedShares = splitTotal(total - unassigned, rule, incomes);
+  let plannedShares: [number, number] = [0, 0];
+  for (const t of rows) {
+    const amount = -t.amount;
+    const first =
+      t.splitShare !== undefined
+        ? Math.round((amount * t.splitShare) / 100)
+        : splitTotal(amount, rule, incomes)[0];
+    plannedShares[0] += first;
+  }
+  plannedShares[1] = total - plannedShares[0];
+  let assignedShares: [number, number] = [0, 0];
+  for (const t of rows) {
+    if (!t.paidBy) continue;
+    const amount = -t.amount;
+    assignedShares[0] +=
+      t.splitShare !== undefined
+        ? Math.round((amount * t.splitShare) / 100)
+        : splitTotal(amount, rule, incomes)[0];
+  }
+  assignedShares[1] = Math.max(
+    0,
+    rows
+      .filter((t) => t.paidBy)
+      .reduce((sum, t) => sum - t.amount, 0) - assignedShares[0],
+  );
   return {
     month,
     rule,
     rows,
     total,
-    shares: splitTotal(total, rule, incomes),
+    shares: plannedShares,
     paid,
     unassigned,
     settlements,
@@ -119,7 +143,12 @@ export function withPayer(
   paidBy: Slot | null | undefined,
 ): Transaction {
   const next = { ...t };
-  if (t.owner === "shared" && t.amount < 0 && paidBy) next.paidBy = paidBy;
-  else delete next.paidBy;
+  if (t.owner === "shared" && t.amount < 0) {
+    if (paidBy) next.paidBy = paidBy;
+    else delete next.paidBy;
+  } else {
+    delete next.paidBy;
+    delete next.splitShare;
+  }
   return next;
 }

@@ -85,6 +85,19 @@ test("despesa sem pagador fica de fora do saldo provisório", () => {
   assert.equal(month.memberOneOwes, -10000);
 });
 
+test("cada despesa pode ter uma divisão personalizada", () => {
+  const s = emptyState();
+  s.planning = { ...emptyPlanning(), split: { mode: "equal", share: 50 } };
+  s.transactions = [
+    { ...base, amount: -10000, paidBy: 1, splitShare: 70 },
+    { ...base, id: "b", amount: -20000, paidBy: 2, splitShare: 25 },
+  ];
+  const month = coupleSettlement(s, "2026-11");
+  assert.deepEqual(month.shares, [12000, 18000]);
+  assert.deepEqual(month.paid, [10000, 20000]);
+  assert.equal(month.memberOneOwes, 2000);
+});
+
 test("histórico mostra só meses com despesas ou acertos, do mais recente", () => {
   const s = emptyState();
   s.transactions = [
