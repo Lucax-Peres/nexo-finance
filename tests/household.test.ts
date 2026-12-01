@@ -25,8 +25,14 @@ test("membro adiciona o segundo membro e depois um convidado, respeitando o limi
     NEXO_USER_PASSWORD: "OnlyForTest-long-password1",
     NEXO_PARTNER_EMAIL: "",
   });
-  const { addHouseholdPerson, householdPeople, HouseholdError } =
-    await import("../lib/household");
+  const {
+    addHouseholdPerson,
+    householdName,
+    householdPeople,
+    HouseholdError,
+    removeGuest,
+    renameHousehold,
+  } = await import("../lib/household");
   const { membership } = await import("../lib/store");
   const { query, closeDatabase } = await import("../lib/db");
   try {
@@ -69,6 +75,30 @@ test("membro adiciona o segundo membro e depois um convidado, respeitando o limi
       3,
     );
     assert.equal((await query('SELECT 1 FROM "user"')).length, 3);
+
+    // Renaming the house is for members; names are trimmed and bounded.
+    assert.equal(
+      await renameHousehold(first, "  Casa   da Praia "),
+      "Casa da Praia",
+    );
+    assert.equal(await householdName(first.household_id), "Casa da Praia");
+    await rejects(renameHousehold(first, "x"), 400);
+    await rejects(renameHousehold(guestAccess, "Outra casa"), 403);
+
+    // Only the guest can be removed, and only by a member; the account stays.
+    const partnerAccess = (await membership(partner.person.id))!;
+    await rejects(removeGuest(guestAccess, guest.person.id), 403);
+    await rejects(removeGuest(first, partner.person.id), 404);
+    await removeGuest(partnerAccess, guest.person.id);
+    assert.equal(await membership(guest.person.id), undefined);
+    assert.equal((await query('SELECT 1 FROM "user"')).length, 3);
+
+    // Inviting the same e-mail again restores that account instead of creating another.
+    const back = await addHouseholdPerson(first, "guest@example.test");
+    assert.equal(back.person.id, guest.person.id);
+    assert.equal((await membership(guest.person.id))?.slot, 0);
+    assert.equal((await query('SELECT 1 FROM "user"')).length, 3);
+    await rejects(addHouseholdPerson(first, "partner@example.test"), 409);
   } finally {
     await closeDatabase();
   }
@@ -77,15 +107,7 @@ test("membro adiciona o segundo membro e depois um convidado, respeitando o limi
 test("a vaga livre de membro é preenchida antes da vaga de convidado", async () => {
   const { nextAccess } = await import("../lib/household");
   assert.deepEqual(nextAccess([]), { role: "member", slot: 1 });
-  assert.deepEqual(
-    nextAccess([{ id: "a", name: "A", email: "a@x.test", slot: 2 }]),
-    { role: "member", slot: 1 },
-  );
-  assert.deepEqual(
-    nextAccess([
-      { id: "a", name: "A", email: "a@x.test", slot: 1 },
-      { id: "b", name: "B", email: "b@x.test", slot: 2 },
-    ]),
-    { role: "guest" },
-  );
+  assert.deepEqual(nextAccess([{ slot: 2 }]), { role: "member", slot: 1 });
+  assert.deepEqual(nextAccess([{ slot: 1 }, { slot: 2 }]), { role: "guest" });
+  assert.equal(nextAccess([{ slot: 1 }, { slot: 2 }, { slot: 0 }]), null);
 });

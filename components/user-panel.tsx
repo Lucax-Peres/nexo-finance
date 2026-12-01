@@ -13,7 +13,6 @@ import {
   Trash2,
 } from "lucide-react";
 import { Button, cn } from "./ui/button";
-import HouseholdPeople from "./household-people";
 
 /** Profile picture, or the first letter of the name when there is none (or it fails to load). */
 export function Avatar({
@@ -80,6 +79,12 @@ async function squarePhoto(file: File) {
 }
 
 const links = [
+  {
+    id: "household",
+    icon: House,
+    title: "Nossa casa",
+    text: "Pessoas, convites e nome da casa",
+  },
   {
     id: "alerts",
     icon: Bell,
@@ -253,8 +258,6 @@ export default function UserPanel({
           {notice}
         </p>
       )}
-
-      {mode === "private" && <HouseholdPeople />}
 
       <nav className="user-links" aria-label="Atalhos da conta">
         {links.map((link) => (

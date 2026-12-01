@@ -812,6 +812,23 @@ test("login real, persistência privada, isolamento entre os dois membros e orig
     await d.getByRole("button", { name: "Salvar transação" }).click();
     await expect(d).not.toBeVisible();
   };
+  // The sidebar's house card opens the house panel with everyone who has access.
+  const houseCard = page.locator(".household-card");
+  await expect(houseCard).toContainText("Casa de teste");
+  await expect(houseCard).toContainText("3 pessoas");
+  await houseCard.click();
+  const house = page.getByRole("dialog", { name: "Casa de teste" });
+  await expect(house.locator(".house-person")).toHaveCount(3);
+  await expect(house.getByText("Pessoa Convidada")).toBeVisible();
+  await expect(house.getByLabel("Seu nome na casa")).toHaveValue("Pessoa A");
+  await expect(house.getByRole("button", { name: "Convidar" })).toHaveCount(0);
+  await house.getByRole("button", { name: "Acerto do casal" }).click();
+  await expect(house).toBeHidden();
+  await expect(page.locator(".breadcrumb strong")).toHaveText(
+    "Acerto do casal",
+  );
+  await page.getByRole("button", { name: "Visão geral", exact: true }).click();
+
   await add("Só pessoa A", "me");
   await add("Despesa da casa", "shared");
   const before = await (await page.request.get("/api/finance")).json();

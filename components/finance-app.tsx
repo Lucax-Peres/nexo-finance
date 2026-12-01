@@ -135,6 +135,10 @@ import RecurringPage from "./recurring-page";
 import CalendarTools from "./calendar-tools";
 import PersonalBudgetView from "./personal-budget";
 import UserPanel, { Avatar } from "./user-panel";
+import HouseholdPanel, {
+  householdSummary,
+  useHousehold,
+} from "./household-panel";
 import SecurityTools from "./security-tools";
 import { isEconomic, withDefaultCategories } from "@/lib/domain";
 import { toCSV } from "@/lib/export";
@@ -261,7 +265,9 @@ function Dialog({
   useEffect(() => {
     const previous = document.activeElement as HTMLElement;
     const node = ref.current;
+    // A panel can ask to start on itself, so phones don't open the keyboard.
     const focusTarget =
+      node?.querySelector<HTMLElement>("[data-initial-focus]") ??
       node?.querySelector<HTMLElement>("[autofocus]") ??
       node?.querySelector<HTMLElement>('input:not([type="hidden"])') ??
       node?.querySelector<HTMLElement>("button:not(:disabled),select");
@@ -367,6 +373,7 @@ export default function FinanceApp({
     | "alerts"
     | "edit"
     | "profile"
+    | "household"
     | null
   >(null);
   const [paletteQuery, setPaletteQuery] = useState("");
@@ -409,6 +416,17 @@ export default function FinanceApp({
   const [avatar, setAvatar] = useState<string | null>(initialAvatar ?? null);
   const inputRef = useRef<HTMLInputElement>(null);
   const { data: session } = authClient.useSession();
+  const household = useHousehold(mode === "private");
+  const houseName =
+    (mode === "private" && household.info?.name) || "Nossa casa";
+  // The couple's initials in the sidebar card: the real members once loaded.
+  const coupleInitials = [1, 2].map(
+    (slot, i) =>
+      household.info?.people
+        .find((p) => p.slot === slot)
+        ?.name.trim()[0]
+        ?.toUpperCase() ?? ["V", "C"][i],
+  );
   useEffect(() => {
     if (privateOnly) return;
     try {
@@ -1888,16 +1906,29 @@ export default function FinanceApp({
             NEXO<span className="brand-finance">FINANCE</span>
           </span>
         </a>
-        <div className="household-card">
+        <button
+          type="button"
+          className="household-card"
+          aria-label={`Abrir ${houseName}: pessoas e convites`}
+          title={houseName}
+          onClick={() => {
+            setSidebar(false);
+            showModal("household");
+          }}
+        >
           <div className="household-icon">
             <House size={18} />
           </div>
           <div>
-            <strong>Nossa casa</strong>
-            <span>Espaço do casal</span>
+            <strong>{houseName}</strong>
+            <span>
+              {mode === "local"
+                ? "Dados neste navegador"
+                : householdSummary(household.info)}
+            </span>
           </div>
-          <ChevronDown size={14} />
-        </div>
+          <ChevronRight size={14} />
+        </button>
         <span className="nav-heading">PRINCIPAL</span>
         <nav aria-label="Navegação principal">
           {nav.map((n) => (
@@ -1917,8 +1948,9 @@ export default function FinanceApp({
         <div className="sidebar-bottom">
           <div className="together-card">
             <div className="avatar-stack">
-              <span>V</span>
-              <span>C</span>
+              {coupleInitials.map((initial, i) => (
+                <span key={i}>{initial}</span>
+              ))}
               <i>
                 <Heart size={10} />
               </i>
@@ -1977,7 +2009,7 @@ export default function FinanceApp({
               <Menu size={21} />
             </Button>
             <House size={15} />
-            <span>Nossa casa</span>
+            <span>{houseName}</span>
             <ChevronRight size={12} />
             <strong
               aria-label={page === "help" ? "Ajuda e documentação" : undefined}
@@ -3944,7 +3976,10 @@ export default function FinanceApp({
       {modal && (
         <Dialog
           variant={
-            modal === "alerts" || modal === "edit" || modal === "profile"
+            modal === "alerts" ||
+            modal === "edit" ||
+            modal === "profile" ||
+            modal === "household"
               ? "side"
               : undefined
           }
@@ -3955,6 +3990,8 @@ export default function FinanceApp({
               ? "Nova transação"
               : modal === "profile"
                 ? "Seu perfil"
+                : modal === "household"
+                  ? houseName
                 : modal === "alerts"
                   ? "Avisos e vencimentos"
                   : modal === "edit"
@@ -4257,6 +4294,7 @@ export default function FinanceApp({
               onImage={setAvatar}
               onNavigate={(target) => {
                 if (target === "alerts") setModal("alerts");
+                else if (target === "household") setModal("household");
                 else {
                   setModal(null);
                   go(target);
@@ -4266,6 +4304,26 @@ export default function FinanceApp({
               onLogout={async () => {
                 setModal(null);
                 await logout();
+              }}
+            />
+          )}
+          {modal === "household" && (
+            <HouseholdPanel
+              mode={mode}
+              household={household}
+              onNavigate={(target) => {
+                setModal(null);
+                go(target);
+              }}
+              onLogin={() => showModal("login")}
+              onMyName={(name) => {
+                setCurrentUser(name);
+                setState((s) => ({
+                  ...s,
+                  members: s.members?.map((m) =>
+                    m.slot === s.viewerSlot ? { ...m, name } : m,
+                  ),
+                }));
               }}
             />
           )}

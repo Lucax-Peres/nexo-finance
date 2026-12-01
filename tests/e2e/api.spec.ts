@@ -857,6 +857,25 @@ test("API: autenticação, privacidade, persistência, deduplicação e logout r
     [0, false],
   ]);
   expect(house.people[1].email).toBe("test-b@example.test");
+  expect(house.name).toBe("Casa de teste");
+  const rename = async (data: object) =>
+    (await a.fetch("/api/household", { method: "PATCH", data })).json();
+  expect(await rename({ houseName: " Casa  nova " })).toEqual({
+    name: "Casa nova",
+  });
+  expect(await rename({ myName: "Ana" })).toEqual({ myName: "Ana" });
+  const renamed = await (await a.get("/api/household")).json();
+  expect([renamed.name, renamed.people[0].name]).toEqual(["Casa nova", "Ana"]);
+  expect(
+    (
+      await a.fetch("/api/household", {
+        method: "PATCH",
+        data: { myName: "A" },
+      })
+    ).status(),
+  ).toBe(400);
+  await rename({ houseName: "Casa de teste" });
+  await rename({ myName: "Pessoa A" });
   expect(house.canManage).toBe(true);
   expect(house.next).toBeNull();
   expect(

@@ -274,14 +274,38 @@ strong {
   display: flex;
   gap: 10px;
   align-items: center;
+  width: calc(100% - 4px);
   border: 1px solid #29364a;
   background: #141e2e;
   border-radius: 8px;
   padding: 12px 10px;
   margin: 4px 2px 24px;
+  color: inherit;
+  text-align: left;
+  transition:
+    border-color 0.18s,
+    background 0.18s;
+}
+.household-card:hover {
+  border-color: #2f5560;
+  background: #16263a;
+}
+.household-card:hover > svg {
+  color: var(--cyan);
+  transform: translateX(2px);
+}
+.household-card > svg {
+  transition: transform 0.18s;
 }
 .household-card > div:nth-child(2) {
   flex: 1;
+  min-width: 0;
+}
+.household-card strong {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .household-card strong {
   font-size: 12px;
@@ -4807,95 +4831,247 @@ tbody tr.row-new {
   border: 1px solid #22324a;
   border-radius: 14px;
 }
-.household {
+.house-panel {
+  display: grid;
+  gap: 16px;
+  outline: none;
+}
+.house-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid #24384c;
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 10% 0%, #31d7cb2e, transparent 55%),
+    radial-gradient(circle at 100% 100%, #a69aef26, transparent 60%), #0f1a2a;
+  animation: page-in 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.house-hero-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #1b4a4d, #2a2f58);
+  color: #8ff0e2;
+  box-shadow: 0 0 0 1px #2e5a60 inset;
+}
+.house-hero-text {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+.house-hero-text > span {
+  color: #8ea1bb;
+  font-size: 12px;
+}
+.house-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+.house-name > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.house-name-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.house-name-form input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.house-icon-button {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #8396af;
+}
+.house-icon-button:hover {
+  border-color: #2a3c52;
+  background: #15243a;
+  color: var(--cyan);
+}
+.house-icon-button.confirm {
+  background: var(--cyan);
+  color: #062923;
+}
+.house-icon-button.danger:hover {
+  border-color: #4a2633;
+  background: #2a1520;
+  color: #f47b91;
+}
+.house-stack {
+  display: flex;
+  flex-shrink: 0;
+}
+.house-stack .avatar-photo {
+  box-shadow: 0 0 0 2px #0f1a2a;
+  font-size: 12px !important;
+}
+.house-stack .avatar-photo + .avatar-photo {
+  margin-left: -9px;
+}
+/* While the name is edited, the field gets the room of the photos. */
+.house-hero:has(.house-name-form) .house-stack {
+  display: none;
+}
+.house-card {
   display: grid;
   overflow: hidden;
   border: 1px solid #22324a;
   border-radius: 14px;
   background: #0f1a2a;
 }
-.household-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px;
+.house-card-head {
+  display: grid;
+  gap: 3px;
+  padding: 14px 14px 12px;
 }
-.household-list {
+.house-card-head strong,
+.house-my-name label strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.house-card-head small,
+.house-my-name label small {
+  color: #8396af;
+  font-size: 12px;
+}
+.house-people {
   display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.household-person {
+.house-person {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-top: 1px solid #1d2b3f;
+}
+.house-person-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 14px;
-  border-top: 1px solid #1d2b3f;
-}
-.household-initial {
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  font-size: 13px;
-}
-.household-person-text {
-  display: grid;
-  gap: 2px;
   min-width: 0;
-  margin-right: auto;
 }
-.household-person-text strong {
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.household-person-text em {
-  color: #8396af;
-  font-style: normal;
-  font-weight: 500;
-}
-.household-person-text small {
-  overflow: hidden;
-  color: #8396af;
-  font-size: 12px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.household-add {
+.house-person-text {
   display: grid;
-  gap: 8px;
-  padding: 14px;
-  border-top: 1px solid #1d2b3f;
-}
-.household .household-add > label {
-  margin-bottom: 0;
-  color: inherit;
-  font-size: 13px;
-  font-weight: 600;
-}
-.household-add-row {
-  display: flex;
-  gap: 8px;
-}
-.household-add-row input {
+  gap: 3px;
   flex: 1;
   min-width: 0;
 }
-.household-hint,
-.household-empty {
+.house-person-text strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.house-person-text strong > span,
+.house-person-text small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.house-person-text small {
+  color: #8396af;
+  font-size: 12px;
+}
+.house-you {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 20px;
+  background: #1c2c44;
+  color: #a9c2e0;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 600;
+}
+.house-chip-guest {
+  border-color: #3a3560;
+  background: #1d1b36;
+  color: #c3b9ff;
+}
+.house-person.free .house-person-text strong {
+  color: #b9c7d8;
+}
+.house-person.free .house-person-text small {
+  white-space: normal;
+  line-height: 1.45;
+}
+.house-free-avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border: 1.5px dashed #33506a;
+  border-radius: 50%;
+  color: #6f8db0;
+}
+.house-slot-note {
+  padding-left: 52px;
+}
+.house-invite {
+  display: grid;
+  gap: 8px;
+  margin-left: 52px;
+  padding: 12px;
+  border: 1px solid #22324a;
+  border-radius: 12px;
+  background: #0b1524;
+  animation: slide-down 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.modal form.house-invite > label,
+.house-invite > label {
+  margin-bottom: 0;
+  color: #c3d0df;
+  font-size: 12px;
+  font-weight: 600;
+}
+.house-invite-row {
+  display: flex;
+  gap: 8px;
+}
+.house-invite-row input {
+  flex: 1;
+  min-width: 0;
+}
+.house-muted {
   margin: 0;
   color: #8396af;
   font-size: 12px;
   line-height: 1.5;
 }
-.household-empty {
-  padding: 12px 14px;
-  border-top: 1px solid #1d2b3f;
+.house-local {
+  padding: 0 2px;
+  font-size: 13px;
 }
-.household-confirm {
+.house-confirm {
   display: grid;
   gap: 10px;
   padding: 12px;
@@ -4904,16 +5080,108 @@ tbody tr.row-new {
   background: #11292b;
   animation: slide-down 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 }
-.household-confirm p {
+.house-person-row .house-confirm {
+  flex-basis: 100%;
+}
+.house-person-row:has(.house-confirm) {
+  flex-wrap: wrap;
+}
+.house-confirm.danger {
+  border-color: #4a2633;
+  background: #1a1219;
+}
+.house-confirm p {
   margin: 0;
   color: #c8d6e5;
   font-size: 13px;
   line-height: 1.5;
 }
-.household > .error-message,
-.household-notice {
+.house-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.house-danger-button {
+  background: #e0607a;
+  color: #2a0a12;
+}
+.house-danger-button:hover {
+  background: #f47b91;
+}
+.house-text-button {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #8396af;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.house-text-button:hover {
+  color: var(--cyan);
+}
+.house-notice {
+  margin: 0;
+  color: #9fd9cf;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.house-card-foot {
+  padding: 12px 14px;
+  border-top: 1px solid #1d2b3f;
+}
+.house-field-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: #f7a8b8;
+  font-size: 12px;
+}
+.house-my-name {
+  gap: 10px;
+  padding: 14px;
+}
+.modal form.house-my-name > label,
+.house-my-name > label {
+  display: grid;
+  gap: 3px;
+  margin-bottom: 0;
+  color: inherit;
+}
+.house-rules ul {
+  display: grid;
+  gap: 10px;
   margin: 0;
   padding: 0 14px 14px;
+  list-style: none;
+}
+.house-rules li {
+  display: flex;
+  gap: 10px;
+  color: #a9b7ca;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.house-rules li > svg {
+  margin-top: 1px;
+  color: var(--cyan);
+}
+.house-rules li strong {
+  color: #dbe5f1;
+}
+@media (max-width: 480px) {
+  .house-hero {
+    flex-wrap: wrap;
+  }
+  .house-invite,
+  .house-slot-note {
+    margin-left: 0;
+    padding-left: 0;
+  }
+  .house-invite {
+    padding-left: 12px;
+  }
 }
 .user-link,
 .user-exit-button {
