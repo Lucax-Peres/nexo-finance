@@ -9059,10 +9059,11 @@ th:hover .th-idle,
     radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--tone) 13%, transparent), transparent 62%),
     linear-gradient(140deg, #121d2d, #0f1928);
 }
+.cal-stat.out { --tone: #ff9f7a; }
 .cal-stat.in { --tone: var(--cal-inflow); }
-.cal-stat.paid { --tone: #6aa8ff; }
+.cal-stat.due { --tone: var(--cal-card); }
+.cal-stat.expected { --tone: #6aa8ff; }
 .cal-stat.late { --tone: var(--cal-late); border-color: #4a2633; }
-.cal-stat.ok { --tone: var(--cal-inflow); }
 .cal-stat-icon {
   display: grid;
   place-items: center;
@@ -9084,8 +9085,12 @@ th:hover .th-idle,
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
-.cal-stat strong.inflow { color: #6fe0bd; }
-.cal-stat.late strong { color: #ff9fb0; }
+.cal-stat strong.inflow { color: #9cc4ff; }
+.cal-stat strong.received { color: #6fe0bd; }
+.cal-stat.late .cal-stat-note { color: #ff9fb0; }
+.cal-stat-note b { font-weight: 600; }
+.cal-stat-note b.pos { color: #6fe0bd; }
+.cal-stat-note b.neg { color: #ff9fb0; }
 .cal-stat-note {
   color: #74869f;
   font-size: 11px;
@@ -9258,7 +9263,7 @@ th:hover .th-idle,
   flex-direction: column;
   gap: 4px;
   min-width: 0;
-  min-height: 104px;
+  min-height: 118px;
   padding: 8px 7px 7px;
   border: 1px solid #1e2c40;
   border-radius: 10px;
@@ -9341,6 +9346,16 @@ th:hover .th-idle,
 }
 .calendar-chip.inflow.overdue {
   --k: var(--cal-card);
+}
+/* Already launched: quieter than what is still to happen. */
+.calendar-chip.launched {
+  background: #152133;
+  box-shadow: inset 2px 0 0 #4e6380;
+  color: #b4c2d5;
+}
+.calendar-chip.launched.in {
+  box-shadow: inset 2px 0 0 var(--cal-inflow);
+  color: #a9ecd3;
 }
 .calendar-more {
   padding-left: 2px;

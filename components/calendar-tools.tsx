@@ -14,7 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "./ui/button";
-import type { State, Transaction } from "@/lib/domain";
+import { summarize, type State, type Transaction } from "@/lib/domain";
 import {
   emptyPersonalSchedule,
   emptyPlanning,
@@ -375,7 +375,12 @@ export default function CalendarTools({
     );
   }
 
-  const openTotal = open.reduce((s, e) => s + e.amount, 0),
+  // Same totals as the overview: everything launched in the month, scheduled items
+  // included once they were paid and recorded.
+  const monthTotals = summarize(
+      state.transactions.filter((t) => t.date.startsWith(month)),
+    ),
+    openTotal = open.reduce((s, e) => s + e.amount, 0),
     paidTotal = outgoing
       .filter((e) => e.status === "paid")
       .reduce((s, e) => s + e.amount, 0),
@@ -462,17 +467,58 @@ export default function CalendarTools({
           <span className="cal-stat-icon" aria-hidden="true">
             <ArrowUpRight size={17} />
           </span>
-          <small>A pagar no mês</small>
-          <strong>{money(openTotal)}</strong>
+          <small>Saiu no mês</small>
+          <strong>{money(monthTotals.expenses)}</strong>
           <span className="cal-stat-note">
-            {open.length
-              ? `${open.length} ${open.length === 1 ? "conta em aberto" : "contas em aberto"}`
-              : "Nada em aberto"}
+            {monthTotals.expenses
+              ? "Gastos lançados e contas pagas"
+              : "Nenhum gasto lançado"}
           </span>
         </div>
         <div className="cal-stat in">
           <span className="cal-stat-icon" aria-hidden="true">
             <ArrowDownLeft size={17} />
+          </span>
+          <small>Entrou no mês</small>
+          <strong className="received">{money(monthTotals.income)}</strong>
+          <span className="cal-stat-note">
+            Saldo do mês{" "}
+            <b className={monthTotals.balance < 0 ? "neg" : "pos"}>
+              {monthTotals.balance < 0 ? "−" : "+"}
+              {money(Math.abs(monthTotals.balance))}
+            </b>
+          </span>
+        </div>
+        <div className={overdue.length ? "cal-stat late" : "cal-stat due"}>
+          <span className="cal-stat-icon" aria-hidden="true">
+            {overdue.length ? (
+              <AlertTriangle size={17} />
+            ) : (
+              <CalendarClock size={17} />
+            )}
+          </span>
+          <small>A pagar no mês</small>
+          <strong>{money(openTotal)}</strong>
+          <span
+            className="cal-progress"
+            role="img"
+            aria-label={`${paidShare}% das contas do mês pagas`}
+          >
+            <i style={{ width: `${paidShare}%` }} />
+          </span>
+          <span className="cal-stat-note">
+            {overdue.length
+              ? `${overdue.length} ${overdue.length === 1 ? "vencida" : "vencidas"} · ${money(overdue.reduce((s, e) => s + e.amount, 0))}`
+              : open.length
+                ? `${open.length} em aberto · ${paidShare}% das contas pagas`
+                : paidTotal
+                  ? "Todas as contas do mês pagas"
+                  : "Nenhuma conta agendada"}
+          </span>
+        </div>
+        <div className="cal-stat expected">
+          <span className="cal-stat-icon" aria-hidden="true">
+            <CheckCircle2 size={17} />
           </span>
           <small>A receber no mês</small>
           <strong className="inflow">
@@ -482,37 +528,6 @@ export default function CalendarTools({
             {incomingOpen.length
               ? `${incomingOpen.length} ${incomingOpen.length === 1 ? "entrada prevista" : "entradas previstas"}`
               : "Nenhuma entrada prevista"}
-          </span>
-        </div>
-        <div className="cal-stat paid">
-          <span className="cal-stat-icon" aria-hidden="true">
-            <CheckCircle2 size={17} />
-          </span>
-          <small>Já pago</small>
-          <strong>{money(paidTotal)}</strong>
-          <span
-            className="cal-progress"
-            role="img"
-            aria-label={`${paidShare}% das contas do mês pagas`}
-          >
-            <i style={{ width: `${paidShare}%` }} />
-          </span>
-          <span className="cal-stat-note">{paidShare}% das contas do mês</span>
-        </div>
-        <div className={overdue.length ? "cal-stat late" : "cal-stat ok"}>
-          <span className="cal-stat-icon" aria-hidden="true">
-            {overdue.length ? (
-              <AlertTriangle size={17} />
-            ) : (
-              <ShieldCheck size={17} />
-            )}
-          </span>
-          <small>Vencidos</small>
-          <strong>{overdue.length}</strong>
-          <span className="cal-stat-note">
-            {overdue.length
-              ? `${money(overdue.reduce((s, e) => s + e.amount, 0))} em atraso`
-              : "Tudo em dia"}
           </span>
         </div>
       </section>
@@ -642,9 +657,14 @@ export default function CalendarTools({
             <header className="cal-panel-head">
               <h2>{monthTitle(month)}</h2>
               <span>
-                {entries.length
-                  ? `${entries.length} ${entries.length === 1 ? "item na agenda" : "itens na agenda"}`
-                  : "Agenda livre"}
+                {[
+                  entries.length
+                    ? `${entries.length} ${entries.length === 1 ? "item na agenda" : "itens na agenda"}`
+                    : "Agenda livre",
+                  launched.length ? launchedCount(launched.length) : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </span>
             </header>
             <div className="calendar-weekdays" aria-hidden="true">
@@ -661,7 +681,25 @@ export default function CalendarTools({
                   dayRows = launchedOn(date),
                   dayWarranty = warranties.filter((w) => w.date === date),
                   weekday = new Date(`${date}T12:00:00Z`).getUTCDay(),
-                  net = netOf(dayRows);
+                  net = netOf(dayRows),
+                  // Scheduled first, then warranties, then what was launched.
+                  chips = [
+                    ...items.map((e) => ({
+                      key: e.id,
+                      tone: `${e.kind} ${e.status}`,
+                      name: e.name,
+                    })),
+                    ...dayWarranty.map((w) => ({
+                      key: w.id,
+                      tone: "warranty",
+                      name: w.name,
+                    })),
+                    ...dayRows.map((r) => ({
+                      key: r.id,
+                      tone: `launched${r.amount > 0 ? " in" : ""}`,
+                      name: r.description,
+                    })),
+                  ];
                 return (
                   <button
                     key={date}
@@ -684,23 +722,15 @@ export default function CalendarTools({
                     <span className="calendar-number">
                       {Number(date.slice(8))}
                     </span>
-                    {items.slice(0, 2).map((e) => (
-                      <span
-                        key={e.id}
-                        className={`calendar-chip ${e.kind} ${e.status}`}
-                      >
-                        {e.name}
+                    {chips.slice(0, 3).map((c) => (
+                      <span key={c.key} className={`calendar-chip ${c.tone}`}>
+                        {c.name}
                       </span>
                     ))}
-                    {items.length > 2 && (
+                    {chips.length > 3 && (
                       <span className="calendar-more">
-                        +{items.length - 2}{" "}
-                        {items.length - 2 === 1 ? "item" : "itens"}
-                      </span>
-                    )}
-                    {dayWarranty.length > 0 && items.length < 2 && (
-                      <span className="calendar-chip warranty">
-                        {dayWarranty[0].name}
+                        +{chips.length - 3}{" "}
+                        {chips.length - 3 === 1 ? "item" : "itens"}
                       </span>
                     )}
                     {dayRows.length > 0 && (
