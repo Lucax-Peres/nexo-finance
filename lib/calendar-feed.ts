@@ -1,7 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
-import { calendarEntries, warrantiesOfMonth, type CalendarEntry } from "./calendar";
+import {
+  calendarEntries,
+  launchedOfMonth,
+  warrantiesOfMonth,
+  type CalendarEntry,
+} from "./calendar";
 import { execute, query } from "./db";
-import type { State } from "./domain";
+import type { State, Transaction } from "./domain";
 import { addMonths } from "./planning";
 import { membership, type Membership } from "./store";
 
@@ -79,6 +84,12 @@ function summary(e: CalendarEntry) {
   if (e.kind === "card") return `${e.name} (${money(e.amount)})`;
   return `Pagar: ${e.name} (${money(e.amount)})`;
 }
+/** Something already launched: spending reads as a cost, income as money in. */
+function launchedSummary(t: Transaction) {
+  return t.amount > 0
+    ? `Recebido: ${t.description} (+${money(t.amount)})`
+    : `Gasto: ${t.description} (${money(-t.amount)})`;
+}
 const statusText: Record<CalendarEntry["status"], string> = {
   paid: "Pago",
   overdue: "Vencido",
@@ -89,8 +100,9 @@ const statusText: Record<CalendarEntry["status"], string> = {
 /**
  * The viewer's calendar as an iCalendar file: scheduled payments, bills, card
  * invoices and expected income from last month to a year ahead, plus the end
- * of the household goods' warranties. Unpaid payments get a reminder the day
- * before at 9h.
+ * of the household goods' warranties and the entries already launched (no
+ * reminder: they have happened). Unpaid payments get a reminder the day before
+ * at 9h.
  */
 export function buildCalendarFeed(state: State, today: string, now = new Date()) {
   const stamp = now.toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z",
@@ -105,7 +117,7 @@ export function buildCalendarFeed(state: State, today: string, now = new Date())
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     "X-WR-CALNAME:NEXO Finance",
-    "X-WR-CALDESC:Vencimentos e entradas previstas da casa",
+    "X-WR-CALDESC:Vencimentos\, entradas previstas e lançamentos da casa",
     "REFRESH-INTERVAL;VALUE=DURATION:PT6H",
     "X-PUBLISHED-TTL:PT6H",
   ];
@@ -145,6 +157,26 @@ export function buildCalendarFeed(state: State, today: string, now = new Date())
         `${e.kind === "inflow" ? (e.status === "paid" ? "Recebido" : "A receber") : statusText[e.status]}${e.personal ? " · pessoal" : ""} · NEXO Finance`,
         e.kind !== "inflow" && e.status !== "paid",
       );
+    for (const t of launchedOfMonth(state, month)) {
+      const category =
+        state.categories.find((c) => c.id === t.category)?.name ?? "Sem categoria";
+      event(
+        `launched-${t.id}`,
+        t.date,
+        launchedSummary(t),
+        [
+          `Lançado · ${category}`,
+          t.installments && t.installments > 1
+            ? `parcela ${t.installment}/${t.installments}`
+            : "",
+          t.owner === "shared" ? "" : "pessoal",
+          "NEXO Finance",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        false,
+      );
+    }
     for (const w of warrantiesOfMonth(state, month))
       event(
         `${w.id}-${w.date}`,

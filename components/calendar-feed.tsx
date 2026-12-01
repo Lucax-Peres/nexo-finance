@@ -61,8 +61,9 @@ export default function CalendarFeed() {
         <div>
           <h2 id="calendar-feed-title">Ver no Google Agenda ou no iPhone</h2>
           <p className="muted">
-            Assine o calendário do NEXO e receba os vencimentos e as entradas
-            previstas na agenda do celular, mesmo com o app fechado.
+            Assine o calendário do NEXO e veja na agenda do celular os
+            vencimentos, as entradas previstas e o que já foi lançado, mesmo
+            com o app fechado.
           </p>
         </div>
       </div>
@@ -89,8 +90,9 @@ export default function CalendarFeed() {
             calendário assinado.
           </li>
           <li>
-            O link mostra só os seus itens e os da casa. Guarde-o como uma
-            senha: quem tiver o link vê os vencimentos.
+            O link mostra só os seus itens e os da casa, incluindo os
+            lançamentos. Guarde-o como uma senha: quem tiver o link vê esses
+            valores. O Google Agenda pode levar até um dia para atualizar.
           </li>
         </ol>
       )}

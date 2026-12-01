@@ -316,6 +316,28 @@ test("arquivo de agenda segue o formato iCalendar, com lembrete e garantia", () 
     assert.ok(Buffer.byteLength(line, "utf8") <= 75, line);
 });
 
+test("link da agenda traz os lançamentos do mês, sem alerta e sem o que veio do calendário", () => {
+  const s = base();
+  s.transactions = [
+    tx({ id: "m", date: "2026-12-03", amount: -64250, description: "Mercado", category: "food" }),
+    tx({ id: "s", date: "2026-12-05", amount: 650000, description: "Salário", category: "income", kind: "income" }),
+    tx({ id: "u", date: "2026-12-04", amount: -3100, description: "Uber", owner: "me" }),
+    // Recorded by paying a calendar item: the item already shows it as paid.
+    tx({ id: "c", date: "2026-12-06", amount: -9000, description: "Conta paga", externalId: "calendar:payment:x:2026-12" }),
+    tx({ id: "t", date: "2026-12-07", amount: -50000, description: "Transferência", kind: "transfer" }),
+  ];
+  const ics = buildCalendarFeed(s, "2026-12-10", new Date("2026-12-10T12:00:00Z")).replace(/\r\n /g, "");
+  const events = ics.split("BEGIN:VEVENT").slice(1);
+  const of = (uid: string) => events.find((e) => e.includes(`UID:launched-${uid}@`));
+  assert.ok(of("m")?.includes("SUMMARY:Gasto: Mercado (R$"));
+  assert.ok(of("m")?.includes("DTSTART;VALUE=DATE:20261203"));
+  assert.ok(!of("m")?.includes("BEGIN:VALARM"));
+  assert.ok(of("s")?.includes("SUMMARY:Recebido: Salário (+R$"));
+  assert.ok(of("u")?.includes("· pessoal ·"));
+  assert.equal(of("c"), undefined);
+  assert.equal(of("t"), undefined);
+});
+
 test("fechamento do mês do casal resume pagamentos, acerto, gastos, meta e próxima compra", () => {
   const s = base();
   s.planning!.goals = [
