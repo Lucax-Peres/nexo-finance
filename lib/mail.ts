@@ -29,7 +29,8 @@ async function configuration(email?: string) {
     };
   const [record] = email
     ? await query<{ payload: string; id: string }>(
-        "SELECT s.id,s.payload FROM finance_secret s JOIN member m ON s.id='smtp:'||m.household_id JOIN \"user\" u ON u.id=m.user_id WHERE lower(u.email)=lower(?)",
+        // Guests receive links through the same household sender as members.
+        "SELECT s.id,s.payload FROM finance_secret s JOIN (SELECT user_id,household_id FROM member UNION ALL SELECT user_id,household_id FROM household_guest) m ON s.id='smtp:'||m.household_id JOIN \"user\" u ON u.id=m.user_id WHERE lower(u.email)=lower(?)",
         [email],
       )
     : await query<{ payload: string; id: string }>(

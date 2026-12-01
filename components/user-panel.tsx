@@ -13,6 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { Button, cn } from "./ui/button";
+import HouseholdPeople from "./household-people";
 
 /** Profile picture, or the first letter of the name when there is none (or it fails to load). */
 export function Avatar({
@@ -197,12 +198,20 @@ export default function UserPanel({
               <ShieldCheck size={13} />
               {mode === "private" ? "Espaço privado" : "Dados neste navegador"}
             </span>
-            {mode === "private" && slot && (
-              <span className="user-chip">
-                <House size={13} />
-                Membro {slot} da casa
-              </span>
-            )}
+            {mode === "private" &&
+              (slot === 0 ? (
+                <span className="user-chip">
+                  <House size={13} />
+                  Acesso convidado
+                </span>
+              ) : (
+                slot && (
+                  <span className="user-chip">
+                    <House size={13} />
+                    Membro {slot} da casa
+                  </span>
+                )
+              ))}
           </div>
         </div>
       </section>
@@ -244,6 +253,8 @@ export default function UserPanel({
           {notice}
         </p>
       )}
+
+      {mode === "private" && <HouseholdPeople />}
 
       <nav className="user-links" aria-label="Atalhos da conta">
         {links.map((link) => (

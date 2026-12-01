@@ -44,7 +44,7 @@ test("provisionamento cria exatamente dois acessos e recusa reconfiguração", (
   db.close();
 });
 
-test("primeiro membro pode ser criado sozinho e o segundo é adicionado depois", () => {
+test("primeiro e segundo membros podem ser criados antes de um convidado", () => {
   const path = `./work/provision-one-${crypto.randomUUID()}.sqlite`;
   const env = {
     ...process.env,
@@ -74,10 +74,21 @@ test("primeiro membro pode ser criado sozinho e o segundo é adicionado depois",
   assert.deepEqual(db.prepare("SELECT COUNT(*) AS n FROM member").get(), {
     n: 2,
   });
+  run("scripts/provision.ts", {
+    ...env,
+    NEXO_USER_EMAIL: "guest@example.test",
+  });
+  assert.deepEqual(
+    db.prepare("SELECT COUNT(*) AS n FROM household_guest").get(),
+    { n: 1 },
+  );
+  assert.deepEqual(db.prepare("SELECT COUNT(*) AS n FROM user").get(), {
+    n: 3,
+  });
   assert.throws(() =>
     run("scripts/provision.ts", {
       ...env,
-      NEXO_USER_EMAIL: "third@example.test",
+      NEXO_USER_EMAIL: "fourth@example.test",
     }),
   );
   db.close();

@@ -46,7 +46,9 @@ export async function GET(request: Request) {
   const day = new Date().toLocaleDateString("sv-SE", {
       timeZone: "America/Cuiaba",
     }),
-    members = await query<Membership>("SELECT * FROM member");
+    members = await query<Membership>(
+      "SELECT user_id,household_id,slot FROM member UNION ALL SELECT user_id,household_id,0 AS slot FROM household_guest",
+    );
   logEvent("info", "maintenance_members_loaded", {
     memberCount: members.length,
   });

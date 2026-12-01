@@ -775,6 +775,7 @@ export default function FinanceApp({
   const viewer = (state.viewerSlot === 2 ? 2 : 1) as Slot;
   // New entries default to the viewer; an edited one keeps its payer, or none.
   const payerField = (editingPayer?: Slot | null) =>
+    state.viewerSlot !== 0 &&
     draft.owner === "shared" &&
     !["income", "transfer", "card_payment"].includes(draft.type) && (
       <label>
@@ -959,6 +960,12 @@ export default function FinanceApp({
               }
             : {}),
         };
+      if (type === "income" && changes.date > currentDate()) {
+        setError(
+          "Agende receitas futuras no Calendário; elas só entram no saldo quando marcadas como recebidas.",
+        );
+        return;
+      }
       if (!changes.description || !/^\d{4}-\d{2}-\d{2}$/.test(changes.date))
         throw Error();
       const saved = await mutate(
@@ -1393,6 +1400,15 @@ export default function FinanceApp({
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     try {
+      if (
+        f.get("type") === "income" &&
+        String(f.get("date")) > currentDate()
+      ) {
+        setError(
+          "Agende receitas futuras no Calendário; elas só entram no saldo quando marcadas como recebidas.",
+        );
+        return;
+      }
       const cents = parseAmount(f.get("amount"));
       if (cents <= 0) throw Error("Informe um valor positivo.");
       const tx = withPayer(

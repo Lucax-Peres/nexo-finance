@@ -4807,6 +4807,114 @@ tbody tr.row-new {
   border: 1px solid #22324a;
   border-radius: 14px;
 }
+.household {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid #22324a;
+  border-radius: 14px;
+  background: #0f1a2a;
+}
+.household-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+}
+.household-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.household-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-top: 1px solid #1d2b3f;
+}
+.household-initial {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  font-size: 13px;
+}
+.household-person-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  margin-right: auto;
+}
+.household-person-text strong {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.household-person-text em {
+  color: #8396af;
+  font-style: normal;
+  font-weight: 500;
+}
+.household-person-text small {
+  overflow: hidden;
+  color: #8396af;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.household-add {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border-top: 1px solid #1d2b3f;
+}
+.household .household-add > label {
+  margin-bottom: 0;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+.household-add-row {
+  display: flex;
+  gap: 8px;
+}
+.household-add-row input {
+  flex: 1;
+  min-width: 0;
+}
+.household-hint,
+.household-empty {
+  margin: 0;
+  color: #8396af;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.household-empty {
+  padding: 12px 14px;
+  border-top: 1px solid #1d2b3f;
+}
+.household-confirm {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #24443f;
+  border-radius: 10px;
+  background: #11292b;
+  animation: slide-down 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.household-confirm p {
+  margin: 0;
+  color: #c8d6e5;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.household > .error-message,
+.household-notice {
+  margin: 0;
+  padding: 0 14px 14px;
+}
 .user-link,
 .user-exit-button {
   display: flex;

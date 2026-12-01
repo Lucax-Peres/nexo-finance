@@ -280,6 +280,22 @@ test("saldo do período: gasto novo entra mesmo com filtro; pagar no calendário
   await page.goto("/");
   const balance = page.locator(".stat-card").first().locator(".stat-value");
   await expect(balance).toHaveText(/^R\$\s?0,00$/);
+  await page
+    .getByRole("button", { name: "Nova transação", exact: true })
+    .click();
+  const futureIncome = page.getByRole("dialog");
+  await futureIncome
+    .getByLabel("Descrição", { exact: true })
+    .fill("Renda futura");
+  await futureIncome.getByLabel("Valor (R$)").fill("1.000,00");
+  await futureIncome.getByLabel("Tipo").selectOption("income");
+  await futureIncome.getByLabel("Data").fill("2099-12-31");
+  await futureIncome.getByRole("button", { name: "Salvar transação" }).click();
+  await expect(futureIncome.getByRole("alert")).toContainText("Calendário");
+  await expect(balance).toHaveText(/^R\$\s?0,00$/);
+  await page.keyboard.press("Escape");
+  await expect(futureIncome).toBeHidden();
+
   await page.getByRole("button", { name: "Pessoais" }).click();
   await page
     .getByRole("button", { name: "Nova transação", exact: true })
@@ -580,6 +596,8 @@ test("calendário: entrada prevista entra na previsão e, ao receber, vira recei
   // The forecast counts it as income still to come.
   await page.getByRole("button", { name: "Visão geral", exact: true }).click();
   const forecast = page.locator(".forecast-card");
+  const balance = page.locator(".stat-card").first().locator(".stat-value");
+  await expect(balance).toHaveText(/^R\$\s?0,00$/);
   await expect(
     forecast.getByText("Freela design", { exact: false }),
   ).toBeVisible();
@@ -594,6 +612,8 @@ test("calendário: entrada prevista entra na previsão e, ao receber, vira recei
     "Recebido e lançado",
   );
   await expect(side.getByText("Entrada prevista · Recebido")).toBeVisible();
+  await page.getByRole("button", { name: "Visão geral", exact: true }).click();
+  await expect(balance).toHaveText(/R\$\s?1\.500,00/);
   await page.getByRole("button", { name: "Transações", exact: true }).click();
   await page.getByLabel("Buscar transações").fill("Freela design");
   await expect(page.locator(".tx-table .cell-amount")).toContainText(
@@ -901,4 +921,41 @@ test("login real, persistência privada, isolamento entre os dois membros e orig
   await profile.getByRole("button", { name: "Sair", exact: true }).click();
   await expect(page.getByText("Espaço local", { exact: true })).toBeVisible();
   expect((await page.request.get("/api/finance")).status()).toBe(401);
+});
+
+test("membro convidado acessa o app e registra gastos sem atribuir pagador do casal", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Acessar minha conta" }).click();
+  await page.getByLabel("E-mail", { exact: true }).fill("test-c@example.test");
+  await page
+    .getByLabel("Senha", { exact: true })
+    .fill("TestOnly-Long-Password-2026");
+  await page.getByRole("button", { name: "Entrar com segurança" }).click();
+  await expect(
+    page.getByText("Espaço privado", { exact: true }).first(),
+  ).toBeVisible();
+  await page.locator(".avatar-button").click();
+  const profile = page.getByRole("dialog", { name: "Seu perfil" });
+  await expect(profile.getByText("Acesso convidado")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page
+    .getByRole("button", { name: "Nova transação", exact: true })
+    .click();
+  const form = page.getByRole("dialog", { name: "Nova transação" });
+  await expect(form.getByLabel("Quem pagou")).toHaveCount(0);
+  await form
+    .getByLabel("Descrição", { exact: true })
+    .fill("Despesa do convidado");
+  await form.getByLabel("Valor (R$)").fill("23,45");
+  await form.getByRole("button", { name: "Salvar transação" }).click();
+  await expect(form).toBeHidden();
+  // The balance also counts shared entries left by earlier tests, so check the entry itself.
+  await page.getByRole("button", { name: "Transações", exact: true }).click();
+  await page.getByLabel("Buscar transações").fill("Despesa do convidado");
+  await expect(page.locator(".tx-table .cell-amount")).toContainText(
+    /-R\$\s?23,45/,
+  );
 });
