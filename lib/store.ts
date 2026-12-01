@@ -10,12 +10,20 @@ import { personalBudgetSchema } from "./personal-budget";
 export type Membership = {
   user_id: string;
   household_id: string;
+  /** 0 is an invited guest outside the couple's two-person settlement. */
   slot: number;
 };
 export async function membership(userId: string) {
-  return (
-    await query<Membership>("SELECT * FROM member WHERE user_id=?", [userId])
-  )[0];
+  const [member] = await query<Membership>(
+    "SELECT user_id,household_id,slot FROM member WHERE user_id=?",
+    [userId],
+  );
+  if (member) return member;
+  const [guest] = await query<Omit<Membership, "slot">>(
+    "SELECT user_id,household_id FROM household_guest WHERE user_id=?",
+    [userId],
+  );
+  return guest ? { ...guest, slot: 0 } : undefined;
 }
 export async function readStateWithIds(
   member: Membership,

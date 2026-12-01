@@ -9,9 +9,12 @@ test("membros só leem lançamentos próprios e compartilhados e dedup persisten
   // Owned by Better Auth in the app; the store reads members' names from it.
   db.exec('CREATE TABLE "user" (id TEXT PRIMARY KEY,name TEXT)');
   db.prepare('INSERT INTO "user" VALUES (?,?)').run("u1", "Ana");
+  db.prepare('INSERT INTO "user" VALUES (?,?)').run("u2", "Bruno");
+  db.prepare('INSERT INTO "user" VALUES (?,?)').run("u3", "Convidado");
   db.prepare("INSERT INTO household VALUES (?,?)").run("home", "Casa");
   db.prepare("INSERT INTO member VALUES (?,?,?)").run("u1", "home", 1);
   db.prepare("INSERT INTO member VALUES (?,?,?)").run("u2", "home", 2);
+  db.prepare("INSERT INTO household_guest VALUES (?,?)").run("u3", "home");
   const a = (await membership("u1"))!,
     b = (await membership("u2"))!;
   const tx = demoState().transactions[0];
@@ -40,6 +43,31 @@ test("membros só leem lançamentos próprios e compartilhados e dedup persisten
   assert.deepEqual(
     (await readStateWithIds(b)).transactions.map((t) => t.description).sort(),
     ["Casa", "Privado B"],
+  );
+  const guest = (await membership("u3"))!;
+  assert.equal(guest.slot, 0);
+  assert.equal((await readStateWithIds(guest)).viewerSlot, 0);
+  assert.deepEqual(
+    (await readStateWithIds(guest)).members?.map((m) => m.slot),
+    [1, 2],
+  );
+  await insertTransactions(guest, [
+    { ...tx, id: "guest-private", description: "Privado C", owner: "me" },
+    { ...tx, id: "guest-shared", description: "Casa do convidado", owner: "shared" },
+  ]);
+  assert.deepEqual(
+    (await readStateWithIds(guest)).transactions.map((t) => t.description).sort(),
+    ["Casa", "Casa do convidado", "Privado C"],
+  );
+  assert.ok(
+    !(await readStateWithIds(a)).transactions.some(
+      (t) => t.description === "Privado C",
+    ),
+  );
+  assert.ok(
+    (await readStateWithIds(b)).transactions.some(
+      (t) => t.description === "Casa do convidado",
+    ),
   );
   assert.throws(() =>
     db.prepare("INSERT INTO member VALUES (?,?,?)").run("u3", "home", 3),

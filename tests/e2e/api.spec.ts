@@ -846,12 +846,102 @@ test("API: autenticação, privacidade, persistência, deduplicação e logout r
     expect(restoredAgain.status()).toBe(200);
     expect((await restoredAgain.json()).state.transactions).toHaveLength(3);
   }
+  // Pessoas da casa: a casa de teste já tem dois membros e um convidado.
+  expect((await request.get("/api/household")).status()).toBe(401);
+  const house = await (await a.get("/api/household")).json();
+  expect(
+    house.people.map((p: { slot: number; you: boolean }) => [p.slot, p.you]),
+  ).toEqual([
+    [1, true],
+    [2, false],
+    [0, false],
+  ]);
+  expect(house.people[1].email).toBe("test-b@example.test");
+  expect(house.canManage).toBe(true);
+  expect(house.next).toBeNull();
+  expect(
+    (
+      await a.post("/api/household", { data: { email: "fourth@example.test" } })
+    ).status(),
+  ).toBe(409);
+  expect(
+    (
+      await a.post("/api/household", {
+        data: { email: "fourth@example.test" },
+        headers: { Origin: "https://example.test" },
+      })
+    ).status(),
+  ).toBe(403);
   for (const row of (await (await a.get("/api/finance")).json()).transactions)
     await a.post("/api/finance", { data: { action: "delete", id: row.id } });
   await a.post("/api/auth/sign-out", { data: {} });
   expect((await a.get("/api/finance")).status()).toBe(401);
   await a.dispose();
   await b.dispose();
+});
+
+test("API: acesso convidado usa dados compartilhados sem entrar no rateio", async () => {
+  const guest = await requestFactory.newContext({
+    baseURL: origin,
+    extraHTTPHeaders: { Origin: origin },
+  });
+  const login = await guest.post("/api/auth/sign-in/email", {
+    data: {
+      email: "test-c@example.test",
+      password: "TestOnly-Long-Password-2026",
+    },
+  });
+  expect(login.status(), await login.text()).toBe(200);
+  const initial = await (await guest.get("/api/finance")).json();
+  expect(initial.viewerSlot).toBe(0);
+  expect(initial.members).toHaveLength(2);
+  const row = {
+    id: "guest-private",
+    date: "2026-11-03",
+    description: "Privado do convidado",
+    amount: -1200,
+    category: "food",
+    owner: "me",
+    account: "Conta teste convidado",
+    externalId: "guest-private",
+  };
+  const shared = {
+    ...row,
+    id: "guest-shared",
+    description: "Lançamento compartilhado do convidado",
+    owner: "shared",
+    externalId: "guest-shared",
+  };
+  const added = await guest.post("/api/finance", {
+    data: { action: "transactions", transactions: [row, shared] },
+  });
+  expect(added.status(), await added.text()).toBe(200);
+  const after = await (await guest.get("/api/finance")).json();
+  expect(after.transactions.map((t: { description: string }) => t.description))
+    .toContain("Privado do convidado");
+  expect(after.transactions.map((t: { description: string }) => t.description))
+    .toContain("Lançamento compartilhado do convidado");
+  expect(after.members).toHaveLength(2);
+  // O convidado vê quem está na casa, sem os e-mails dos membros, e não adiciona ninguém.
+  const asGuest = await (await guest.get("/api/household")).json();
+  expect(asGuest.canManage).toBe(false);
+  expect(asGuest.next).toBeNull();
+  expect(
+    asGuest.people.map((p: { email: string | null }) => p.email),
+  ).toEqual([null, null, "test-c@example.test"]);
+  expect(
+    (
+      await guest.post("/api/household", {
+        data: { email: "fourth@example.test" },
+      })
+    ).status(),
+  ).toBe(403);
+  // Os testes de interface seguintes contam os lançamentos compartilhados da casa.
+  for (const t of after.transactions.filter((t: { externalId: string }) =>
+    ["guest-private", "guest-shared"].includes(t.externalId),
+  ))
+    await guest.post("/api/finance", { data: { action: "delete", id: t.id } });
+  await guest.dispose();
 });
 
 test("API: 2FA exige segundo fator e código de recuperação não pode ser reutilizado", async () => {

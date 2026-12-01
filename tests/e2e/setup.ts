@@ -51,4 +51,21 @@ export default async function setup() {
       2,
     );
   }
+  const existingGuest = db
+    .prepare('SELECT id FROM "user" WHERE email=?')
+    .get("test-c@example.test") as { id: string } | undefined;
+  const guest =
+    existingGuest ??
+    (
+      await auth.api.signUpEmail({
+        body: {
+          email: "test-c@example.test",
+          password: "TestOnly-Long-Password-2026",
+          name: "Pessoa Convidada",
+        },
+      })
+    ).user;
+  db.prepare(
+    "INSERT INTO household_guest(user_id,household_id) VALUES (?,?) ON CONFLICT(user_id) DO NOTHING",
+  ).run(guest.id, "test-house");
 }

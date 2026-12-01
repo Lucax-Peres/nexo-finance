@@ -1,6 +1,6 @@
 # NEXO Finance
 
-Aplicativo privado para até dois membros de uma casa. Next.js, TypeScript, Tailwind/Radix, Recharts e Better Auth; PostgreSQL na hospedagem e SQLite para uso/testes locais. Nenhuma conta bancária ou integração Open Finance conectada.
+Aplicativo privado para dois participantes do acerto e um acesso convidado por casa. Next.js, TypeScript, Tailwind/Radix, Recharts e Better Auth; PostgreSQL na hospedagem e SQLite para uso/testes locais. Nenhuma conta bancária ou integração Open Finance conectada.
 
 ## Executar
 
@@ -16,7 +16,9 @@ Com `DATABASE_URL` ou na Vercel, a página exige login. SQLite é recusado na Ve
 
 ## Acessos privados
 
-Execute `npm run setup` antes do provisionamento. Para criar inicialmente um acesso, defina `NEXO_USER_EMAIL` e `NEXO_USER_PASSWORD` (mínimo 12 caracteres) somente no ambiente privado e execute `npm run provision`. Opcionalmente, configure `NEXO_PARTNER_EMAIL` e `NEXO_PARTNER_PASSWORD` para criar os dois de uma vez. Com um membro existente, o mesmo script aceita apenas o novo membro; recusa um terceiro acesso e não substitui contas existentes. Nunca coloque senhas em commits ou no histórico do terminal.
+Execute `npm run setup` antes do provisionamento. Para criar inicialmente um acesso, defina `NEXO_USER_EMAIL` e `NEXO_USER_PASSWORD` (mínimo 12 caracteres) somente no ambiente privado e execute `npm run provision`. Opcionalmente, configure `NEXO_PARTNER_EMAIL` e `NEXO_PARTNER_PASSWORD` para criar os dois participantes do acerto de uma vez. Depois dos dois participantes, é possível adicionar um acesso convidado com `npm run invite`, definindo `NEXO_USER_EMAIL` como o e-mail autorizado; o convite usa a entrega SMTP configurada e envia um link para criar a senha. O convidado pode usar os dados compartilhados e ter lançamentos pessoais próprios, mas não participa do acerto do casal. Cada casa aceita somente um convidado. Nunca coloque senhas em commits ou no histórico do terminal.
+
+Depois do primeiro acesso, os membros principais também podem adicionar pessoas pelo app, em **Seu perfil → Pessoas da casa**. Basta informar o e-mail e confirmar. A vaga livre de membro é preenchida antes da vaga de convidado. A conta é criada com uma senha aleatória desconhecida. A pessoa entra com o Google usando a conta desse e-mail ou, quando o envio de e-mail está configurado, recebe um link para criar a senha. Sem login com Google e sem envio de e-mail, a opção fica indisponível. O convidado vê quem está na casa, sem os e-mails dos membros, e não pode adicionar ninguém.
 
 O fluxo preferido é `npm run invite`: cria uma senha aleatória desconhecida e envia um link de uso único para o usuário definir sua senha. Configure SMTP_HOST, SMTP_PORT (465 ou 587), SMTP_USER, SMTP_PASS e MAIL_FROM no ambiente privado. A recuperação por e-mail só aparece no login quando a entrega está configurada.
 
@@ -32,7 +34,7 @@ O código do autenticador do NEXO é pedido no login com senha. No login pelo Go
 
 Para configurar:
 
-1. No Google Cloud Console, em **APIs e serviços → Tela de consentimento OAuth**, crie a tela como **Externo**. Enquanto ela estiver em modo de teste, cadastre os dois Gmails da casa como usuários de teste.
+1. No Google Cloud Console, em **APIs e serviços → Tela de consentimento OAuth**, crie a tela como **Externo**. Enquanto ela estiver em modo de teste, cadastre os Gmails das pessoas autorizadas como usuários de teste.
 2. Em **Credenciais → Criar credenciais → ID do cliente OAuth**, escolha **Aplicativo da Web**.
 3. Em **URIs de redirecionamento autorizados**, informe `https://nexo-finance-peres.vercel.app/api/auth/callback/google`, ou `<BETTER_AUTH_URL>/api/auth/callback/google` em outro endereço.
 4. Na Vercel, em **Settings → Environment Variables**, adicione `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` só em **Production** e publique de novo. O segredo do cliente não deve ir para o Git nem para o chat.
@@ -136,3 +138,9 @@ Verificação final online em 04/11/2026: publicação `dpl_Hj8C4o34W6sfFEDaPNS1
 Use Node.js 24. Consulte [organização do código](docs/ARCHITECTURE.md), [contribuição](CONTRIBUTING.md), [segurança](SECURITY.md) e [Git/publicação](docs/DEPLOYMENT.md). A CI verifica testes e build sem credenciais de produção.
 
 O código-fonte deste projeto é privado. O GitHub guarda o histórico do aplicativo; os dados financeiros, bancos locais, extratos, backups e segredos permanecem fora do repositório.
+
+## Apresentação
+
+- **Vídeo da apresentação:** _ADICIONAR LINK DO VÍDEO_
+- [Apresentação em PowerPoint](outputs/NEXO-Finance-Apresentacao.pptx)
+- [Roteiro de 30 minutos](scripts/ROTEIRO-APRESENTACAO.md)
