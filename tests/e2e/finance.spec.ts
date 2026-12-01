@@ -290,11 +290,16 @@ test("saldo do período: gasto novo entra mesmo com filtro; pagar no calendário
   await futureIncome.getByLabel("Valor (R$)").fill("1.000,00");
   await futureIncome.getByLabel("Tipo").selectOption("income");
   await futureIncome.getByLabel("Data").fill("2099-12-31");
-  await futureIncome.getByRole("button", { name: "Salvar transação" }).click();
-  await expect(futureIncome.getByRole("alert")).toContainText("Calendário");
-  await expect(balance).toHaveText(/^R\$\s?0,00$/);
-  await page.keyboard.press("Escape");
+  // A future income is scheduled in the calendar instead of entering the balance.
+  await expect(futureIncome.getByRole("status")).toContainText(
+    "entrada prevista",
+  );
+  await futureIncome
+    .getByRole("button", { name: "Agendar no calendário" })
+    .click();
   await expect(futureIncome).toBeHidden();
+  await expect(page.locator(".toast")).toContainText("Calendário");
+  await expect(balance).toHaveText(/^R\$\s?0,00$/);
 
   await page.getByRole("button", { name: "Pessoais" }).click();
   await page
@@ -751,6 +756,8 @@ test("transações: filtros por tipo, valor e busca, ordenação e agrupamento p
 test("tela de acesso: robô reage à senha e ao erro, e o login entra no espaço privado", async ({
   page,
 }) => {
+  // Its own address for the sign-in limit (5 per minute), shared otherwise by every test's logins.
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": "203.0.113.75" });
   await page.goto("/?private=1");
   await expect(page.getByRole("heading", { name: "Entrar" })).toBeVisible();
   await expect(
@@ -791,6 +798,7 @@ test("login real, persistência privada, isolamento entre os dois membros e orig
   browser,
   request,
 }) => {
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": "203.0.113.76" });
   await page.goto("/");
   await page.getByRole("button", { name: "Acessar minha conta" }).click();
   await page.getByLabel("E-mail", { exact: true }).fill("test-a@example.test");
@@ -856,7 +864,10 @@ test("login real, persistência privada, isolamento entre os dois membros e orig
   const personal = before.transactions.find(
     (t: { description: string }) => t.description === "Só pessoa A",
   );
-  const second = await browser.newContext({ baseURL: "http://127.0.0.1:3001" });
+  const second = await browser.newContext({
+    baseURL: "http://127.0.0.1:3001",
+    extraHTTPHeaders: { "x-forwarded-for": "203.0.113.77" },
+  });
   const login = await second.request.post("/api/auth/sign-in/email", {
     headers: { Origin: "http://127.0.0.1:3001" },
     data: {
@@ -943,6 +954,7 @@ test("login real, persistência privada, isolamento entre os dois membros e orig
 test("membro convidado acessa o app e registra gastos sem atribuir pagador do casal", async ({
   page,
 }) => {
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": "203.0.113.78" });
   await page.goto("/");
   await page.getByRole("button", { name: "Acessar minha conta" }).click();
   await page.getByLabel("E-mail", { exact: true }).fill("test-c@example.test");
@@ -975,4 +987,82 @@ test("membro convidado acessa o app e registra gastos sem atribuir pagador do ca
   await expect(page.locator(".tx-table .cell-amount")).toContainText(
     /-R\$\s?23,45/,
   );
+});
+
+test("calendário mostra lançamentos do dia e agenda o que tem data futura", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  const today = new Date().toLocaleDateString("sv-SE");
+  const ahead = new Date(Date.now() + 3 * 86400000).toLocaleDateString("sv-SE");
+  const launch = async (description: string, date?: string) => {
+    await page
+      .getByRole("button", { name: "Nova transação", exact: true })
+      .click();
+    const d = page.getByRole("dialog");
+    await d.getByLabel("Descrição", { exact: true }).fill(description);
+    await d.getByLabel("Valor (R$)").fill("80,00");
+    if (date) await d.getByLabel("Data").fill(date);
+    await d
+      .getByRole("button", { name: date ? "Agendar no calendário" : "Salvar transação" })
+      .click();
+    await expect(d).toBeHidden();
+  };
+  await launch("Farmácia de hoje");
+  await launch("Conserto agendado", ahead);
+  await page.getByRole("button", { name: "Calendário", exact: true }).click();
+  if (ahead.slice(0, 7) !== today.slice(0, 7))
+    await page.getByLabel("Período").selectOption(ahead.slice(0, 7));
+  const day = Number(ahead.slice(8));
+  await page
+    .locator(".calendar-grid .calendar-day")
+    .nth(day - 1)
+    .click();
+  const side = page.locator(".calendar-side");
+  await expect(side.getByText("Conserto agendado")).toBeVisible();
+  await expect(side.getByText("Pagamento agendado · A vencer")).toBeVisible();
+  if (ahead.slice(0, 7) !== today.slice(0, 7))
+    await page.getByLabel("Período").selectOption(today.slice(0, 7));
+  await page
+    .locator(".calendar-grid .calendar-day")
+    .nth(Number(today.slice(8)) - 1)
+    .click();
+  await expect(side.locator(".calendar-launched-day")).toContainText(
+    "Farmácia de hoje",
+  );
+  expect(errors).toEqual([]);
+});
+
+test("compras do casal: planejar, guardar, comprar e ver nos bens da casa", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Compras do casal", exact: true }).click();
+  const form = page.locator(".purchases-form");
+  await form.getByLabel("O que vocês querem comprar").fill("Air fryer");
+  await form.getByLabel("Preço estimado (R$)").fill("600,00");
+  await form.getByLabel("Prioridade").selectOption("high");
+  await form.getByRole("button", { name: "Adicionar à lista" }).click();
+  const card = page.locator(".purchase-card", { hasText: "Air fryer" });
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "Guardar" }).click();
+  await card.getByLabel("Valor (R$)").fill("150,00");
+  await card.locator("form").getByRole("button", { name: "Guardar" }).click();
+  await expect(card).toContainText("R$ 150,00 de R$ 600,00 guardados (25%)");
+  await card.getByRole("button", { name: "Comprado" }).click();
+  await card.getByLabel("Valor pago (R$)").fill("580,00");
+  await card.getByRole("button", { name: "Confirmar compra" }).click();
+  const good = page.locator(".purchase-good", { hasText: "Air fryer" });
+  await expect(good).toContainText("R$ 580,00");
+  await expect(good).toContainText("Garantia até");
+  await page.getByRole("button", { name: "Transações", exact: true }).click();
+  await page.getByLabel("Buscar transações").fill("Air fryer");
+  await expect(page.locator(".tx-table .cell-amount")).toContainText(
+    /-R\$\s?580,00/,
+  );
+  expect(errors).toEqual([]);
 });

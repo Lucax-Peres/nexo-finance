@@ -40,6 +40,7 @@ const schema = `
  CREATE TABLE IF NOT EXISTS household (id TEXT PRIMARY KEY, name TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS member (user_id TEXT PRIMARY KEY, household_id TEXT NOT NULL REFERENCES household(id), slot INTEGER NOT NULL CHECK(slot IN (1,2)), UNIQUE(household_id,slot));
  CREATE TABLE IF NOT EXISTS household_guest (user_id TEXT PRIMARY KEY, household_id TEXT NOT NULL UNIQUE REFERENCES household(id));
+ CREATE TABLE IF NOT EXISTS calendar_feed (user_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, created_at BIGINT NOT NULL);
  CREATE TABLE IF NOT EXISTS household_settings (household_id TEXT PRIMARY KEY REFERENCES household(id), payload TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS finance_transaction (id TEXT PRIMARY KEY, household_id TEXT NOT NULL REFERENCES household(id), owner_id TEXT, fingerprint TEXT NOT NULL, payload TEXT NOT NULL, deleted_at BIGINT NOT NULL DEFAULT 0, UNIQUE(household_id, fingerprint));
  CREATE TABLE IF NOT EXISTS finance_secret(id TEXT PRIMARY KEY,payload TEXT NOT NULL,updated_at BIGINT NOT NULL);

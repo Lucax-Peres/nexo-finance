@@ -891,6 +891,137 @@ test("API: autenticação, privacidade, persistência, deduplicação e logout r
       })
     ).status(),
   ).toBe(403);
+  // Agenda pessoal: fica nas preferências de quem criou e nunca chega ao outro membro.
+  const soon = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
+  const personalSaved = await a.post("/api/finance", {
+    data: {
+      action: "personalSchedule",
+      schedule: {
+        payments: [
+          {
+            id: "pp-1",
+            name: "Dentista particular",
+            amount: 20000,
+            date: soon,
+            paid: false,
+            category: "health",
+          },
+        ],
+        inflows: [],
+      },
+    },
+  });
+  expect(personalSaved.status(), await personalSaved.text()).toBe(200);
+  expect((await personalSaved.json()).state.personalSchedule.payments).toHaveLength(1);
+  const partnerSees = await (await b.get("/api/finance")).json();
+  expect(partnerSees.personalSchedule).toBeUndefined();
+  expect(JSON.stringify(partnerSees)).not.toContain("Dentista particular");
+  const paidPersonal = await a.post("/api/finance", {
+    data: {
+      action: "calendarPaid",
+      kind: "payment",
+      id: "pp-1",
+      date: soon,
+      paid: true,
+      record: true,
+      personal: true,
+    },
+  });
+  expect(paidPersonal.status(), await paidPersonal.text()).toBe(200);
+  const recorded = (await paidPersonal.json()).state.transactions.find(
+    (t: { description: string }) => t.description === "Dentista particular",
+  );
+  expect([recorded.owner, recorded.category]).toEqual(["me", "health"]);
+  expect(
+    JSON.stringify((await (await b.get("/api/finance")).json()).transactions),
+  ).not.toContain("Dentista particular");
+
+  // Link de agenda: mostra os itens de quem o criou e para de funcionar ao ser desativado.
+  const feed = await (await a.post("/api/calendar", { data: {} })).json();
+  const feedPath = new URL(feed.url).pathname;
+  const ics = await a.get(feedPath, { headers: { Origin: "" } });
+  expect(ics.status()).toBe(200);
+  expect(ics.headers()["content-type"]).toContain("text/calendar");
+  expect(await ics.text()).toContain("Dentista particular");
+  const partnerFeed = await (await b.post("/api/calendar", { data: {} })).json();
+  expect(
+    await (await b.get(new URL(partnerFeed.url).pathname)).text(),
+  ).not.toContain("Dentista particular");
+  expect((await a.delete("/api/calendar", { data: {} })).status()).toBe(200);
+  expect((await a.get(feedPath)).status()).toBe(404);
+  expect((await request.get("/api/calendar/feed/nao-existe.ics")).status()).toBe(404);
+  await b.delete("/api/calendar", { data: {} });
+  await a.post("/api/finance", {
+    data: { action: "personalSchedule", schedule: { payments: [], inflows: [] } },
+  });
+
+  // Compras do casal: comprar lança a despesa compartilhada e guarda o bem.
+  const currentPlanning = (await (await a.get("/api/finance")).json())
+    .planning ?? { incomes: [0, 0], goals: [], bills: [], cards: [], payments: [] };
+  const withPurchase = {
+    ...currentPlanning,
+    purchases: [
+      {
+        id: "api-purchase",
+        name: "Cafeteira API",
+        price: 50000,
+        priority: "high",
+        wantedBy: 0,
+        saved: 50000,
+        createdAt: "2026-12-01",
+      },
+    ],
+  };
+  expect(
+    (
+      await a.post("/api/finance", {
+        data: { action: "planning", planning: withPurchase },
+      })
+    ).status(),
+  ).toBe(200);
+  const bought = await a.post("/api/finance", {
+    data: {
+      action: "purchaseBought",
+      id: "api-purchase",
+      input: {
+        date: "2026-12-01",
+        price: 48000,
+        owner: "shared",
+        paidBy: 1,
+        payment: { method: "account" },
+      },
+    },
+  });
+  expect(bought.status(), await bought.text()).toBe(200);
+  const afterBuy = await bought.json();
+  expect(afterBuy.inserted).toBe(1);
+  expect(afterBuy.state.planning.purchases[0].bought.price).toBe(48000);
+  expect(
+    (await (await b.get("/api/finance")).json()).transactions.some(
+      (t: { description: string; amount: number }) =>
+        t.description === "Cafeteira API" && t.amount === -48000,
+    ),
+  ).toBe(true);
+  expect(
+    (
+      await a.post("/api/finance", {
+        data: {
+          action: "purchaseBought",
+          id: "api-purchase",
+          input: {
+            date: "2026-12-01",
+            price: 1,
+            owner: "shared",
+            payment: { method: "account" },
+          },
+        },
+      })
+    ).status(),
+  ).toBe(404);
+  await a.post("/api/finance", {
+    data: { action: "planning", planning: { ...currentPlanning, purchases: [] } },
+  });
+
   for (const row of (await (await a.get("/api/finance")).json()).transactions)
     await a.post("/api/finance", { data: { action: "delete", id: row.id } });
   await a.post("/api/auth/sign-out", { data: {} });

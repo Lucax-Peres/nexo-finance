@@ -24,17 +24,26 @@ export function upcomingDues(
   const month = today.slice(0, 7),
     next = addMonths(`${month}-01`, 1).slice(0, 7);
   // A one-off payment stays pending until marked as paid, even after its month ends.
-  const olderPayments: CalendarEntry[] = (state.planning?.payments ?? [])
-    .filter((p) => !p.paid && p.date < `${month}-01`)
-    .map((p) => ({
-      id: `payment-${p.id}`,
-      kind: "payment",
-      sourceId: p.id,
-      name: p.name,
-      amount: p.amount,
-      date: p.date,
-      status: "overdue",
-    }));
+  const older = (
+    payments: { id: string; name: string; amount: number; date: string; paid: boolean }[],
+    personal: boolean,
+  ): CalendarEntry[] =>
+    payments
+      .filter((p) => !p.paid && p.date < `${month}-01`)
+      .map((p) => ({
+        id: `${personal ? "mine-" : ""}payment-${p.id}`,
+        kind: "payment",
+        sourceId: p.id,
+        name: p.name,
+        amount: p.amount,
+        date: p.date,
+        status: "overdue",
+        ...(personal ? { personal } : {}),
+      }));
+  const olderPayments = [
+    ...older(state.planning?.payments ?? [], false),
+    ...older(state.personalSchedule?.payments ?? [], true),
+  ];
   return (
     [
       ...olderPayments,

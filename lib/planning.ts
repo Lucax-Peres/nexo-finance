@@ -1,6 +1,75 @@
 import { z } from "zod";
 import { dateSchema, type Transaction } from "./domain";
 const cents = z.number().int().safe().min(0).max(100000000000);
+const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+/**
+ * What an entry launched with a future date keeps until it is paid or
+ * received: the category and account it will be recorded with. Optional, as
+ * items scheduled in the calendar itself have neither.
+ */
+const recordedAs = {
+  category: z.string().max(80).optional(),
+  account: z.string().trim().min(1).max(80).optional(),
+};
+export const scheduledPaymentSchema = z.object({
+  id: z.string().max(100),
+  name: z.string().trim().min(1).max(80),
+  amount: cents.refine((v) => v > 0),
+  date: dateSchema,
+  paid: z.boolean(),
+  ...recordedAs,
+  paidBy: z.union([z.literal(1), z.literal(2)]).optional(),
+});
+export const scheduledInflowSchema = z.object({
+  id: z.string().max(100),
+  name: z.string().trim().min(1).max(80),
+  amount: cents.refine((v) => v > 0),
+  date: dateSchema,
+  repeat: z.enum(["once", "monthly"]),
+  received: z.array(monthSchema).max(1200),
+  ...recordedAs,
+});
+/** Only web addresses: a link is opened by the other person too. */
+const webLink = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((v) => /^https?:\/\/[^\s]+$/i.test(v), "Use um link https://");
+export const purchaseSchema = z.object({
+  id: z.string().max(100),
+  name: z.string().trim().min(1).max(80),
+  price: cents.refine((v) => v > 0),
+  priority: z.enum(["high", "medium", "low"]),
+  // 0: both want it; 1 or 2: the member who asked for it.
+  wantedBy: z.union([z.literal(0), z.literal(1), z.literal(2)]),
+  saved: cents,
+  link: webLink.optional(),
+  notes: z.string().trim().max(300).optional(),
+  targetDate: dateSchema.optional(),
+  createdAt: dateSchema,
+  bought: z
+    .object({
+      date: dateSchema,
+      price: cents.refine((v) => v > 0),
+      store: z.string().trim().max(80).optional(),
+      warrantyUntil: dateSchema.optional(),
+    })
+    .optional(),
+});
+export type Purchase = z.infer<typeof purchaseSchema>;
+/**
+ * Scheduled payments and income of one person, kept in their own preferences:
+ * the other members never receive them.
+ */
+export const personalScheduleSchema = z.object({
+  payments: z.array(scheduledPaymentSchema.omit({ paidBy: true })).max(500),
+  inflows: z.array(scheduledInflowSchema).max(200),
+});
+export type PersonalSchedule = z.infer<typeof personalScheduleSchema>;
+export const emptyPersonalSchedule = (): PersonalSchedule => ({
+  payments: [],
+  inflows: [],
+});
 export const planningSchema = z.object({
   incomes: z.tuple([cents, cents]),
   expectedIncome: cents.optional(),
@@ -43,35 +112,12 @@ export const planningSchema = z.object({
     )
     .max(20),
   // One-off future payments; optional so settings saved before the calendar still parse.
-  payments: z
-    .array(
-      z.object({
-        id: z.string().max(100),
-        name: z.string().trim().min(1).max(80),
-        amount: cents.refine((v) => v > 0),
-        date: dateSchema,
-        paid: z.boolean(),
-      }),
-    )
-    .max(500)
-    .optional(),
+  payments: z.array(scheduledPaymentSchema).max(500).optional(),
   // Money expected to come in (salary, freelance, a sale). A monthly one repeats from its
   // first date on; `received` lists the months already received. Optional for older settings.
-  inflows: z
-    .array(
-      z.object({
-        id: z.string().max(100),
-        name: z.string().trim().min(1).max(80),
-        amount: cents.refine((v) => v > 0),
-        date: dateSchema,
-        repeat: z.enum(["once", "monthly"]),
-        received: z
-          .array(z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/))
-          .max(1200),
-      }),
-    )
-    .max(200)
-    .optional(),
+  inflows: z.array(scheduledInflowSchema).max(200).optional(),
+  // The couple's planned purchases and, once bought, the household's goods.
+  purchases: z.array(purchaseSchema).max(300).optional(),
   // How shared spending is divided; optional so older settings still parse (they split by income).
   split: z
     .object({

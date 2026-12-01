@@ -7,10 +7,15 @@ import {
   CreditCard,
   PiggyBank,
   Repeat,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import type { State } from "@/lib/domain";
-import { budgetAlerts, financialAlerts } from "@/lib/alerts";
+import {
+  budgetAlerts,
+  financialAlerts,
+  warrantyAlerts,
+} from "@/lib/alerts";
 import {
   dueLabel,
   dueReminders,
@@ -355,10 +360,13 @@ export default function AlertsCenter({
   state: State;
   today: string;
   mode: "local" | "private";
-  onOpenPage: (page: "calendar" | "budgets" | "transactions") => void;
+  onOpenPage: (
+    page: "calendar" | "budgets" | "transactions" | "purchases",
+  ) => void;
 }) {
   const dues = upcomingDues(state, today),
     budget = budgetAlerts(state, today),
+    warranties = warrantyAlerts(state, today),
     unusual = financialAlerts(state, today).filter((a) => a.page === "transactions"),
     groups = [
       {
@@ -443,6 +451,29 @@ export default function AlertsCenter({
                 >
                   <span className="due-icon budget">
                     <PiggyBank size={17} />
+                  </span>
+                  <span className="due-main">
+                    <strong>{alert.text}</strong>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {warranties.length > 0 && (
+        <section className="alerts-group warranty">
+          <h3>Garantias</h3>
+          <ul>
+            {warranties.map((alert) => (
+              <li key={alert.id}>
+                <button
+                  type="button"
+                  className="due-card"
+                  onClick={() => onOpenPage("purchases")}
+                >
+                  <span className="due-icon budget">
+                    <ShieldCheck size={17} />
                   </span>
                   <span className="due-main">
                     <strong>{alert.text}</strong>

@@ -17,6 +17,7 @@ export function settingsOf(state: State) {
     notificationSettings: _notifications,
     // Private to its owner; household history entries are visible to both members.
     personalBudget: _personalBudget,
+    personalSchedule: _personalSchedule,
     ...settings
   } = state;
   return settings;
