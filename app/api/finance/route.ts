@@ -17,8 +17,9 @@ import {
   type State,
 } from "@/lib/domain";
 import { backupStateSchema } from "@/lib/backup";
-import { planningSchema } from "@/lib/planning";
-import { setCalendarPaid } from "@/lib/calendar";
+import { personalScheduleSchema, planningSchema } from "@/lib/planning";
+import { setScheduledPaid } from "@/lib/calendar";
+import { buyPurchase } from "@/lib/purchases";
 import { personalBudgetSchema } from "@/lib/personal-budget";
 import { execute, query, transaction } from "@/lib/db";
 import { z } from "zod";
@@ -128,6 +129,31 @@ const mutation = z.discriminatedUnion("action", [
     date: dateSchema,
     paid: z.boolean(),
     record: z.boolean(),
+    personal: z.boolean().optional(),
+  }),
+  z.object({
+    action: z.literal("personalSchedule"),
+    schedule: personalScheduleSchema,
+  }),
+  z.object({
+    action: z.literal("purchaseBought"),
+    id: z.string().max(100),
+    input: z.object({
+      date: dateSchema,
+      price: z.number().int().min(1).max(100000000000),
+      store: z.string().trim().max(80).optional(),
+      warrantyUntil: dateSchema.optional(),
+      owner: z.enum(["shared", "me"]),
+      paidBy: z.union([z.literal(1), z.literal(2)]).optional(),
+      payment: z.union([
+        z.object({ method: z.literal("account") }),
+        z.object({
+          method: z.literal("card"),
+          cardId: z.string().max(100),
+          installments: z.number().int().min(1).max(48),
+        }),
+      ]),
+    }),
   }),
   z.object({
     action: z.literal("edit"),
@@ -441,6 +467,35 @@ export async function POST(req: Request) {
           body.transactions.map((t) => withPayer(t, t.paidBy)),
           connection,
         );
+      } else if (body.action === "purchaseBought") {
+        // The good and the spending it caused are saved together.
+        const result = buyPurchase(state, body.id, body.input, () =>
+          crypto.randomUUID(),
+        );
+        if (!result)
+          return json(
+            { error: "Compra não encontrada ou já marcada como comprada." },
+            404,
+          );
+        state.planning = result.planning;
+        await saveSettings(member, state, connection);
+        inserted = await insertTransactions(
+          member,
+          result.transactions.map((t) => withPayer(t, t.paidBy)),
+          connection,
+        );
+      } else if (body.action === "personalSchedule") {
+        if (
+          [...body.schedule.payments, ...body.schedule.inflows].some(
+            (i) => i.category && !state.categories.some((c) => c.id === i.category),
+          )
+        )
+          return json({ error: "Categoria inválida." }, 400);
+        await savePreferences(
+          member,
+          { personalSchedule: body.schedule },
+          connection,
+        );
       } else if (body.action === "personalBudget") {
         await savePreferences(
           member,
@@ -473,9 +528,14 @@ export async function POST(req: Request) {
         }
       } else if (body.action === "calendarPaid") {
         // Paying from the calendar also records the household expense, in the same transaction.
-        const result = setCalendarPaid(
+        const result = setScheduledPaid(
           state,
-          { kind: body.kind, sourceId: body.id, date: body.date },
+          {
+            kind: body.kind,
+            sourceId: body.id,
+            date: body.date,
+            personal: body.personal,
+          },
           body.paid,
           {
             record: body.record,
@@ -488,8 +548,16 @@ export async function POST(req: Request) {
         );
         if (!result)
           return json({ error: "Item do calendário não encontrado." }, 404);
-        state.planning = result.planning;
-        await saveSettings(member, state, connection);
+        if (result.personalSchedule)
+          await savePreferences(
+            member,
+            { personalSchedule: result.personalSchedule },
+            connection,
+          );
+        else {
+          state.planning = result.planning;
+          await saveSettings(member, state, connection);
+        }
         if (result.add)
           await insertTransactions(member, [result.add], connection);
         for (const id of result.remove)

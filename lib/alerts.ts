@@ -1,12 +1,31 @@
 import type { State } from "./domain";
 import { bucketLabels, personalBudgetSummary } from "./personal-budget";
 import { dueLabel, upcomingDues } from "./reminders";
+import { householdGoods, warrantyState } from "./purchases";
 
 export type FinancialAlert = {
   id: string;
   text: string;
-  page: "budgets" | "calendar" | "transactions";
+  page: "budgets" | "calendar" | "transactions" | "purchases";
 };
+
+/** Household goods whose warranty ends within 30 days (including today). */
+export function warrantyAlerts(state: State, today: string): FinancialAlert[] {
+  return householdGoods(state.planning).flatMap((p) => {
+    const w = warrantyState(p, today);
+    if (w.kind !== "ending" || w.daysLeft > 30) return [];
+    return [
+      {
+        id: `warranty-${p.id}-${w.until}`,
+        text:
+          w.daysLeft === 0
+            ? `${p.name}: a garantia termina hoje.`
+            : `${p.name}: a garantia termina em ${w.daysLeft} ${w.daysLeft === 1 ? "dia" : "dias"}.`,
+        page: "purchases" as const,
+      },
+    ];
+  });
+}
 
 /** Personal budget parts that already used 80% or more of the month's plan. */
 export function budgetAlerts(state: State, today: string): FinancialAlert[] {
@@ -71,6 +90,7 @@ export function financialAlerts(state: State, today: string): FinancialAlert[] {
   return [
     ...budgetAlerts(state, today),
     ...abnormal,
+    ...warrantyAlerts(state, today),
     ...upcomingDues(state, today).map((d) => ({
       id: d.id,
       text: `${d.name}: ${dueLabel(d.daysLeft)}.`,

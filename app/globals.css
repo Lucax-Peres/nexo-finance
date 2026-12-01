@@ -8965,3 +8965,576 @@ th:hover .th-idle,
     padding: 12px;
   }
 }
+
+/* =====================================================================
+   Calendário: lançamentos do mês, itens pessoais e garantias.
+   ===================================================================== */
+.calendar-toggle {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: #a9b7ca;
+  font-size: 12px;
+}
+.calendar-toggle input {
+  width: auto;
+}
+.calendar-toggle small {
+  padding: 2px 8px;
+  border-radius: 20px;
+  background: #16243a;
+  color: #c3d0df;
+}
+.calendar-dots i.launched,
+.calendar-legend .launched::before {
+  background-color: #8aa0bd;
+}
+.calendar-chip.warranty,
+.calendar-dots i.warranty,
+.calendar-legend .warranty::before {
+  border-color: #f5d76e;
+  background-color: #f5d76e;
+}
+.calendar-chip.warranty {
+  background-color: #2b2715;
+  color: #f6e7a9;
+}
+.calendar-launched {
+  margin-top: auto;
+  overflow: hidden;
+  color: #a9b9cf;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.calendar-launched.in {
+  color: #6fe0bd;
+}
+.calendar-launched small {
+  color: var(--muted);
+  font-weight: 500;
+}
+.calendar-entry.launched {
+  border-left-color: #8aa0bd;
+}
+.calendar-entry.launched .calendar-amount.in {
+  color: #6fe0bd;
+}
+.calendar-entry.warranty {
+  border-left-color: #f5d76e;
+}
+.calendar-mine {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 20px;
+  background: #24203d;
+  color: #c3b9ff;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 600;
+  vertical-align: 1px;
+}
+.calendar-launched-day {
+  margin-top: 18px;
+}
+.calendar-launched-day h3 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+.calendar-launched-day h3 span {
+  color: var(--muted);
+  font-weight: 600;
+}
+.future-launch-note {
+  display: flex;
+  gap: 10px;
+  margin: 18px 0 0;
+  padding: 12px 14px;
+  border: 1px solid #24443f;
+  border-radius: 10px;
+  background: #11292b;
+  color: #c8e9e2;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.future-launch-note svg {
+  margin-top: 2px;
+  color: var(--cyan);
+}
+
+/* Assinatura do calendário (Google Agenda, iPhone). */
+.calendar-feed {
+  display: grid;
+  gap: 14px;
+}
+.calendar-feed-head {
+  display: flex;
+  gap: 12px;
+}
+.calendar-feed-head h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+.calendar-feed-head p {
+  margin: 0;
+}
+.calendar-feed-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #16303a;
+  color: var(--cyan);
+}
+.calendar-feed-link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.calendar-feed-link input {
+  flex: 1 1 260px;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+.calendar-feed-steps {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  color: #a9b7ca;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.calendar-feed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* =====================================================================
+   Compras do casal: lista planejada e bens da casa.
+   ===================================================================== */
+.purchases-page {
+  display: grid;
+  gap: 18px;
+}
+.purchases-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.purchases-stat {
+  display: flex;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #0f1a2a;
+}
+.purchases-stat > div {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.purchases-stat small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.purchases-stat strong {
+  font-size: 19px;
+  letter-spacing: -0.3px;
+}
+.purchases-stat span {
+  color: #8396af;
+  font-size: 12px;
+}
+.purchases-stat-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #16303a;
+  color: var(--cyan);
+}
+.purchase-bar {
+  display: block;
+  overflow: hidden;
+  height: 7px;
+  border-radius: 20px;
+  background: #1b2a40;
+}
+.purchase-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #31d7cb, #47d9a3);
+  transition: width 0.3s;
+}
+.purchases-tabs {
+  display: inline-flex;
+  gap: 4px;
+  justify-self: start;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #0e1726;
+}
+.purchases-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #a9b7ca;
+  font-size: 13px;
+  font-weight: 600;
+}
+.purchases-tabs button[aria-selected="true"] {
+  background: #16303a;
+  color: #dff9f4;
+}
+.purchases-tabs span {
+  padding: 1px 7px;
+  border-radius: 20px;
+  background: #1b2a40;
+  font-size: 11px;
+}
+.purchases-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 18px;
+  align-items: start;
+}
+.purchases-list,
+.purchases-goods {
+  display: grid;
+  gap: 12px;
+}
+.purchases-empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 32px 20px;
+  color: var(--cyan);
+  text-align: center;
+}
+.purchases-empty strong {
+  color: var(--text);
+}
+.purchases-empty p {
+  margin: 0;
+}
+.purchase-card,
+.purchase-good {
+  display: grid;
+  gap: 10px;
+  border-left: 3px solid var(--cyan);
+}
+.purchase-card.high {
+  border-left-color: #f47b91;
+}
+.purchase-card.low {
+  border-left-color: #5f7590;
+}
+.purchase-card header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.purchase-card h3,
+.purchase-good h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+.purchase-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  color: #8396af;
+  font-size: 12px;
+}
+.purchase-meta strong {
+  color: var(--text);
+  font-size: 14px;
+}
+.purchase-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.purchase-meta .late {
+  color: #f6a3b2;
+}
+.purchase-priority {
+  flex-shrink: 0;
+  align-self: start;
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: #16303a;
+  color: #8ff0e2;
+  font-size: 11px;
+  font-weight: 600;
+}
+.purchase-priority.high {
+  background: #3a1b27;
+  color: #f7a8b8;
+}
+.purchase-priority.low {
+  background: #1b2a40;
+  color: #a9b7ca;
+}
+.purchase-progress,
+.purchase-notes {
+  margin: 0;
+  color: #a9b7ca;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.purchase-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.purchase-notes a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--cyan);
+  font-weight: 600;
+}
+.purchase-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.purchase-inline {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #22324a;
+  border-radius: 12px;
+  background: #0b1524;
+  animation: slide-down 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.purchase-inline h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+}
+.purchase-inline .muted {
+  margin: 0;
+  font-size: 12px;
+}
+.purchase-reserve {
+  grid-template-columns: minmax(0, 220px) auto auto;
+  align-items: end;
+}
+.purchase-reserve small {
+  grid-column: 1 / -1;
+}
+.purchase-fields .wide {
+  grid-column: 1 / -1;
+}
+.purchase-fields textarea {
+  width: 100%;
+  resize: vertical;
+}
+.purchases-form {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 4px;
+}
+.purchases-form h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.purchases-form .purchase-fields {
+  grid-template-columns: 1fr;
+}
+.purchase-good-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.purchase-good-main > div {
+  flex: 1;
+  min-width: 0;
+}
+.purchase-warranty {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: #16303a;
+  color: #8ff0e2;
+  font-size: 11px;
+  font-weight: 600;
+}
+.purchase-warranty.ending {
+  background: #2b2715;
+  color: #f6e7a9;
+}
+.purchase-warranty.ended,
+.purchase-warranty.none {
+  background: #1b2a40;
+  color: #a9b7ca;
+}
+@media (max-width: 1100px) {
+  .purchases-layout {
+    grid-template-columns: 1fr;
+  }
+  .purchases-form {
+    position: static;
+  }
+}
+@media (max-width: 760px) {
+  .purchases-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .purchase-good-main {
+    flex-wrap: wrap;
+  }
+  .purchase-reserve {
+    grid-template-columns: 1fr auto auto;
+  }
+}
+
+/* =====================================================================
+   Acerto do casal: fechamento do mês.
+   ===================================================================== */
+.couple-closing {
+  display: grid;
+  gap: 16px;
+}
+.couple-closing > header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.couple-closing h2 {
+  margin: 6px 0 0;
+  font-size: 20px;
+}
+.couple-closing h2 small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.couple-closing-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.couple-closing-grid article,
+.couple-closing-extra > div {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #0e1726;
+}
+.couple-closing small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.couple-closing-grid strong {
+  font-size: 20px;
+  letter-spacing: -0.3px;
+}
+.couple-closing-grid span,
+.couple-closing-extra .muted {
+  margin: 0;
+  color: #8396af;
+  font-size: 12px;
+}
+.couple-closing-grid .up {
+  color: #f6a3b2;
+}
+.couple-closing-grid .down {
+  color: #6fe0bd;
+}
+.couple-closing-grid .warn {
+  color: #f6e7a9;
+}
+.couple-closing-split {
+  overflow: hidden;
+  height: 8px;
+  border-radius: 20px;
+  background: #a69aef;
+}
+.couple-closing-split i {
+  display: block;
+  width: var(--first);
+  height: 100%;
+  background: var(--cyan);
+}
+.couple-closing-extra {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.couple-closing-extra ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.couple-closing-extra li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.couple-closing-extra strong {
+  font-size: 14px;
+}
+@media (max-width: 900px) {
+  .couple-closing-grid,
+  .couple-closing-extra {
+    grid-template-columns: 1fr;
+  }
+}
+/* Panels set their own padding; these are the new ones. */
+.purchase-card,
+.purchase-good,
+.purchases-form,
+.purchases-empty,
+.calendar-feed {
+  padding: 20px;
+}
+.couple-closing {
+  padding: 24px;
+}
+@media (max-width: 760px) {
+  .purchase-card,
+  .purchase-good,
+  .purchases-form,
+  .calendar-feed,
+  .couple-closing {
+    padding: 16px;
+  }
+}

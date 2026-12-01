@@ -1,13 +1,21 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { Button } from "./ui/button";
-import type { State } from "@/lib/domain";
-import { emptyPlanning, type Planning } from "@/lib/planning";
+import type { State, Transaction } from "@/lib/domain";
+import {
+  emptyPersonalSchedule,
+  emptyPlanning,
+  type PersonalSchedule,
+  type Planning,
+} from "@/lib/planning";
 import {
   calendarEntries,
+  launchedOfMonth,
+  warrantiesOfMonth,
   type CalendarEntry,
   type CalendarStatus,
 } from "@/lib/calendar";
+import CalendarFeed from "./calendar-feed";
 import { parseAmount } from "@/lib/import";
 
 const money = (value: number) =>
@@ -41,6 +49,10 @@ const kindLabel: Record<CalendarEntry["kind"], string> = {
 };
 const signed = (e: CalendarEntry) =>
   e.kind === "inflow" ? `+${money(e.amount)}` : money(e.amount);
+const launchedAmount = (t: Transaction) =>
+  t.amount > 0 ? `+${money(t.amount)}` : money(-t.amount);
+const launchedCount = (count: number) =>
+  `${count} ${count === 1 ? "lançamento" : "lançamentos"}`;
 const itemsLabel = (count: number) =>
   count ? `, ${count} ${count === 1 ? "item" : "itens"}` : "";
 const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -49,13 +61,17 @@ export default function CalendarTools({
   state,
   month,
   today,
+  privateMode,
   save,
+  savePersonal,
   markPaid,
 }: {
   state: State;
   month: string;
   today: string;
+  privateMode: boolean;
   save: (planning: Planning) => Promise<boolean>;
+  savePersonal: (schedule: PersonalSchedule) => Promise<boolean>;
   markPaid: (
     entry: CalendarEntry,
     paid: boolean,
@@ -67,7 +83,17 @@ export default function CalendarTools({
     [picked, setPicked] = useState<string | null>(null),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
-    [scheduleKind, setScheduleKind] = useState<"payment" | "inflow">("payment");
+    [scheduleKind, setScheduleKind] = useState<"payment" | "inflow">("payment"),
+    [showLaunched, setShowLaunched] = useState(true);
+  const personalSchedule = state.personalSchedule ?? emptyPersonalSchedule(),
+    launched = showLaunched ? launchedOfMonth(state, month) : [],
+    warranties = warrantiesOfMonth(state, month),
+    categoryName = (id: string) =>
+      state.categories.find((c) => c.id === id)?.name ?? "Sem categoria",
+    launchedOn = (date: string) => launched.filter((t) => t.date === date),
+    netOf = (rows: Transaction[]) => rows.reduce((sum, t) => sum + t.amount, 0),
+    signedNet = (value: number) =>
+      value > 0 ? `+${money(value)}` : money(-value);
   // Keep the selection inside the month being shown.
   const selected = picked?.startsWith(month)
     ? picked
@@ -85,7 +111,9 @@ export default function CalendarTools({
     outgoing = entries.filter((e) => e.kind !== "inflow"),
     incoming = entries.filter((e) => e.kind === "inflow"),
     open = outgoing.filter((e) => e.status !== "paid"),
-    dayEntries = entries.filter((e) => e.date === selected);
+    dayEntries = entries.filter((e) => e.date === selected),
+    dayLaunched = launchedOn(selected),
+    dayWarranties = warranties.filter((w) => w.date === selected);
   // Phones show the month as weeks (Sunday to Saturday) instead of a cramped grid.
   const weeks: string[][] = [];
   days.forEach((date, i) => {
@@ -115,6 +143,19 @@ export default function CalendarTools({
       setBusy(false);
     }
   }
+  async function persistPersonal(next: PersonalSchedule, done: string) {
+    setBusy(true);
+    setMessage("");
+    try {
+      if (await savePersonal(next)) {
+        setMessage(done);
+        return true;
+      }
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
   async function schedule(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget,
@@ -128,7 +169,45 @@ export default function CalendarTools({
       return;
     }
     const date = String(f.get("date")),
-      name = String(f.get("name") ?? "").trim();
+      name = String(f.get("name") ?? "").trim(),
+      mine = f.get("visibility") === "me";
+    const done =
+      scheduleKind === "inflow"
+        ? f.get("monthly")
+          ? `Entrada mensal a partir de ${longDate(date)}.`
+          : `Entrada prevista para ${longDate(date)}.`
+        : `Pagamento agendado para ${longDate(date)}.`;
+    if (mine) {
+      const item = { id: crypto.randomUUID(), name, amount, date };
+      if (
+        await persistPersonal(
+          scheduleKind === "inflow"
+            ? {
+                ...personalSchedule,
+                inflows: [
+                  ...personalSchedule.inflows,
+                  {
+                    ...item,
+                    repeat: f.get("monthly") ? "monthly" : "once",
+                    received: [],
+                  },
+                ],
+              }
+            : {
+                ...personalSchedule,
+                payments: [
+                  ...personalSchedule.payments,
+                  { ...item, paid: false },
+                ],
+              },
+          `${done} Só você vê este item.`,
+        )
+      ) {
+        form.reset();
+        setPicked(date);
+      }
+      return;
+    }
     const next: Planning =
       scheduleKind === "inflow"
         ? {
@@ -152,16 +231,7 @@ export default function CalendarTools({
               { id: crypto.randomUUID(), name, amount, date, paid: false },
             ],
           };
-    if (
-      await persist(
-        next,
-        scheduleKind === "inflow"
-          ? f.get("monthly")
-            ? `Entrada mensal a partir de ${longDate(date)}.`
-            : `Entrada prevista para ${longDate(date)}.`
-          : `Pagamento agendado para ${longDate(date)}.`,
-      )
-    ) {
+    if (await persist(next, done)) {
       form.reset();
       setPicked(date);
     }
@@ -197,8 +267,9 @@ export default function CalendarTools({
   function remove(entry: CalendarEntry) {
     const monthly =
       entry.kind === "inflow" &&
-      planning.inflows?.find((i) => i.id === entry.sourceId)?.repeat ===
-        "monthly";
+      (entry.personal ? personalSchedule.inflows : (planning.inflows ?? [])).find(
+        (i) => i.id === entry.sourceId,
+      )?.repeat === "monthly";
     if (
       !window.confirm(
         monthly
@@ -207,6 +278,23 @@ export default function CalendarTools({
       )
     )
       return;
+    if (entry.personal)
+      return persistPersonal(
+        entry.kind === "inflow"
+          ? {
+              ...personalSchedule,
+              inflows: personalSchedule.inflows.filter(
+                (i) => i.id !== entry.sourceId,
+              ),
+            }
+          : {
+              ...personalSchedule,
+              payments: personalSchedule.payments.filter(
+                (p) => p.id !== entry.sourceId,
+              ),
+            },
+        entry.kind === "inflow" ? "Entrada removida." : "Pagamento removido.",
+      );
     return persist(
       entry.kind === "inflow"
         ? {
@@ -232,6 +320,19 @@ export default function CalendarTools({
           {message}
         </p>
       )}
+      <label className="calendar-toggle">
+        <input
+          type="checkbox"
+          checked={showLaunched}
+          onChange={(e) => setShowLaunched(e.target.checked)}
+        />
+        Mostrar lançamentos do mês no calendário
+        {showLaunched && launched.length > 0 && (
+          <small>
+            {launchedCount(launched.length)} · {signedNet(netOf(launched))}
+          </small>
+        )}
+      </label>
       <section className="panel calendar-summary" aria-label="Resumo do mês">
         <div>
           <small>A pagar no mês</small>
@@ -267,6 +368,8 @@ export default function CalendarTools({
       <section className="panel calendar-weeks" aria-label="Semanas do mês">
         {weeks.map((week) => {
           const items = entries.filter((e) => week.includes(e.date)),
+            weekLaunched = week.filter((date) => launchedOn(date).length),
+            weekWarranties = warranties.filter((w) => week.includes(w.date)),
             current = week.includes(today),
             first = week[0].slice(8).replace(/^0/, ""),
             last = longDate(week[week.length - 1]);
@@ -282,6 +385,10 @@ export default function CalendarTools({
               <div className="calendar-week-days">
                 {week.map((date, i) => {
                   const dayItems = entries.filter((e) => e.date === date),
+                    dayCount =
+                      dayItems.length +
+                      launchedOn(date).length +
+                      warranties.filter((w) => w.date === date).length,
                     weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
                   return (
                     <button
@@ -297,7 +404,7 @@ export default function CalendarTools({
                         .filter(Boolean)
                         .join(" ")}
                       aria-pressed={date === selected}
-                      aria-label={`${longDate(date)}${itemsLabel(dayItems.length)}`}
+                      aria-label={`${longDate(date)}${itemsLabel(dayCount)}`}
                       onClick={() => pickDay(date, true)}
                     >
                       <small>{weekdays[weekday].slice(0, 1)}</small>
@@ -306,12 +413,17 @@ export default function CalendarTools({
                         {dayItems.slice(0, 3).map((e) => (
                           <i key={e.id} className={`${e.kind} ${e.status}`} />
                         ))}
+                        {launchedOn(date).length > 0 && dayItems.length < 3 && (
+                          <i className="launched" />
+                        )}
                       </span>
                     </button>
                   );
                 })}
               </div>
-              {items.length > 0 && (
+              {(items.length > 0 ||
+                weekLaunched.length > 0 ||
+                weekWarranties.length > 0) && (
                 <ul className="calendar-list">
                   {items.map((e) => (
                     <li
@@ -326,12 +438,55 @@ export default function CalendarTools({
                         <span>
                           {e.date.split("-").reverse().slice(0, 2).join("/")}
                         </span>
-                        <strong>{e.name}</strong>
+                        <strong>
+                          {e.name}
+                          {e.personal && <em className="calendar-mine">Pessoal</em>}
+                        </strong>
                         <small>{statusText(e)}</small>
                       </button>
                       <span className="calendar-amount">{signed(e)}</span>
                     </li>
                   ))}
+                  {weekWarranties.map((w) => (
+                    <li key={w.id} className="calendar-entry warranty">
+                      <button
+                        type="button"
+                        className="calendar-jump"
+                        onClick={() => pickDay(w.date, true)}
+                      >
+                        <span>
+                          {w.date.split("-").reverse().slice(0, 2).join("/")}
+                        </span>
+                        <strong>Garantia: {w.name}</strong>
+                        <small>Termina neste dia</small>
+                      </button>
+                    </li>
+                  ))}
+                  {weekLaunched.map((date) => {
+                    const rows = launchedOn(date);
+                    return (
+                      <li key={`launched-${date}`} className="calendar-entry launched">
+                        <button
+                          type="button"
+                          className="calendar-jump"
+                          onClick={() => pickDay(date, true)}
+                        >
+                          <span>
+                            {date.split("-").reverse().slice(0, 2).join("/")}
+                          </span>
+                          <strong>
+                            {rows.length === 1
+                              ? rows[0].description
+                              : launchedCount(rows.length)}
+                          </strong>
+                          <small>Lançado</small>
+                        </button>
+                        <span className="calendar-amount">
+                          {signedNet(netOf(rows))}
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
@@ -350,7 +505,9 @@ export default function CalendarTools({
               <span key={`empty-${i}`} className="calendar-blank" />
             ))}
             {days.map((date) => {
-              const items = entries.filter((e) => e.date === date);
+              const items = entries.filter((e) => e.date === date),
+                dayRows = launchedOn(date),
+                dayWarranty = warranties.filter((w) => w.date === date);
               return (
                 <button
                   key={date}
@@ -363,7 +520,9 @@ export default function CalendarTools({
                     .filter(Boolean)
                     .join(" ")}
                   aria-pressed={date === selected}
-                  aria-label={`${longDate(date)}${itemsLabel(items.length)}`}
+                  aria-label={`${longDate(date)}${itemsLabel(
+                    items.length + dayRows.length + dayWarranty.length,
+                  )}`}
                   onClick={() => setPicked(date)}
                 >
                   <span className="calendar-number">
@@ -379,6 +538,21 @@ export default function CalendarTools({
                   ))}
                   {items.length > 2 && (
                     <span className="calendar-more">+{items.length - 2}</span>
+                  )}
+                  {dayWarranty.length > 0 && items.length < 2 && (
+                    <span className="calendar-chip warranty">
+                      Garantia: {dayWarranty[0].name}
+                    </span>
+                  )}
+                  {dayRows.length > 0 && (
+                    <span
+                      className={`calendar-launched ${netOf(dayRows) > 0 ? "in" : "out"}`}
+                    >
+                      {signedNet(netOf(dayRows))}
+                      <small>
+                        {dayRows.length > 1 ? ` · ${dayRows.length}` : ""}
+                      </small>
+                    </span>
                   )}
                   {items.length > 0 && (
                     <span className="calendar-dots" aria-hidden="true">
@@ -396,6 +570,8 @@ export default function CalendarTools({
             <span className="bill">Conta recorrente</span>
             <span className="card">Fatura do cartão</span>
             <span className="inflow">Entrada</span>
+            <span className="launched">Lançado</span>
+            <span className="warranty">Garantia</span>
           </p>
         </section>
         <section className="panel calendar-side">
@@ -408,11 +584,16 @@ export default function CalendarTools({
                   className={`calendar-entry ${e.kind} ${e.status}`}
                 >
                   <div>
-                    <strong>{e.name}</strong>
+                    <strong>
+                      {e.name}
+                      {e.personal && <em className="calendar-mine">Pessoal</em>}
+                    </strong>
                     <small>
                       {e.kind === "inflow" &&
-                      planning.inflows?.find((i) => i.id === e.sourceId)
-                        ?.repeat === "monthly"
+                      (e.personal
+                        ? personalSchedule.inflows
+                        : (planning.inflows ?? [])
+                      ).find((i) => i.id === e.sourceId)?.repeat === "monthly"
                         ? "Entrada mensal"
                         : kindLabel[e.kind]}{" "}
                       · {statusText(e)}
@@ -473,6 +654,51 @@ export default function CalendarTools({
           ) : (
             <p className="muted">Nada agendado neste dia.</p>
           )}
+          {dayWarranties.length > 0 && (
+            <ul className="calendar-list">
+              {dayWarranties.map((w) => (
+                <li key={w.id} className="calendar-entry warranty">
+                  <div>
+                    <strong>Garantia: {w.name}</strong>
+                    <small>Termina neste dia · veja em Compras do casal</small>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {dayLaunched.length > 0 && (
+            <div className="calendar-launched-day">
+              <h3>
+                Lançados neste dia
+                <span>{signedNet(netOf(dayLaunched))}</span>
+              </h3>
+              <ul className="calendar-list">
+                {dayLaunched.map((t) => (
+                  <li key={t.id} className="calendar-entry launched">
+                    <div>
+                      <strong>
+                        {t.description}
+                        {t.owner !== "shared" && (
+                          <em className="calendar-mine">Pessoal</em>
+                        )}
+                      </strong>
+                      <small>
+                        {categoryName(t.category)}
+                        {t.installments && t.installments > 1
+                          ? ` · parcela ${t.installment}/${t.installments}`
+                          : ""}
+                      </small>
+                    </div>
+                    <span
+                      className={`calendar-amount ${t.amount > 0 ? "in" : ""}`}
+                    >
+                      {launchedAmount(t)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <form
             className="tool-form calendar-form"
             key={selected}
@@ -527,6 +753,13 @@ export default function CalendarTools({
               Data
               <input name="date" type="date" required defaultValue={selected} />
             </label>
+            <label>
+              Visibilidade
+              <select name="visibility" defaultValue="shared">
+                <option value="shared">Da casa (os dois veem)</option>
+                <option value="me">Pessoal (só você vê)</option>
+              </select>
+            </label>
             {scheduleKind === "inflow" && (
               <label className="calendar-repeat">
                 <input type="checkbox" name="monthly" />
@@ -540,13 +773,16 @@ export default function CalendarTools({
             </Button>
           </form>
           <p className="muted calendar-note">
-            Visível para os dois membros da casa. &ldquo;Pagar e lançar&rdquo;
-            registra a despesa compartilhada em Transações; &ldquo;Receber e
-            lançar&rdquo; registra a receita. Se já estiver lançado (ou veio do
-            extrato), use &ldquo;Só marcar&rdquo;.
+            Itens da casa aparecem para os dois membros; os pessoais, só para
+            você. &ldquo;Pagar e lançar&rdquo; registra a despesa em Transações
+            com a mesma visibilidade; &ldquo;Receber e lançar&rdquo; registra a
+            receita. Se já estiver lançado (ou veio do extrato), use &ldquo;Só
+            marcar&rdquo;. Lançamentos com data futura feitos em &ldquo;Nova
+            transação&rdquo; também chegam aqui.
           </p>
         </section>
       </div>
+      {privateMode && <CalendarFeed />}
       <section className="panel calendar-month-list">
         <h2>Agenda do mês</h2>
         {entries.length ? (
@@ -561,7 +797,10 @@ export default function CalendarTools({
                   <span>
                     {e.date.split("-").reverse().slice(0, 2).join("/")}
                   </span>
-                  <strong>{e.name}</strong>
+                  <strong>
+                    {e.name}
+                    {e.personal && <em className="calendar-mine">Pessoal</em>}
+                  </strong>
                   <small>{statusText(e)}</small>
                 </button>
                 <span className="calendar-amount">{signed(e)}</span>

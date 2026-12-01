@@ -1,10 +1,19 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { ArrowRight, Check, HeartHandshake, Scale, Trash2 } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  ClipboardList,
+  Copy,
+  HeartHandshake,
+  Scale,
+  Trash2,
+} from "lucide-react";
 import { Button, cn } from "./ui/button";
 import type { State } from "@/lib/domain";
 import { emptyPlanning } from "@/lib/planning";
 import {
+  coupleMonthSummary,
   coupleSettlement,
   memberLabel,
   memberOneShare,
@@ -172,8 +181,139 @@ export default function CouplePage({
         ? 50
         : memberOneShare({ mode: "income", share: 50 }, planning.incomes);
 
+  const closing = coupleMonthSummary(state, month, today),
+    paidTotal = closing.paid[0] + closing.paid[1];
+  async function copyClosing() {
+    try {
+      await navigator.clipboard.writeText(closing.text);
+      notify("Resumo do mês copiado. É só colar na conversa.");
+    } catch {
+      notify("Não foi possível copiar automaticamente.");
+    }
+  }
+
   return (
     <div className="couple-page">
+      <section
+        className="panel couple-closing"
+        aria-labelledby="couple-closing-title"
+      >
+        <header>
+          <div>
+            <span className="couple-eyebrow">
+              <ClipboardList size={15} /> Fechamento do mês do casal
+            </span>
+            <h2 id="couple-closing-title">
+              {monthName(month)}
+              {!closing.closed && <small> · parcial, o mês ainda não acabou</small>}
+            </h2>
+          </div>
+          <Button variant="outline" size="sm" onClick={copyClosing}>
+            <Copy size={15} /> Copiar resumo
+          </Button>
+        </header>
+        <div className="couple-closing-grid">
+          <article>
+            <small>Despesas compartilhadas</small>
+            <strong>{money(closing.total)}</strong>
+            {closing.previousTotal > 0 ? (
+              <span className={closing.change > 0 ? "up" : "down"}>
+                {closing.change > 0 ? "+" : "−"}
+                {money(Math.abs(closing.change))} vs. mês anterior
+              </span>
+            ) : (
+              <span>Sem comparação com o mês anterior</span>
+            )}
+          </article>
+          <article>
+            <small>Quem pagou</small>
+            <div
+              className="couple-closing-split"
+              aria-hidden
+              style={{
+                ["--first" as string]: `${paidTotal ? (closing.paid[0] / paidTotal) * 100 : 50}%`,
+              }}
+            >
+              <i />
+            </div>
+            <span>
+              {name(1)} {money(closing.paid[0])} · {name(2)}{" "}
+              {money(closing.paid[1])}
+            </span>
+            {closing.unassigned > 0 && (
+              <span className="warn">
+                {money(closing.unassigned)} sem pagador definido
+              </span>
+            )}
+          </article>
+          <article>
+            <small>Acerto</small>
+            <strong>
+              {closing.direction ? money(closing.direction.amount) : "Em dia"}
+            </strong>
+            <span>
+              {closing.direction
+                ? `${who(closing.direction.from, true)} → ${who(closing.direction.to)}`
+                : "Ninguém deve nada neste mês"}
+            </span>
+          </article>
+        </div>
+        <div className="couple-closing-extra">
+          <div>
+            <small>Maiores gastos da casa</small>
+            {closing.categories.length ? (
+              <ol>
+                {closing.categories.map((c) => (
+                  <li key={c.id}>
+                    <span>{c.name}</span>
+                    <strong>{money(c.amount)}</strong>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="muted">Sem despesas compartilhadas.</p>
+            )}
+          </div>
+          <div>
+            <small>Meta mais próxima</small>
+            {closing.goal ? (
+              <>
+                <strong>{closing.goal.name}</strong>
+                <span className="purchase-bar" aria-hidden>
+                  <i style={{ width: `${Math.min(100, closing.goal.progress)}%` }} />
+                </span>
+                <span className="muted">
+                  {closing.goal.progress}% · {money(closing.goal.saved)} de{" "}
+                  {money(closing.goal.target)}
+                </span>
+              </>
+            ) : (
+              <p className="muted">Nenhuma meta em andamento.</p>
+            )}
+          </div>
+          <div>
+            <small>Próxima compra</small>
+            {closing.purchase ? (
+              <>
+                <strong>{closing.purchase.name}</strong>
+                <span className="purchase-bar" aria-hidden>
+                  <i
+                    style={{
+                      width: `${Math.min(100, closing.purchase.progress)}%`,
+                    }}
+                  />
+                </span>
+                <span className="muted">
+                  {money(closing.purchase.saved)} de{" "}
+                  {money(closing.purchase.price)} guardados
+                </span>
+              </>
+            ) : (
+              <p className="muted">Nada na lista de compras.</p>
+            )}
+          </div>
+        </div>
+      </section>
       <section className={cn("panel couple-hero", !direction && "even")}>
         <div className="couple-hero-main">
           <span className="couple-eyebrow">

@@ -1,5 +1,12 @@
-import { classify, type State, type Transaction } from "./domain";
-import { addMonths, emptyPlanning, invoice, type Planning } from "./planning";
+import { classify, isEconomic, type State, type Transaction } from "./domain";
+import {
+  addMonths,
+  emptyPersonalSchedule,
+  emptyPlanning,
+  invoice,
+  type PersonalSchedule,
+  type Planning,
+} from "./planning";
 
 export type CalendarStatus = "paid" | "overdue" | "today" | "upcoming";
 export type CalendarEntry = {
@@ -11,6 +18,8 @@ export type CalendarEntry = {
   amount: number;
   date: string;
   status: CalendarStatus;
+  /** Scheduled by the viewer as personal: kept in their preferences, never shown to others. */
+  personal?: boolean;
 };
 
 /** Due date for a monthly day, clamped to the month's last day (day 31 in February → 28/29). */
@@ -44,7 +53,10 @@ export function paymentStatus(
 }
 
 /** Expected income falling in `month`: one-off ones in their month, monthly ones from their first month on. */
-export function inflowsOfMonth(planning: Planning, month: string) {
+export function inflowsOfMonth(
+  planning: Pick<Planning, "inflows">,
+  month: string,
+) {
   return (planning.inflows ?? []).flatMap((i) => {
     const first = i.date.slice(0, 7);
     const date =
@@ -114,6 +126,30 @@ export function calendarEntries(
       amount: i.amount,
       date: i.date,
       status: paymentStatus(i.date, i.received, today),
+    });
+  const personal = state.personalSchedule ?? emptyPersonalSchedule();
+  for (const p of personal.payments)
+    if (p.date.startsWith(month))
+      entries.push({
+        id: `mine-payment-${p.id}`,
+        kind: "payment",
+        sourceId: p.id,
+        name: p.name,
+        amount: p.amount,
+        date: p.date,
+        status: paymentStatus(p.date, p.paid, today),
+        personal: true,
+      });
+  for (const i of inflowsOfMonth(personal, month))
+    entries.push({
+      id: `mine-inflow-${i.sourceId}`,
+      kind: "inflow",
+      sourceId: i.sourceId,
+      name: i.name,
+      amount: i.amount,
+      date: i.date,
+      status: paymentStatus(i.date, i.received, today),
+      personal: true,
     });
   const cycle = addMonths(`${month}-01`, -1).slice(0, 7);
   for (const c of planning.cards) {
@@ -188,15 +224,18 @@ export function setCalendarPaid(
     if (!paid) return { planning: next, remove: recorded.map((t) => t.id) };
     if (!options.record || recorded.length)
       return { planning: next, remove: [] };
-    // Income goes to "Rendimentos" unless a rule says otherwise.
+    // The category it was launched with; otherwise "Rendimentos" unless a rule says otherwise.
     const suggested = classify(inflow.name, state.rules),
       category =
-        suggested !== "other" &&
-        state.categories.some((c) => c.id === suggested)
-          ? suggested
-          : state.categories.some((c) => c.id === "income")
-            ? "income"
-            : suggested;
+        inflow.category &&
+        state.categories.some((c) => c.id === inflow.category)
+          ? inflow.category
+          : suggested !== "other" &&
+              state.categories.some((c) => c.id === suggested)
+            ? suggested
+            : state.categories.some((c) => c.id === "income")
+              ? "income"
+              : suggested;
     return {
       planning: next,
       remove: [],
@@ -209,7 +248,7 @@ export function setCalendarPaid(
         category,
         kind: "income",
         owner: "shared",
-        account: "Conta principal",
+        account: inflow.account ?? "Conta principal",
         externalId: `${prefix}${options.uuid}`,
       },
     };
@@ -251,10 +290,11 @@ export function setCalendarPaid(
   );
   if (!paid) return { planning: next, remove: recorded.map((t) => t.id) };
   if (!options.record || recorded.length) return { planning: next, remove: [] };
-  // A bill's own category wins; otherwise the rules decide.
-  const suggested =
-      bill?.category && state.categories.some((c) => c.id === bill.category)
-        ? bill.category
+  // The category it was launched with (or the bill's own) wins; otherwise the rules decide.
+  const own = payment?.category ?? bill?.category,
+    suggested =
+      own && state.categories.some((c) => c.id === own)
+        ? own
         : classify(source.name, state.rules),
     category = state.categories.some((c) => c.id === suggested)
       ? suggested
@@ -271,9 +311,150 @@ export function setCalendarPaid(
       category,
       kind: "expense",
       owner: "shared",
-      account: "Conta principal",
+      account: payment?.account ?? "Conta principal",
       externalId: `${prefix}${options.uuid}`,
+      ...(payment?.paidBy ? { paidBy: payment.paidBy } : {}),
       ...(bill ? { recurringBillId: bill.id } : {}),
     },
+  };
+}
+
+/**
+ * Marks a household or a personal item. A personal item lives in the viewer's
+ * preferences, and what it records is a personal entry, never shared.
+ */
+export function setScheduledPaid(
+  state: State,
+  item: { kind: MarkableKind; sourceId: string; date: string; personal?: boolean },
+  paid: boolean,
+  options: { record: boolean; today: string; id: string; uuid: string },
+):
+  | {
+      planning?: Planning;
+      personalSchedule?: PersonalSchedule;
+      add?: Transaction;
+      remove: string[];
+    }
+  | null {
+  if (!item.personal) return setCalendarPaid(state, item, paid, options);
+  if (item.kind === "bill") return null;
+  const schedule = state.personalSchedule ?? emptyPersonalSchedule();
+  const result = setCalendarPaid(
+    {
+      ...state,
+      planning: {
+        ...emptyPlanning(),
+        payments: schedule.payments,
+        inflows: schedule.inflows,
+      },
+    },
+    item,
+    paid,
+    options,
+  );
+  if (!result) return null;
+  let add: Transaction | undefined;
+  if (result.add) {
+    const { paidBy: _paidBy, ...rest } = result.add;
+    add = { ...rest, owner: "me" };
+  }
+  return {
+    personalSchedule: {
+      payments: (result.planning.payments ?? []).map(
+        ({ paidBy: _p, ...p }) => p,
+      ),
+      inflows: result.planning.inflows ?? [],
+    },
+    ...(add ? { add } : {}),
+    remove: result.remove,
+  };
+}
+
+/**
+ * Entries already launched in `month` that the calendar shows on their day.
+ * Transfers and card payments are left out (they move money, not spend it),
+ * and so are entries a calendar item recorded or a bill matched: the item
+ * itself already shows them as paid.
+ */
+export function launchedOfMonth(state: State, month: string) {
+  return state.transactions
+    .filter(
+      (t) =>
+        t.date.startsWith(month) &&
+        isEconomic(t) &&
+        t.kind !== "transfer_out" &&
+        !t.recurringBillId &&
+        !t.externalId?.startsWith("calendar:"),
+    )
+    .sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) || a.description.localeCompare(b.description),
+    );
+}
+
+/** Warranties of the household's goods that end in `month`. */
+export function warrantiesOfMonth(state: State, month: string) {
+  return (state.planning?.purchases ?? []).flatMap((p) =>
+    p.bought?.warrantyUntil?.startsWith(month)
+      ? [{ id: `warranty-${p.id}`, sourceId: p.id, name: p.name, date: p.bought.warrantyUntil }]
+      : [],
+  );
+}
+
+/**
+ * Turns an entry launched with a future date into a calendar item: a
+ * scheduled payment for spending, an expected income for money coming in. A
+ * shared entry goes to the household calendar; a personal one to the viewer's
+ * own schedule. It counts in the balance once marked as paid or received.
+ */
+export function scheduleFutureEntry(
+  state: State,
+  entry: {
+    description: string;
+    amount: number;
+    date: string;
+    category: string;
+    account: string;
+    owner: "me" | "shared";
+    paidBy?: 1 | 2;
+  },
+  id: string,
+):
+  | { target: "household"; planning: Planning }
+  | { target: "personal"; personalSchedule: PersonalSchedule } {
+  const name = entry.description.trim().slice(0, 80),
+    common = {
+      id,
+      name,
+      amount: Math.abs(entry.amount),
+      date: entry.date,
+      category: entry.category,
+      account: entry.account,
+    };
+  const payment = { ...common, paid: false },
+    inflow = { ...common, repeat: "once" as const, received: [] };
+  if (entry.owner === "me") {
+    const schedule = state.personalSchedule ?? emptyPersonalSchedule();
+    return {
+      target: "personal",
+      personalSchedule:
+        entry.amount > 0
+          ? { ...schedule, inflows: [...schedule.inflows, inflow] }
+          : { ...schedule, payments: [...schedule.payments, payment] },
+    };
+  }
+  const planning = state.planning ?? emptyPlanning();
+  return {
+    target: "household",
+    planning:
+      entry.amount > 0
+        ? { ...planning, inflows: [...(planning.inflows ?? []), inflow] }
+        : {
+            ...planning,
+            payments: [
+              ...(planning.payments ?? []),
+              { ...payment, ...(entry.paidBy ? { paidBy: entry.paidBy } : {}) },
+            ],
+          },
   };
 }

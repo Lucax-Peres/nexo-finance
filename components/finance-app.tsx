@@ -98,7 +98,8 @@ import { financialAlerts } from "@/lib/alerts";
 import { upcomingDues } from "@/lib/reminders";
 import {
   calendarMonthHorizon,
-  setCalendarPaid,
+  scheduleFutureEntry,
+  setScheduledPaid,
   type MarkableKind,
 } from "@/lib/calendar";
 import {
@@ -135,6 +136,7 @@ import RecurringPage from "./recurring-page";
 import CalendarTools from "./calendar-tools";
 import PersonalBudgetView from "./personal-budget";
 import UserPanel, { Avatar } from "./user-panel";
+import PurchasesPage from "./purchases-page";
 import HouseholdPanel, {
   householdSummary,
   useHousehold,
@@ -170,6 +172,7 @@ const nav = [
   { id: "calendar", label: "Calendário", icon: CalendarDays },
   { id: "budgets", label: "Orçamento pessoal", icon: PiggyBank },
   { id: "couple", label: "Acerto do casal", icon: HeartHandshake },
+  { id: "purchases", label: "Compras do casal", icon: ShoppingBag },
   { id: "invest", label: "Investimentos", icon: Landmark },
   { id: "categories", label: "Categorias e regras", icon: Tags },
   { id: "insights", label: "Insights", icon: Sparkles },
@@ -359,10 +362,8 @@ export default function FinanceApp({
   const [showFilters, setShowFilters] = useState(false);
   const [sort, setSort] = useState<Sort>(defaultSort);
   const [sidebar, setSidebar] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return window.localStorage.getItem("nexo-sidebar-collapsed") === "1";
-  });
+  // Browser-only values start as the server renders them and are read after hydration.
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [modal, setModal] = useState<
     | "transaction"
     | "command"
@@ -377,12 +378,16 @@ export default function FinanceApp({
     | null
   >(null);
   const [paletteQuery, setPaletteQuery] = useState("");
-  const [offline, setOffline] = useState(
-    typeof navigator !== "undefined" ? !navigator.onLine : false,
-  );
+  // Node also defines `navigator` (without onLine), so reading it while rendering
+  // made the server show "Offline" and broke hydration.
+  const [offline, setOffline] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
   // Visibility and type chosen in the open form: "Quem pagou" only applies to shared spending.
-  const [draft, setDraft] = useState({ owner: "shared", type: "expense" });
+  const [draft, setDraft] = useState({
+    owner: "shared",
+    type: "expense",
+    date: "",
+  });
   const [quickText, setQuickText] = useState("");
   const [hiddenBanner, setHiddenBanner] = useState<string | null>(null);
   const swipe = useRef<{
@@ -553,7 +558,11 @@ export default function FinanceApp({
         "",
         `${window.location.pathname}${params.size ? `?${params}` : ""}`,
       );
-      setDraft({ owner: owner === "me" ? "me" : "shared", type: "expense" });
+      setDraft({
+        owner: owner === "me" ? "me" : "shared",
+        type: "expense",
+        date: "",
+      });
       setModal("transaction");
     }
     if (params.has("importar")) {
@@ -598,6 +607,13 @@ export default function FinanceApp({
   useEffect(() => {
     const online = () => setOffline(false);
     const disconnected = () => setOffline(true);
+    if (!navigator.onLine) disconnected();
+    try {
+      if (window.localStorage.getItem("nexo-sidebar-collapsed") === "1")
+        setSidebarCollapsed(true);
+    } catch {
+      /* The preference is optional when browser storage is unavailable. */
+    }
     window.addEventListener("online", online);
     window.addEventListener("offline", disconnected);
     return () => {
@@ -781,15 +797,23 @@ export default function FinanceApp({
   const showModal = (value: typeof modal) => {
     setError("");
     if (value === "transaction")
-      setDraft({ owner: owner === "me" ? "me" : "shared", type: "expense" });
+      setDraft({
+        owner: owner === "me" ? "me" : "shared",
+        type: "expense",
+        date: "",
+      });
     setModal(value);
   };
   // Keeps the payer field in sync with the visibility and type picked in a form.
   const trackDraft = (e: FormEvent<HTMLFormElement>) => {
     const field = e.target as HTMLSelectElement;
-    if (field.name === "owner" || field.name === "type")
+    if (field.name === "owner" || field.name === "type" || field.name === "date")
       setDraft((d) => ({ ...d, [field.name]: field.value }));
   };
+  const futureLaunch =
+    (draft.type === "expense" || draft.type === "income") &&
+    Boolean(draft.date) &&
+    draft.date > currentDate();
   const viewer = (state.viewerSlot === 2 ? 2 : 1) as Slot;
   // New entries default to the viewer; an edited one keeps its payer, or none.
   const payerField = (editingPayer?: Slot | null) =>
@@ -886,7 +910,7 @@ export default function FinanceApp({
         : "expense";
   /** "Pagar e lançar" (or "Receber e lançar") from the calendar or the recurring list. */
   const markCalendarPaid = (
-    entry: { kind: string; sourceId: string; date: string },
+    entry: { kind: string; sourceId: string; date: string; personal?: boolean },
     paid: boolean,
     record: boolean,
   ) => {
@@ -904,14 +928,16 @@ export default function FinanceApp({
         date: entry.date,
         paid,
         record,
+        ...(entry.personal ? { personal: true } : {}),
       },
       (s) => {
-        const result = setCalendarPaid(
+        const result = setScheduledPaid(
           s,
           {
             kind: entry.kind as MarkableKind,
             sourceId: entry.sourceId,
             date: entry.date,
+            personal: entry.personal,
           },
           paid,
           options,
@@ -919,7 +945,10 @@ export default function FinanceApp({
         if (!result) return s;
         return {
           ...s,
-          planning: result.planning,
+          ...(result.planning ? { planning: result.planning } : {}),
+          ...(result.personalSchedule
+            ? { personalSchedule: result.personalSchedule }
+            : {}),
           transactions: [
             ...s.transactions.filter((t) => !result.remove.includes(t.id)),
             ...(result.add ? [result.add] : []),
@@ -934,6 +963,7 @@ export default function FinanceApp({
     setDraft({
       owner: t.owner === "shared" ? "shared" : "me",
       type: typeOf(t),
+      date: t.date,
     });
     showModal("edit");
   };
@@ -1418,15 +1448,6 @@ export default function FinanceApp({
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     try {
-      if (
-        f.get("type") === "income" &&
-        String(f.get("date")) > currentDate()
-      ) {
-        setError(
-          "Agende receitas futuras no Calendário; elas só entram no saldo quando marcadas como recebidas.",
-        );
-        return;
-      }
       const cents = parseAmount(f.get("amount"));
       if (cents <= 0) throw Error("Informe um valor positivo.");
       const tx = withPayer(
@@ -1444,6 +1465,45 @@ export default function FinanceApp({
         }),
         f.get("paidBy") ? (Number(f.get("paidBy")) as Slot) : null,
       );
+      // A future expense or income waits in the calendar until it is paid or received.
+      if (
+        (tx.kind === "expense" || tx.kind === "income") &&
+        tx.date > currentDate()
+      ) {
+        const plan = scheduleFutureEntry(
+          state,
+          {
+            description: tx.description,
+            amount: tx.amount,
+            date: tx.date,
+            category: tx.category,
+            account: tx.account,
+            owner: tx.owner === "me" ? "me" : "shared",
+            paidBy: tx.paidBy,
+          },
+          crypto.randomUUID(),
+        );
+        const scheduled =
+          plan.target === "household"
+            ? await mutate(
+                { action: "planning", planning: plan.planning },
+                (s) => ({ ...s, planning: plan.planning }),
+              )
+            : await mutate(
+                {
+                  action: "personalSchedule",
+                  schedule: plan.personalSchedule,
+                },
+                (s) => ({ ...s, personalSchedule: plan.personalSchedule }),
+              );
+        if (scheduled) {
+          setModal(null);
+          setToast(
+            `${tx.amount > 0 ? "Entrada prevista" : "Pagamento agendado"} para ${tx.date.split("-").reverse().join("/")} no Calendário. Entra no saldo quando for marcado como ${tx.amount > 0 ? "recebido" : "pago"}.`,
+          );
+        }
+        return;
+      }
       let inserted: number | undefined;
       const saved = await mutate(
         { action: "transactions", transactions: [tx] },
@@ -2139,6 +2199,8 @@ export default function FinanceApp({
                     "Pequenas escolhas. Novas possibilidades."
                   ) : page === "couple" ? (
                     "Cada um com a sua parte."
+                  ) : page === "purchases" ? (
+                    "Planejem juntos, comprem sem susto."
                   ) : page === "invest" ? (
                     "Seu dinheiro trabalhando por vocês."
                   ) : (
@@ -2162,6 +2224,8 @@ export default function FinanceApp({
                                 ? "Marque pagamentos e entradas futuras e acompanhe as contas e faturas da casa."
                                 : page === "couple"
                                   ? "Veja quem pagou cada despesa compartilhada e quanto falta acertar entre vocês."
+                                  : page === "purchases"
+                                    ? "A lista do que vocês querem comprar, quanto já guardaram e os bens da casa com as garantias."
                                   : page === "invest"
                                     ? "Indicadores do Banco Central e simuladores para comparar aplicações de renda fixa."
                                     : page === "planning"
@@ -2625,6 +2689,15 @@ export default function FinanceApp({
               <CouplePage
                 state={state}
                 month={month}
+                today={currentDate()}
+                busy={busy}
+                mutate={mutate}
+                notify={setToast}
+              />
+            )}
+            {page === "purchases" && (
+              <PurchasesPage
+                state={state}
                 today={currentDate()}
                 busy={busy}
                 mutate={mutate}
@@ -3774,10 +3847,17 @@ export default function FinanceApp({
                 state={state}
                 month={month}
                 today={currentDate()}
+                privateMode={mode === "private"}
                 save={(planning) =>
                   mutate({ action: "planning", planning }, (s) => ({
                     ...s,
                     planning,
+                  }))
+                }
+                savePersonal={(schedule) =>
+                  mutate({ action: "personalSchedule", schedule }, (s) => ({
+                    ...s,
+                    personalSchedule: schedule,
                   }))
                 }
                 markPaid={markCalendarPaid}
@@ -4183,8 +4263,23 @@ export default function FinanceApp({
                 </label>
                 {payerField()}
               </div>
+              {futureLaunch && (
+                <p className="future-launch-note" role="status">
+                  <CalendarDays size={15} />
+                  <span>
+                    Data futura: vai para o <strong>Calendário</strong> como{" "}
+                    {draft.type === "income"
+                      ? "entrada prevista"
+                      : "pagamento agendado"}
+                    {draft.owner === "me" ? " pessoal" : " da casa"} e só entra
+                    no saldo quando for marcado como{" "}
+                    {draft.type === "income" ? "recebido" : "pago"}.
+                  </span>
+                </p>
+              )}
               <Button className="form-submit" disabled={busy}>
-                Salvar transação <Check size={16} />
+                {futureLaunch ? "Agendar no calendário" : "Salvar transação"}{" "}
+                <Check size={16} />
               </Button>
             </form>
           )}

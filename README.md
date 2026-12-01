@@ -53,6 +53,10 @@ Para configurar:
 - Contas recorrentes, vencimentos próximos/vencidos e marcação de pagamento. Marcar como paga não cria uma despesa e não movimenta dinheiro.
 - Divisão proporcional com rendas de referência explicitamente compartilhadas, sem revelar transações pessoais. Sem rendas informadas, usa 50/50.
 - Metas e reservas informadas manualmente.
+- Calendário com os lançamentos do mês no dia em que aconteceram, além de pagamentos agendados, contas, faturas e entradas previstas. Uma despesa ou receita lançada com data futura vira um item agendado (da casa ou pessoal, conforme a visibilidade) e só entra no saldo quando é marcada como paga ou recebida, já com a categoria e a conta escolhidas. Itens pessoais ficam nas preferências de quem os criou e não chegam ao outro membro nem ao histórico compartilhado.
+- Link de assinatura do calendário (Google Agenda, iPhone) por pessoa: o arquivo iCalendar traz os itens da casa e os pessoais de quem criou o link, com lembrete na véspera. Só o hash do segredo é guardado; gerar outro link ou desativar revoga o anterior.
+- Compras do casal: lista de compras planejadas com prioridade, quem quer, link, data desejada e reserva com sugestão de quanto guardar por mês. Ao marcar como comprado, a despesa entra em Transações (à vista ou no cartão em parcelas) e o item vai para os bens da casa, com aviso de garantia no sino e no calendário. A reserva é só uma anotação: não movimenta dinheiro.
+- Fechamento do mês do casal no Acerto: total compartilhado, quanto cada um pagou, acerto pendente, variação em relação ao mês anterior, maiores gastos, meta mais próxima e próxima compra, com resumo para copiar.
 - Backup com AES-GCM, senha de pelo menos 12 caracteres e PBKDF2-SHA256. Restauração validada, com prévia e mesclagem sem duplicar transações. Aplica configurações do backup à casa atual; não inclui credenciais de login nem transações pessoais do outro membro. A senha do backup não pode ser recuperada.
 
 ## Importação

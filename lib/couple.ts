@@ -152,3 +152,104 @@ export function withPayer(
   }
   return next;
 }
+
+const brl = (cents: number) =>
+  (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const monthTitle = (month: string) => {
+  const label = new Date(`${month}-15T12:00:00Z`).toLocaleDateString("pt-BR", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  return label.charAt(0).toUpperCase() + label.slice(1);
+};
+
+/**
+ * The couple's month in one place: shared spending and how much each one
+ * paid, the settlement still due, the change from the month before, the
+ * largest shared categories, the goal closest to its date and the next
+ * planned purchase. `text` is the same summary, ready to send in a message.
+ */
+export function coupleMonthSummary(state: State, month: string, today: string) {
+  const current = coupleSettlement(state, month),
+    previousMonth = addMonths(`${month}-01`, -1).slice(0, 7),
+    previous = coupleSettlement(state, previousMonth),
+    direction = settlementDirection(current.memberOneOwes);
+  const byCategory = new Map<string, number>();
+  for (const t of current.rows)
+    byCategory.set(t.category, (byCategory.get(t.category) ?? 0) - t.amount);
+  const categories = [...byCategory.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([id, amount]) => ({
+      id,
+      name: state.categories.find((c) => c.id === id)?.name ?? "Outros",
+      amount,
+    }));
+  const goal = (state.planning?.goals ?? [])
+    .filter((g) => g.saved < g.target)
+    .sort((a, b) => a.deadline.localeCompare(b.deadline))[0];
+  const purchase = (state.planning?.purchases ?? [])
+    .filter((p) => !p.bought)
+    .sort(
+      (a, b) =>
+        ({ high: 0, medium: 1, low: 2 })[a.priority] -
+          ({ high: 0, medium: 1, low: 2 })[b.priority] ||
+        (a.targetDate ?? "9999").localeCompare(b.targetDate ?? "9999"),
+    )[0];
+  const name = (slot: Slot) => memberLabel(state, slot);
+  const summary = {
+    month,
+    total: current.total,
+    paid: current.paid,
+    unassigned: current.unassigned,
+    settled: current.settled,
+    direction,
+    previousTotal: previous.total,
+    change: current.total - previous.total,
+    categories,
+    goal: goal
+      ? {
+          name: goal.name,
+          saved: goal.saved,
+          target: goal.target,
+          deadline: goal.deadline,
+          progress: Math.round((goal.saved / goal.target) * 100),
+        }
+      : null,
+    purchase: purchase
+      ? {
+          name: purchase.name,
+          price: purchase.price,
+          saved: purchase.saved,
+          progress: Math.round((purchase.saved / purchase.price) * 100),
+        }
+      : null,
+    closed: month < today.slice(0, 7),
+  };
+  const lines = [
+    `NEXO · Fechamento do casal · ${monthTitle(month)}`,
+    `Despesas compartilhadas: ${brl(summary.total)}${
+      summary.previousTotal
+        ? ` (${summary.change >= 0 ? "+" : "−"}${brl(Math.abs(summary.change))} em relação ao mês anterior)`
+        : ""
+    }`,
+    `${name(1)} pagou ${brl(summary.paid[0])} · ${name(2)} pagou ${brl(summary.paid[1])}`,
+    summary.unassigned
+      ? `Sem pagador definido: ${brl(summary.unassigned)}`
+      : "",
+    direction
+      ? `Acerto: ${name(direction.from)} → ${name(direction.to)}: ${brl(direction.amount)}`
+      : "Acerto: tudo certo, ninguém deve nada.",
+    categories.length
+      ? `Maiores gastos: ${categories.map((c) => `${c.name} ${brl(c.amount)}`).join(", ")}`
+      : "",
+    summary.goal
+      ? `Meta mais próxima: ${summary.goal.name} · ${summary.goal.progress}% (${brl(summary.goal.saved)} de ${brl(summary.goal.target)})`
+      : "",
+    summary.purchase
+      ? `Próxima compra: ${summary.purchase.name} · ${brl(summary.purchase.saved)} de ${brl(summary.purchase.price)} guardados`
+      : "",
+  ].filter(Boolean);
+  return { ...summary, text: lines.join("\n") };
+}

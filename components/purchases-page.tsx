@@ -1,0 +1,808 @@
+"use client";
+import { useState, type FormEvent, type ReactNode } from "react";
+import {
+  CalendarClock,
+  Check,
+  ExternalLink,
+  PackageCheck,
+  Pencil,
+  PiggyBank,
+  ShieldCheck,
+  ShoppingBag,
+  Trash2,
+} from "lucide-react";
+import { Button, cn } from "./ui/button";
+import type { State } from "@/lib/domain";
+import { emptyPlanning, type Planning, type Purchase } from "@/lib/planning";
+import { memberLabel, type Slot } from "@/lib/couple";
+import { parseAmount } from "@/lib/import";
+import {
+  buyPurchase,
+  householdGoods,
+  plannedPurchases,
+  priorityLabel,
+  purchasesSummary,
+  savingPlan,
+  warrantyFrom,
+  warrantyState,
+  type BuyInput,
+} from "@/lib/purchases";
+
+type Mutate = (
+  action: Record<string, unknown>,
+  update: (state: State) => State,
+) => Promise<boolean>;
+
+const money = (cents: number) =>
+  (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const reais = (cents: number) =>
+  (cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+const brDate = (date: string) => date.split("-").reverse().join("/");
+const monthYear = (date: string) =>
+  new Date(`${date}T12:00:00Z`).toLocaleDateString("pt-BR", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
+function wantedLabel(state: State, wantedBy: Purchase["wantedBy"]) {
+  return wantedBy === 0
+    ? "Os dois querem"
+    : `${memberLabel(state, wantedBy as Slot)} quer`;
+}
+
+/** Name, price, priority, who wants it, link, wanted date and notes; for a new or an edited item. */
+function PurchaseFields({
+  state,
+  initial,
+}: {
+  state: State;
+  initial?: Purchase;
+}) {
+  return (
+    <div className="form-grid purchase-fields">
+      <label className="wide">
+        O que vocês querem comprar
+        <input
+          name="name"
+          required
+          maxLength={80}
+          defaultValue={initial?.name}
+          placeholder="Ex.: Geladeira frost free, sofá, viagem"
+        />
+      </label>
+      <label>
+        Preço estimado (R$)
+        <input
+          name="price"
+          required
+          inputMode="decimal"
+          placeholder="0,00"
+          defaultValue={initial ? reais(initial.price) : undefined}
+        />
+      </label>
+      <label>
+        Prioridade
+        <select name="priority" defaultValue={initial?.priority ?? "medium"}>
+          <option value="high">Alta</option>
+          <option value="medium">Média</option>
+          <option value="low">Baixa</option>
+        </select>
+      </label>
+      <label>
+        Quem quer
+        <select name="wantedBy" defaultValue={String(initial?.wantedBy ?? 0)}>
+          <option value="0">Os dois</option>
+          <option value="1">{memberLabel(state, 1)}</option>
+          <option value="2">{memberLabel(state, 2)}</option>
+        </select>
+      </label>
+      <label>
+        Quando querem comprar
+        <input
+          name="targetDate"
+          type="date"
+          defaultValue={initial?.targetDate}
+        />
+      </label>
+      <label className="wide">
+        Link do produto (opcional)
+        <input
+          name="link"
+          type="url"
+          maxLength={500}
+          placeholder="https://"
+          defaultValue={initial?.link}
+        />
+      </label>
+      <label className="wide">
+        Observações (opcional)
+        <textarea
+          name="notes"
+          maxLength={300}
+          rows={2}
+          defaultValue={initial?.notes}
+          placeholder="Modelo, cor, medidas, loja preferida…"
+        />
+      </label>
+    </div>
+  );
+}
+
+function readFields(f: FormData) {
+  const price = parseAmount(f.get("price"));
+  if (price <= 0) throw Error("Informe um preço maior que zero.");
+  const link = String(f.get("link") ?? "").trim(),
+    notes = String(f.get("notes") ?? "").trim(),
+    targetDate = String(f.get("targetDate") ?? "");
+  if (link && !/^https?:\/\/\S+$/i.test(link))
+    throw Error("Use um link que comece com https://");
+  return {
+    name: String(f.get("name") ?? "").trim(),
+    price,
+    priority: String(f.get("priority")) as Purchase["priority"],
+    wantedBy: Number(f.get("wantedBy")) as Purchase["wantedBy"],
+    ...(link ? { link } : {}),
+    ...(notes ? { notes } : {}),
+    ...(targetDate ? { targetDate } : {}),
+  };
+}
+
+function BuyForm({
+  state,
+  purchase,
+  today,
+  busy,
+  onBuy,
+  onCancel,
+}: {
+  state: State;
+  purchase: Purchase;
+  today: string;
+  busy: boolean;
+  onBuy: (input: BuyInput) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const cards = state.planning?.cards ?? [],
+    [payment, setPayment] = useState("account"),
+    [owner, setOwner] = useState<"shared" | "me">("shared"),
+    [warranty, setWarranty] = useState("12"),
+    [error, setError] = useState("");
+  const viewer = state.viewerSlot;
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    try {
+      const price = parseAmount(f.get("price"));
+      if (price <= 0) throw Error("Informe o valor pago.");
+      const date = String(f.get("date"));
+      const warrantyUntil =
+        warranty === "custom"
+          ? String(f.get("warrantyUntil") || "") || undefined
+          : warranty === "0"
+            ? undefined
+            : warrantyFrom(date, Number(warranty));
+      const paidBy = f.get("paidBy") ? (Number(f.get("paidBy")) as 1 | 2) : undefined;
+      setError("");
+      await onBuy({
+        date,
+        price,
+        store: String(f.get("store") ?? "").trim() || undefined,
+        warrantyUntil,
+        owner,
+        ...(owner === "shared" && paidBy ? { paidBy } : {}),
+        payment:
+          payment === "account"
+            ? { method: "account" }
+            : {
+                method: "card",
+                cardId: payment,
+                installments: Number(f.get("installments") || 1),
+              },
+      });
+    } catch (failure) {
+      setError(
+        failure instanceof Error && failure.message
+          ? failure.message
+          : "Revise o valor e a data.",
+      );
+    }
+  }
+  return (
+    <form className="purchase-inline tool-form" onSubmit={submit}>
+      <h4>
+        <PackageCheck size={16} /> Marcar como comprado
+      </h4>
+      <div className="form-grid">
+        <label>
+          Data da compra
+          <input name="date" type="date" required max={today} defaultValue={today} />
+        </label>
+        <label>
+          Valor pago (R$)
+          <input
+            name="price"
+            required
+            inputMode="decimal"
+            defaultValue={reais(purchase.price)}
+          />
+        </label>
+        <label>
+          Pagamento
+          <select value={payment} onChange={(e) => setPayment(e.target.value)}>
+            <option value="account">Conta (à vista)</option>
+            {cards.map((c) => (
+              <option key={c.id} value={c.id}>
+                Cartão {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {payment !== "account" && (
+          <label>
+            Parcelas
+            <select name="installments" defaultValue="1">
+              {Array.from({ length: 24 }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>
+                  {n === 1 ? "À vista" : `${n}x`}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label>
+          Loja (opcional)
+          <input name="store" maxLength={80} placeholder="Onde comprou" />
+        </label>
+        <label>
+          Garantia
+          <select value={warranty} onChange={(e) => setWarranty(e.target.value)}>
+            <option value="0">Sem garantia</option>
+            <option value="3">3 meses</option>
+            <option value="6">6 meses</option>
+            <option value="12">1 ano</option>
+            <option value="24">2 anos</option>
+            <option value="36">3 anos</option>
+            <option value="custom">Outra data</option>
+          </select>
+        </label>
+        {warranty === "custom" && (
+          <label>
+            Garantia até
+            <input name="warrantyUntil" type="date" required />
+          </label>
+        )}
+        <label>
+          Visibilidade
+          <select
+            value={owner}
+            onChange={(e) => setOwner(e.target.value as "shared" | "me")}
+          >
+            <option value="shared">Compartilhado</option>
+            <option value="me">Pessoal</option>
+          </select>
+        </label>
+        {owner === "shared" && viewer !== 0 && (
+          <label>
+            Quem pagou
+            <select name="paidBy" defaultValue={String(viewer ?? 1)}>
+              <option value="1">{memberLabel(state, 1)}</option>
+              <option value="2">{memberLabel(state, 2)}</option>
+            </select>
+          </label>
+        )}
+      </div>
+      <p className="muted">
+        A despesa entra em Transações na categoria Compras
+        {payment !== "account" ? ", nas faturas do cartão" : ""}, e o item passa
+        para os bens da casa.
+      </p>
+      {error && (
+        <p className="error-message" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="purchase-actions">
+        <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+          Cancelar
+        </Button>
+        <Button size="sm" disabled={busy}>
+          <Check size={15} /> Confirmar compra
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function Stat({
+  icon,
+  label,
+  value,
+  detail,
+  children,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  detail: string;
+  children?: ReactNode;
+}) {
+  return (
+    <article className="purchases-stat">
+      <span className="purchases-stat-icon">{icon}</span>
+      <div>
+        <small>{label}</small>
+        <strong>{value}</strong>
+        <span>{detail}</span>
+        {children}
+      </div>
+    </article>
+  );
+}
+
+export default function PurchasesPage({
+  state,
+  today,
+  busy,
+  mutate,
+  notify,
+}: {
+  state: State;
+  today: string;
+  busy: boolean;
+  mutate: Mutate;
+  notify: (message: string) => void;
+}) {
+  const planning = state.planning ?? emptyPlanning(),
+    planned = plannedPurchases(planning),
+    goods = householdGoods(planning),
+    summary = purchasesSummary(planning, today),
+    [tab, setTab] = useState<"planned" | "goods">("planned"),
+    [open, setOpen] = useState<{ id: string; panel: "save" | "buy" | "edit" | "warranty" } | null>(null),
+    [error, setError] = useState("");
+
+  const toggle = (id: string, panel: "save" | "buy" | "edit" | "warranty") =>
+    setOpen((o) => (o?.id === id && o.panel === panel ? null : { id, panel }));
+
+  async function savePurchases(
+    next: (list: Purchase[]) => Purchase[],
+    message: string,
+  ) {
+    const updated: Planning = {
+      ...planning,
+      purchases: next(planning.purchases ?? []),
+    };
+    const ok = await mutate({ action: "planning", planning: updated }, (s) => ({
+      ...s,
+      planning: updated,
+    }));
+    if (ok) {
+      setOpen(null);
+      setError("");
+      notify(message);
+    }
+    return ok;
+  }
+
+  async function add(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    try {
+      const fields = readFields(new FormData(form));
+      if (
+        await savePurchases(
+          (list) => [
+            ...list,
+            { id: crypto.randomUUID(), saved: 0, createdAt: today, ...fields },
+          ],
+          `“${fields.name}” entrou na lista de compras.`,
+        )
+      )
+        form.reset();
+    } catch (failure) {
+      setError((failure as Error).message || "Revise os campos.");
+    }
+  }
+
+  async function edit(e: FormEvent<HTMLFormElement>, p: Purchase) {
+    e.preventDefault();
+    try {
+      const fields = readFields(new FormData(e.currentTarget));
+      await savePurchases(
+        (list) =>
+          list.map((item) =>
+            item.id === p.id
+              ? {
+                  id: item.id,
+                  saved: Math.min(item.saved, fields.price),
+                  createdAt: item.createdAt,
+                  ...(item.bought ? { bought: item.bought } : {}),
+                  ...fields,
+                }
+              : item,
+          ),
+        "Compra atualizada.",
+      );
+    } catch (failure) {
+      setError((failure as Error).message || "Revise os campos.");
+    }
+  }
+
+  /** Adds to (or takes from) the money set aside for an item; nothing is moved or recorded. */
+  async function reserve(form: HTMLFormElement, p: Purchase, sign: 1 | -1) {
+    try {
+      const amount = parseAmount(new FormData(form).get("amount"));
+      if (amount <= 0) throw Error("Informe um valor maior que zero.");
+      const saved = Math.max(0, Math.min(p.price, p.saved + sign * amount));
+      await savePurchases(
+        (list) => list.map((item) => (item.id === p.id ? { ...item, saved } : item)),
+        saved >= p.price
+          ? `Reserva completa para “${p.name}”.`
+          : `Reserva de “${p.name}”: ${money(saved)} de ${money(p.price)}.`,
+      );
+    } catch (failure) {
+      setError((failure as Error).message || "Informe um valor.");
+    }
+  }
+
+  async function buy(p: Purchase, input: BuyInput) {
+    const ok = await mutate({ action: "purchaseBought", id: p.id, input }, (s) => {
+      const result = buyPurchase(s, p.id, input, () => crypto.randomUUID());
+      return result
+        ? {
+            ...s,
+            planning: result.planning,
+            transactions: [...s.transactions, ...result.transactions],
+          }
+        : s;
+    });
+    if (ok) {
+      setOpen(null);
+      setTab("goods");
+      notify(`“${p.name}” comprado! A despesa foi lançada e o item está nos bens da casa.`);
+    }
+  }
+
+  function remove(p: Purchase, fromGoods = false) {
+    if (
+      !window.confirm(
+        fromGoods
+          ? `Remover “${p.name}” dos bens da casa? Os lançamentos da compra continuam em Transações.`
+          : `Remover “${p.name}” da lista de compras?`,
+      )
+    )
+      return;
+    void savePurchases(
+      (list) => list.filter((item) => item.id !== p.id),
+      fromGoods ? "Item removido dos bens da casa." : "Compra removida da lista.",
+    );
+  }
+
+  return (
+    <div className="purchases-page">
+      <section className="purchases-summary" aria-label="Resumo das compras">
+        <Stat
+          icon={<ShoppingBag size={18} />}
+          label="Planejado"
+          value={money(summary.plannedTotal)}
+          detail={`${summary.plannedCount} ${summary.plannedCount === 1 ? "item na lista" : "itens na lista"}`}
+        />
+        <Stat
+          icon={<PiggyBank size={18} />}
+          label="Já guardado"
+          value={money(summary.saved)}
+          detail={
+            summary.plannedTotal
+              ? `${Math.round((summary.saved / summary.plannedTotal) * 100)}% do planejado`
+              : "Nada planejado ainda"
+          }
+        >
+          <span className="purchase-bar" aria-hidden>
+            <i
+              style={{
+                width: `${summary.plannedTotal ? Math.min(100, (summary.saved / summary.plannedTotal) * 100) : 0}%`,
+              }}
+            />
+          </span>
+        </Stat>
+        <Stat
+          icon={<PackageCheck size={18} />}
+          label="Bens da casa"
+          value={money(summary.goodsTotal)}
+          detail={`${summary.goodsCount} ${summary.goodsCount === 1 ? "item comprado" : "itens comprados"}`}
+        />
+        <Stat
+          icon={<ShieldCheck size={18} />}
+          label="Garantias"
+          value={String(summary.endingWarranties.length)}
+          detail={
+            summary.endingWarranties.length
+              ? "terminam nos próximos 60 dias"
+              : "nenhuma termina em 60 dias"
+          }
+        />
+      </section>
+
+      <div className="purchases-tabs" role="tablist" aria-label="Compras">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "planned"}
+          onClick={() => setTab("planned")}
+        >
+          Planejadas <span>{planned.length}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "goods"}
+          onClick={() => setTab("goods")}
+        >
+          Bens da casa <span>{goods.length}</span>
+        </button>
+      </div>
+      {error && (
+        <p className="error-message" role="alert">
+          {error}
+        </p>
+      )}
+
+      {tab === "planned" ? (
+        <div className="purchases-layout">
+          <section className="purchases-list" aria-label="Compras planejadas">
+            {planned.length === 0 && (
+              <div className="panel purchases-empty">
+                <ShoppingBag size={28} />
+                <strong>Nenhuma compra planejada.</strong>
+                <p className="muted">
+                  Anote o que vocês querem comprar, guardem aos poucos e
+                  acompanhem quanto falta.
+                </p>
+              </div>
+            )}
+            {planned.map((p) => {
+              const plan = savingPlan(p, today),
+                progress = Math.min(100, Math.round((p.saved / p.price) * 100)),
+                panel = open?.id === p.id ? open.panel : null;
+              return (
+                <article key={p.id} className={cn("panel purchase-card", p.priority)}>
+                  <header>
+                    <div>
+                      <h3>{p.name}</h3>
+                      <p className="purchase-meta">
+                        <strong>{money(p.price)}</strong>
+                        <span>{wantedLabel(state, p.wantedBy)}</span>
+                        {p.targetDate && (
+                          <span className={cn(plan?.late && "late")}>
+                            <CalendarClock size={13} /> {brDate(p.targetDate)}
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                    <span className={cn("purchase-priority", p.priority)}>
+                      {priorityLabel[p.priority]}
+                    </span>
+                  </header>
+                  <div
+                    className="purchase-bar"
+                    role="progressbar"
+                    aria-label={`Guardado para ${p.name}`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={progress}
+                  >
+                    <i style={{ width: `${progress}%` }} />
+                  </div>
+                  <p className="purchase-progress">
+                    {money(p.saved)} de {money(p.price)} guardados ({progress}%)
+                    {plan &&
+                      (plan.late
+                        ? ` · a data passou; faltam ${money(plan.remaining)}`
+                        : ` · guardem ${money(plan.monthly)} por mês até ${monthYear(p.targetDate!)}`)}
+                    {p.saved >= p.price && " · pronto para comprar"}
+                  </p>
+                  {(p.notes || p.link) && (
+                    <p className="purchase-notes">
+                      {p.notes}
+                      {p.link && (
+                        <a href={p.link} target="_blank" rel="noopener noreferrer">
+                          Ver produto <ExternalLink size={13} />
+                        </a>
+                      )}
+                    </p>
+                  )}
+                  <div className="purchase-actions">
+                    <Button size="sm" variant="outline" onClick={() => toggle(p.id, "save")}>
+                      <PiggyBank size={15} /> Guardar
+                    </Button>
+                    <Button size="sm" onClick={() => toggle(p.id, "buy")}>
+                      <PackageCheck size={15} /> Comprado
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={`Editar ${p.name}`}
+                      onClick={() => toggle(p.id, "edit")}
+                    >
+                      <Pencil size={15} />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={`Remover ${p.name}`}
+                      onClick={() => remove(p)}
+                    >
+                      <Trash2 size={15} />
+                    </Button>
+                  </div>
+                  {panel === "save" && (
+                    <form
+                      className="purchase-inline purchase-reserve"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void reserve(e.currentTarget, p, 1);
+                      }}
+                    >
+                      <label>
+                        Valor (R$)
+                        <input name="amount" inputMode="decimal" required autoFocus placeholder="0,00" />
+                      </label>
+                      <Button size="sm" disabled={busy}>
+                        Guardar
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={busy || !p.saved}
+                        onClick={(e) => {
+                          const form = e.currentTarget.form;
+                          if (form?.reportValidity()) void reserve(form, p, -1);
+                        }}
+                      >
+                        Retirar
+                      </Button>
+                      <small className="muted">
+                        Só anota a reserva; não movimenta dinheiro nem cria
+                        lançamento.
+                      </small>
+                    </form>
+                  )}
+                  {panel === "buy" && (
+                    <BuyForm
+                      state={state}
+                      purchase={p}
+                      today={today}
+                      busy={busy}
+                      onBuy={(input) => buy(p, input)}
+                      onCancel={() => setOpen(null)}
+                    />
+                  )}
+                  {panel === "edit" && (
+                    <form className="purchase-inline tool-form" onSubmit={(e) => edit(e, p)}>
+                      <PurchaseFields state={state} initial={p} />
+                      <div className="purchase-actions">
+                        <Button type="button" variant="outline" size="sm" onClick={() => setOpen(null)}>
+                          Cancelar
+                        </Button>
+                        <Button size="sm" disabled={busy}>
+                          Salvar
+                        </Button>
+                      </div>
+                    </form>
+                  )}
+                </article>
+              );
+            })}
+          </section>
+          <form className="panel purchases-form tool-form" onSubmit={add}>
+            <h2>Nova compra</h2>
+            <PurchaseFields state={state} />
+            <Button className="form-submit" disabled={busy}>
+              Adicionar à lista
+            </Button>
+            <p className="muted">
+              A lista é da casa: os dois membros veem e podem atualizar.
+            </p>
+          </form>
+        </div>
+      ) : (
+        <section className="purchases-goods" aria-label="Bens da casa">
+          {goods.length === 0 && (
+            <div className="panel purchases-empty">
+              <PackageCheck size={28} />
+              <strong>Nenhum bem registrado.</strong>
+              <p className="muted">
+                Quando marcarem uma compra como feita, ela aparece aqui com o
+                valor pago e a garantia.
+              </p>
+            </div>
+          )}
+          {goods.map((p) => {
+            const w = warrantyState(p, today),
+              panel = open?.id === p.id ? open.panel : null;
+            return (
+              <article key={p.id} className="panel purchase-good">
+                <div className="purchase-good-main">
+                  <span className="purchases-stat-icon">
+                    <PackageCheck size={18} />
+                  </span>
+                  <div>
+                    <h3>{p.name}</h3>
+                    <p className="purchase-meta">
+                      <strong>{money(p.bought.price)}</strong>
+                      <span>Comprado em {brDate(p.bought.date)}</span>
+                      {p.bought.store && <span>{p.bought.store}</span>}
+                    </p>
+                  </div>
+                  <span className={cn("purchase-warranty", w.kind)}>
+                    {w.kind === "none"
+                      ? "Sem garantia registrada"
+                      : w.kind === "ended"
+                        ? `Garantia encerrada em ${brDate(w.until)}`
+                        : w.kind === "ending"
+                          ? w.daysLeft === 0
+                            ? "Garantia termina hoje"
+                            : `Garantia termina em ${w.daysLeft} ${w.daysLeft === 1 ? "dia" : "dias"}`
+                          : `Garantia até ${brDate(w.until)}`}
+                  </span>
+                </div>
+                <div className="purchase-actions">
+                  <Button size="sm" variant="outline" onClick={() => toggle(p.id, "warranty")}>
+                    <ShieldCheck size={15} /> Garantia
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label={`Remover ${p.name} dos bens`}
+                    onClick={() => remove(p, true)}
+                  >
+                    <Trash2 size={15} />
+                  </Button>
+                </div>
+                {panel === "warranty" && (
+                  <form
+                    className="purchase-inline purchase-reserve"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const until = String(new FormData(e.currentTarget).get("until") || "");
+                      void savePurchases(
+                        (list) =>
+                          list.map((item) =>
+                            item.id === p.id && item.bought
+                              ? {
+                                  ...item,
+                                  bought: {
+                                    date: item.bought.date,
+                                    price: item.bought.price,
+                                    ...(item.bought.store ? { store: item.bought.store } : {}),
+                                    ...(until ? { warrantyUntil: until } : {}),
+                                  },
+                                }
+                              : item,
+                          ),
+                        until ? "Garantia atualizada. O fim aparece no Calendário." : "Garantia removida.",
+                      );
+                    }}
+                  >
+                    <label>
+                      Garantia até
+                      <input name="until" type="date" defaultValue={p.bought.warrantyUntil} />
+                    </label>
+                    <Button size="sm" disabled={busy}>
+                      Salvar
+                    </Button>
+                    <small className="muted">
+                      Deixe em branco para remover. O fim da garantia aparece no
+                      Calendário.
+                    </small>
+                  </form>
+                )}
+              </article>
+            );
+          })}
+        </section>
+      )}
+    </div>
+  );
+}
