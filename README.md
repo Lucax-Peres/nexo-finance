@@ -121,7 +121,17 @@ Cada membro escolhe separadamente se deseja avisos diários e fechamento mensal.
 
 ### Celular e privacidade offline
 
-Manifesto, ícones PNG, atalho de despesa e instalação na tela inicial estão disponíveis. O service worker guarda somente uma página pública explicando falta de conexão. Não guarda telas financeiras, respostas de API ou sessões. Avisos nativos opcionais funcionam enquanto o app está aberto; notificações em segundo plano exigiriam uma integração de push adicional.
+Manifesto, ícones PNG, atalho de despesa e instalação na tela inicial estão disponíveis. O service worker não guarda telas financeiras, respostas de API ou sessões. Sem conexão, mostra uma página pública onde dá para anotar um lançamento; ele fica na fila do aparelho (a mesma das alterações feitas offline com o app aberto) e é enviado quando o app abre conectado.
+
+- Entrar com Face ID ou digital (passkey do Better Auth). O cadastro exige uma sessão; em produção a tabela `passkey` é criada pelo próprio app, como as demais.
+- "Neste aparelho" (perfil): modo discreto, que mostra os valores como "R$ •••" (também no olho do topo), e bloqueio após 1, 5 ou 15 minutos sem uso, desbloqueado com Face ID ou digital. O bloqueio é uma tela de privacidade no aparelho; a sessão continua a mesma. Em segundo plano, a tela fica coberta para o seletor de apps não mostrar valores.
+- Aviso de nova versão: o app compara o commit em que foi construído com `/api/version` ao voltar para ele e a cada 10 minutos. Ao voltar depois de 30 segundos, recarrega os dados (exceto com edição aberta ou alterações na fila).
+- Nova transação: valor primeiro, categoria sugerida pelas regras enquanto a descrição é digitada, atalhos para os lançamentos mais frequentes dos últimos 120 dias, "Lançar de novo hoje" na edição.
+- QR code da nota fiscal (NFC-e): a foto é lida no aparelho (jsQR); o servidor consulta só páginas `.gov.br`, seguindo no máximo quatro redirecionamentos para outras `.gov.br`, e lê loja, valor a pagar e data. Notas emitidas offline trazem valor e dia no próprio código.
+- Foto do comprovante: reduzida no aparelho (JPEG, até 1600 px) e guardada em `finance_receipt`. Só abre para quem enviou ou para quem vê o lançamento que a usa, então o comprovante de um lançamento pessoal fica pessoal.
+- Gestos: deslizar para os lados troca o mês na Visão geral, em Transações, no Calendário e no Acerto; no Calendário do celular, deslizar um item para a direita paga ou recebe e lança.
+- Resumo da semana por push aos domingos (opcional, na central de avisos): o que saiu e entrou nos últimos 7 dias e o que vence nos próximos 7.
+- Android: "Compartilhar" um extrato (CSV, OFX ou XLSX) de outro app abre a importação com o arquivo. O service worker o guarda até o app ler e apagar.
 
 ### Integração bancária
 

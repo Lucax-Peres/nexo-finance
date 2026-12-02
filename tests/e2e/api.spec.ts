@@ -1170,3 +1170,91 @@ test("API: 2FA exige segundo fator e código de recuperação não pode ser reut
   await client.dispose();
   await challenge.dispose();
 });
+
+test("API: comprovante segue a visibilidade do lançamento; nota fiscal só .gov.br; versão", async () => {
+  const client = (ip: string) =>
+    requestFactory.newContext({
+      baseURL: origin,
+      extraHTTPHeaders: { Origin: origin, "x-forwarded-for": ip },
+    });
+  const a = await client("203.0.113.81"),
+    b = await client("203.0.113.82");
+  for (const [c, email] of [
+    [a, "test-a@example.test"],
+    [b, "test-b@example.test"],
+  ] as const)
+    expect(
+      (
+        await c.post("/api/auth/sign-in/email", {
+          data: { email, password: "TestOnly-Long-Password-2026" },
+        })
+      ).status(),
+    ).toBe(200);
+  // A 1×1 JPEG.
+  const jpeg =
+    "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=";
+  const upload = async () => {
+    const res = await a.post("/api/receipts", { data: { image: jpeg } });
+    expect(res.status(), await res.text()).toBe(200);
+    return (await res.json()).id as string;
+  };
+  expect(
+    (await a.post("/api/receipts", { data: { image: "data:image/jpeg;base64,AAAA" } })).status(),
+  ).toBe(400);
+  const personal = await upload(),
+    shared = await upload();
+  const entry = (id: string, owner: "me" | "shared", receiptId: string) => ({
+    id,
+    date: "2026-11-05",
+    description: `Comprovante ${owner}`,
+    amount: -1000,
+    category: "food",
+    owner,
+    account: "Conta principal",
+    externalId: `receipt-test:${id}`,
+    receiptId,
+  });
+  expect(
+    (
+      await a.post("/api/finance", {
+        data: {
+          action: "transactions",
+          transactions: [entry("rc-me", "me", personal), entry("rc-shared", "shared", shared)],
+        },
+      })
+    ).status(),
+  ).toBe(200);
+  // An entry cannot point to a receipt that is not the household's.
+  expect(
+    (
+      await b.post("/api/finance", {
+        data: { action: "transactions", transactions: [entry("rc-x", "shared", "nao-existe")] },
+      })
+    ).status(),
+  ).toBe(400);
+  expect((await a.get(`/api/receipts/${personal}`)).headers()["content-type"]).toBe("image/jpeg");
+  // B sees the shared entry's receipt, never the one of A's personal entry.
+  expect((await b.get(`/api/receipts/${shared}`)).status()).toBe(200);
+  expect((await b.get(`/api/receipts/${personal}`)).status()).toBe(404);
+  expect((await (await requestFactory.newContext({ baseURL: origin })).get(`/api/receipts/${shared}`)).status()).toBe(401);
+  // Only who sent it removes it.
+  await b.delete(`/api/receipts/${shared}`);
+  expect((await a.get(`/api/receipts/${shared}`)).status()).toBe(200);
+  const saved = (await (await a.get("/api/finance")).json()) as {
+    transactions: { id: string; externalId?: string }[];
+  };
+  for (const t of saved.transactions.filter((t) =>
+    t.externalId?.startsWith("receipt-test:"),
+  ))
+    await a.post("/api/finance", { data: { action: "delete", id: t.id } });
+  await a.delete(`/api/receipts/${personal}`);
+  await a.delete(`/api/receipts/${shared}`);
+
+  expect(
+    (await a.post("/api/nfce", { data: { text: "https://127.0.0.1:3001/api/health" } })).status(),
+  ).toBe(400);
+  expect(
+    (await a.post("/api/nfce", { data: { text: "http://169.254.169.254/latest" } })).status(),
+  ).toBe(400);
+  expect((await (await requestFactory.newContext({ baseURL: origin })).get("/api/version")).ok()).toBe(true);
+});

@@ -4,6 +4,7 @@ import { useState, type ChangeEvent } from "react";
 import { Button } from "./ui/button";
 import type { State, Transaction } from "@/lib/domain";
 import { parseQuickCapture } from "@/lib/quick-capture";
+import { brl } from "@/lib/money";
 
 type Mutate = (
   action: Record<string, unknown>,
@@ -111,10 +112,7 @@ export default function ReceiptCapture({
         <div className="inline-note">
           <strong>{capture.description}</strong>
           <p>
-            {new Intl.NumberFormat("pt-BR", {
-              style: "currency",
-              currency: "BRL",
-            }).format(capture.amount / 100)}
+            {brl(capture.amount)}
           </p>
           <Button disabled={busy} onClick={save}>
             Salvar lançamento

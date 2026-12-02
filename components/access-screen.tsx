@@ -9,6 +9,7 @@ import {
   LockKeyhole,
   Mail,
   ShieldCheck,
+  Fingerprint,
 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import BankerStage, { type BankerMood } from "./banker-robot";
@@ -91,7 +92,12 @@ export default function AccessScreen({
     [shaking, setShaking] = useState(false),
     [focus, setFocus] = useState<"" | "text" | "secret">(""),
     [visible, setVisible] = useState(false),
-    [caps, setCaps] = useState(false);
+    [caps, setCaps] = useState(false),
+    // Face ID / fingerprint: offered where the browser supports passkeys.
+    [passkeyReady, setPasskeyReady] = useState(false);
+  useEffect(() => {
+    setPasskeyReady(typeof window.PublicKeyCredential === "function");
+  }, []);
   const ids = useId();
 
   // The robot shakes its head for a moment after each failed attempt.
@@ -127,6 +133,23 @@ export default function AccessScreen({
       if (result.error) throw Error();
     } catch {
       fail(googleMessage(""));
+      setBusy(false);
+    }
+  }
+  async function signInWithPasskey() {
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await authClient.signIn.passkey();
+      if (!result || result.error || !result.data)
+        throw Error(
+          "Não deu para entrar com Face ID ou digital. Cadastre o aparelho no seu perfil depois de entrar com a senha ou o Google.",
+        );
+      window.location.assign("/");
+    } catch (error) {
+      fail(
+        error instanceof Error ? error.message : "Não foi possível entrar.",
+      );
       setBusy(false);
     }
   }
@@ -233,6 +256,17 @@ export default function AccessScreen({
             <h1>{titles[step]}</h1>
             <p className="auth-lead">{leads[step]}</p>
 
+            {step === "login" && passkeyReady && (
+              <button
+                type="button"
+                className="auth-social auth-passkey"
+                disabled={busy}
+                onClick={signInWithPasskey}
+              >
+                <Fingerprint size={18} aria-hidden="true" />
+                Entrar com Face ID ou digital
+              </button>
+            )}
             {step === "login" && googleLogin && (
               <>
                 <button

@@ -2,7 +2,7 @@ import { execute, query } from "./db";
 import type { Membership } from "./store";
 
 const MAX_BYTES = 300 * 1024;
-const types = {
+export const imageTypes = {
   jpeg: {
     mime: "image/jpeg",
     magic: (b: Buffer) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
@@ -31,7 +31,7 @@ export function parsePhoto(dataUrl: string) {
     dataUrl,
   );
   if (!match) return null;
-  const kind = types[match[1] as keyof typeof types],
+  const kind = imageTypes[match[1] as keyof typeof imageTypes],
     bytes = Buffer.from(match[2], "base64");
   if (!bytes.length || bytes.length > MAX_BYTES || !kind.magic(bytes))
     return null;

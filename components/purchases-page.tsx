@@ -27,14 +27,15 @@ import {
   warrantyState,
   type BuyInput,
 } from "@/lib/purchases";
+import { brl } from "@/lib/money";
 
 type Mutate = (
   action: Record<string, unknown>,
   update: (state: State) => State,
 ) => Promise<boolean>;
 
-const money = (cents: number) =>
-  (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+// Hidden as "R$ •••" in discreet mode.
+const money = (n: number) => brl(n || 0);
 const reais = (cents: number) =>
   (cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
 const brDate = (date: string) => date.split("-").reverse().join("/");

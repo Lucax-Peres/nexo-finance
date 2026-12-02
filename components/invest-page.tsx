@@ -35,18 +35,19 @@ import {
 } from "@/lib/investments";
 import type { Indicator, MarketData, Reading } from "@/lib/market";
 import { parseReais } from "@/lib/transaction-filters";
+import { brl, moneyHidden } from "@/lib/money";
 
-const money = (n: number) =>
-  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
-    (n || 0) / 100,
-  );
+// Hidden as "R$ •••" in discreet mode.
+const money = (n: number) => brl(n || 0);
 const compact = (n: number) =>
-  new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-    notation: "compact",
-    maximumFractionDigits: 1,
-  }).format((n || 0) / 100);
+  moneyHidden()
+    ? "R$ •••"
+    : new Intl.NumberFormat("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+        notation: "compact",
+        maximumFractionDigits: 1,
+      }).format((n || 0) / 100);
 const pct = (n: number, digits = 2) =>
   `${n.toLocaleString("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
 const number = (text: string) => {

@@ -23,11 +23,10 @@ import {
   type SplitMode,
 } from "@/lib/couple";
 import { parseReais } from "@/lib/transaction-filters";
+import { brl } from "@/lib/money";
 
-const money = (n: number) =>
-  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
-    (n || 0) / 100,
-  );
+// Hidden as "R$ •••" in discreet mode.
+const money = (n: number) => brl(n || 0);
 const dayMonth = (date: string) =>
   date.split("-").reverse().slice(0, 2).join("/");
 const monthName = (m: string) => {

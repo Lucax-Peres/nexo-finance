@@ -1,5 +1,8 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
+  // The deployed commit, baked into the page so an open app can tell when a
+  // newer version is live (compared with /api/version).
+  env: { APP_VERSION: process.env.VERCEL_GIT_COMMIT_SHA ?? "dev" },
   turbopack: {},
   experimental: {
     agentUpgrade: "security",

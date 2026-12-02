@@ -1066,3 +1066,54 @@ test("compras do casal: planejar, guardar, comprar e ver nos bens da casa", asyn
   );
   expect(errors).toEqual([]);
 });
+
+test("celular: frequentes preenchem o lançamento, lançar de novo e modo discreto esconde valores", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const bar = page.getByRole("navigation", { name: "Atalhos" });
+  const add = async (description: string, value: string) => {
+    await bar.getByRole("button", { name: "Nova transação" }).click();
+    const d = page.getByRole("dialog", { name: "Nova transação" });
+    await d.getByLabel("Valor (R$)").fill(value);
+    await d.getByLabel("Descrição", { exact: true }).fill(description);
+    await d.getByRole("button", { name: "Salvar transação" }).click();
+    await expect(d).toBeHidden();
+  };
+  await add("Padoca Frequente", "12,00");
+  await add("Padoca Frequente", "13,50");
+
+  // The usual entry is a shortcut: one tap fills value, description and category.
+  await bar.getByRole("button", { name: "Nova transação" }).click();
+  const d = page.getByRole("dialog", { name: "Nova transação" });
+  await d.getByRole("button", { name: /Padoca Frequente/ }).click();
+  await expect(d.getByLabel("Valor (R$)")).toHaveValue("13,50");
+  await expect(d.getByLabel("Descrição", { exact: true })).toHaveValue("Padoca Frequente");
+  await d.getByRole("button", { name: "Salvar transação" }).click();
+  await expect(d).toBeHidden();
+  // Typing a description that a rule knows picks its category.
+  await bar.getByRole("button", { name: "Nova transação" }).click();
+  await d.getByLabel("Descrição", { exact: true }).fill("Uber para casa");
+  await expect(d.locator('select[name="category"]')).toHaveValue("transport");
+  await page.keyboard.press("Escape");
+
+  // A saved entry can be launched again today.
+  await bar.getByRole("button", { name: "Transações", exact: true }).click();
+  await page.getByLabel("Buscar transações").fill("Padoca Frequente");
+  await page.getByRole("button", { name: /^Editar Padoca Frequente/ }).first().click();
+  const e = page.getByRole("dialog", { name: "Editar lançamento" });
+  await e.getByRole("button", { name: "Lançar de novo hoje" }).click();
+  await expect(d.getByLabel("Descrição", { exact: true })).toHaveValue("Padoca Frequente");
+  await page.keyboard.press("Escape");
+
+  // Discreet mode: no amount on screen, then back.
+  await page.getByRole("button", { name: "Esconder valores" }).click();
+  await expect(page.getByText("R$ •••").first()).toBeVisible();
+  await expect(page.getByText(/R\$\s?13,50/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Mostrar valores" }).click();
+  await expect(page.getByText(/R\$\s?13,50/).first()).toBeVisible();
+  expect(errors).toEqual([]);
+});

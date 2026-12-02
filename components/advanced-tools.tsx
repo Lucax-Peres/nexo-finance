@@ -16,11 +16,9 @@ import { goalProjection } from "@/lib/planning";
 import ReceiptCapture from "./receipt-capture";
 import { emptyPlanning } from "@/lib/planning";
 import { parseAmount } from "@/lib/import";
-const money = (value: number) =>
-  ((value || 0) / 100).toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  });
+import { brl } from "@/lib/money";
+// Hidden as "R$ •••" in discreet mode.
+const money = (n: number) => brl(n || 0);
 const date = (value: number) =>
   new Date(value).toLocaleString("pt-BR", { timeZone: "America/Cuiaba" });
 const sections = [

@@ -1,5 +1,11 @@
 "use client";
-import { Fragment, useState, type FormEvent } from "react";
+import {
+  Fragment,
+  useRef,
+  useState,
+  type FormEvent,
+  type TouchEvent,
+} from "react";
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -30,9 +36,10 @@ import {
 } from "@/lib/calendar";
 import CalendarFeed from "./calendar-feed";
 import { parseAmount } from "@/lib/import";
+import { brl } from "@/lib/money";
 
-const money = (value: number) =>
-  (value / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+// Hidden as "R$ •••" in discreet mode.
+const money = (n: number) => brl(n || 0);
 const longDate = (date: string) =>
   new Date(date + "T12:00:00Z").toLocaleDateString("pt-BR", {
     day: "numeric",
@@ -400,8 +407,68 @@ export default function CalendarTools({
       .filter((e) => e.kind === "inflow" && e.status !== "paid")
       .reduce((s, e) => s + e.amount, 0);
   /** A scheduled item as a row that jumps to its day. */
+  // Phone gesture: a row swiped to the right is paid (or received) and launched.
+  const swipe = useRef<{
+    el: HTMLElement;
+    x: number;
+    y: number;
+    dx: number;
+    sideways?: boolean;
+  } | null>(null);
+  const SWIPE_PAY = 96;
+  const swipeStart = (ev: TouchEvent<HTMLLIElement>) => {
+    if (busy || ev.touches.length !== 1) return;
+    swipe.current = {
+      el: ev.currentTarget,
+      x: ev.touches[0].clientX,
+      y: ev.touches[0].clientY,
+      dx: 0,
+    };
+  };
+  const swipeMove = (ev: TouchEvent<HTMLLIElement>) => {
+    const s = swipe.current;
+    if (!s) return;
+    const dx = ev.touches[0].clientX - s.x,
+      dy = ev.touches[0].clientY - s.y;
+    if (s.sideways === undefined) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      s.sideways = Math.abs(dx) > Math.abs(dy) && dx > 0;
+      if (!s.sideways) {
+        swipe.current = null;
+        return;
+      }
+    }
+    s.dx = Math.max(0, Math.min(dx, 160));
+    s.el.classList.add("swiping");
+    s.el.style.transform = `translateX(${s.dx}px)`;
+    s.el.style.setProperty("--swipe", String(Math.min(1, s.dx / SWIPE_PAY)));
+  };
+  const swipeEnd = (e: CalendarEntry, commit = true) => {
+    const s = swipe.current;
+    swipe.current = null;
+    if (!s?.sideways) return;
+    s.el.classList.remove("swiping");
+    s.el.style.transform = "";
+    s.el.style.removeProperty("--swipe");
+    if (commit && s.dx >= SWIPE_PAY) void toggle(e);
+  };
+  const payable = (e: CalendarEntry) =>
+    e.kind !== "card" && e.status !== "paid";
   const entryRow = (e: CalendarEntry, dated: boolean, reveal: boolean) => (
-    <li key={e.id} className={`calendar-entry ${e.kind} ${e.status}`}>
+    <li
+      key={e.id}
+      className={`calendar-entry ${e.kind} ${e.status}`}
+      {...(payable(e)
+        ? {
+            "data-swipe":
+              e.kind === "inflow" ? "Receber e lançar" : "Pagar e lançar",
+            onTouchStart: swipeStart,
+            onTouchMove: swipeMove,
+            onTouchEnd: () => swipeEnd(e),
+            onTouchCancel: () => swipeEnd(e, false),
+          }
+        : {})}
+    >
       <button
         type="button"
         className="calendar-jump"

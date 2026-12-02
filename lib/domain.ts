@@ -45,6 +45,9 @@ export const transactionSchema = z.object({
   splitShare: z.number().int().min(0).max(100).optional(),
   reconciliationId: z.string().max(100).optional(),
   recurringBillId: z.string().max(100).optional(),
+  // Photo of the receipt, stored apart (finance_receipt) and served only to
+  // household members who can see this entry.
+  receiptId: z.string().max(100).optional(),
   externalId: z.string().max(150).optional(),
   statementBalance: z
     .number()
@@ -69,7 +72,12 @@ export type State = {
   viewerSlot?: number;
   // Household members' display names, read at request time; never stored in settings.
   members?: { slot: 1 | 2; name: string }[];
-  notificationSettings?: { emailAlerts: boolean; monthlySummary: boolean };
+  notificationSettings?: {
+    emailAlerts: boolean;
+    monthlySummary: boolean;
+    /** Sunday push with the week's totals and the next week's dues. */
+    weeklySummary?: boolean;
+  };
   // Private to the viewer: stored in their own preferences, never in household settings.
   personalBudget?: import("./personal-budget").PersonalBudget;
   // Also private to the viewer: payments and income they scheduled as personal.

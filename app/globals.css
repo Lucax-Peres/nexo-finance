@@ -9983,3 +9983,417 @@ th:hover .th-idle,
     gap: 10px;
   }
 }
+
+/* =====================================================================
+   Celular: modo discreto, nova versão, tela coberta e bloqueio,
+   Face ID e preferências deste aparelho.
+   ===================================================================== */
+.discreet-toggle {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #98a8bc;
+}
+.discreet-toggle[aria-pressed="true"] {
+  color: var(--cyan);
+}
+.app-update {
+  position: fixed;
+  left: 50%;
+  bottom: calc(88px + env(safe-area-inset-bottom));
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 10px 10px 10px 14px;
+  border: 1px solid #23615d;
+  border-radius: 14px;
+  background: #0f2a2b;
+  box-shadow: 0 12px 30px -10px rgb(0 0 0 / 0.6);
+  color: #d8fffa;
+  font-size: 13px;
+  transform: translateX(-50%);
+  animation: app-update-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.app-update svg {
+  flex-shrink: 0;
+  color: var(--cyan);
+}
+.app-update button {
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--cyan);
+  color: #07201f;
+  font-weight: 700;
+}
+@keyframes app-update-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+}
+@media (min-width: 761px) {
+  .app-update {
+    bottom: 24px;
+  }
+}
+/* Covers the content while the app is in the background, and when locked. */
+.app-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  background:
+    radial-gradient(60% 40% at 50% 30%, rgb(49 215 203 / 0.12), transparent 70%),
+    #080f20;
+  text-align: center;
+}
+.app-cover-logo {
+  color: var(--cyan);
+  font-size: 46px;
+  font-weight: 800;
+  font-style: italic;
+  line-height: 1;
+}
+.app-cover-logo i {
+  font-size: 0.5em;
+  vertical-align: super;
+}
+.app-cover.locked > svg {
+  margin-top: 18px;
+  color: #8191a9;
+}
+.app-cover h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.app-cover p {
+  max-width: 300px;
+  margin: 0 0 8px;
+  color: #8d9db3;
+  line-height: 1.5;
+}
+.app-cover p[role="alert"] {
+  color: #ff9fb0;
+}
+.app-cover-alt {
+  padding: 10px;
+  border: 0;
+  background: none;
+  color: #8fb6c9;
+  font-size: 13px;
+  text-decoration: underline;
+}
+.auth-passkey {
+  margin-bottom: 10px;
+  border-color: #23615d;
+  background: #0f2a2b;
+}
+.auth-passkey svg {
+  color: var(--cyan);
+}
+.device-settings {
+  display: grid;
+  gap: 4px;
+  margin: 18px 0;
+  padding: 14px;
+  border: 1px solid #223044;
+  border-radius: 14px;
+  background: #0f1928;
+}
+.device-settings h3 {
+  margin: 0 0 6px;
+  color: #8191a9;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.device-row {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  color: inherit;
+  font-size: 13px;
+}
+.device-row + .device-row,
+.device-passkeys + .device-row {
+  border-top: 1px solid #1a2739;
+}
+.device-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #16303a;
+  color: var(--cyan);
+}
+.device-text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  color: inherit;
+  font-size: 13px;
+}
+.device-text strong {
+  color: #e3ecf8;
+  font-weight: 600;
+}
+.device-text small {
+  color: #8191a9;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.device-row select {
+  width: auto;
+  min-width: 0;
+  max-width: 150px;
+  font-size: 12px;
+}
+.device-switch {
+  cursor: pointer;
+}
+.device-switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.device-switch input:checked + .cal-switch {
+  background: #1f8f87;
+}
+.device-switch input:checked + .cal-switch::after {
+  background: #effffd;
+  transform: translateX(14px);
+}
+.device-switch input:focus-visible + .cal-switch {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+.device-passkeys {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 6px 46px;
+  padding: 0;
+  list-style: none;
+}
+.device-passkeys li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: #131f30;
+  font-size: 12px;
+}
+.device-passkeys small {
+  color: #74869f;
+}
+.device-passkeys button {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: #8191a9;
+}
+.device-passkeys button:hover {
+  color: #ff9fb0;
+}
+/* Nova transação: frequentes, QR da nota e comprovante. */
+.entry-helpers {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.entry-frequent > span {
+  display: block;
+  margin-bottom: 6px;
+  color: #8191a9;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.entry-chips {
+  display: flex;
+  gap: 8px;
+  margin: 0 -4px;
+  padding: 2px 4px 6px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.entry-chips::-webkit-scrollbar {
+  display: none;
+}
+.entry-chips button {
+  display: grid;
+  flex-shrink: 0;
+  gap: 2px;
+  max-width: 170px;
+  padding: 8px 12px;
+  border: 1px solid #26384f;
+  border-radius: 12px;
+  background: #121d2d;
+  color: #dbe5f2;
+  text-align: left;
+  scroll-snap-align: start;
+}
+.entry-chips button:active {
+  transform: scale(0.97);
+}
+.entry-chips strong {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.entry-chips small {
+  color: #8d9db3;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.entry-chips button.in small {
+  color: #6fe0bd;
+}
+.entry-capture,
+.edit-extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.entry-capture > button,
+.edit-extras > button,
+.edit-extras > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border: 1px solid #26384f;
+  border-radius: 10px;
+  background: #101a28;
+  color: #c3d0df;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.entry-capture svg,
+.edit-extras svg {
+  color: var(--cyan);
+}
+.entry-attached {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid #23615d;
+  border-radius: 10px;
+  background: #0f2a2b;
+  color: #d8fffa;
+  font-size: 12px;
+  font-weight: 600;
+}
+.entry-attached button {
+  display: grid;
+  place-items: center;
+  padding: 3px;
+  border: 0;
+  background: none;
+  color: #8fb6c9;
+}
+.edit-extras {
+  margin: 4px 0 14px;
+}
+/* Calendário no celular: deslizar para a direita paga (ou recebe) e lança. */
+.calendar-entry[data-swipe] {
+  position: relative;
+  touch-action: pan-y;
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.calendar-entry.swiping {
+  transition: none;
+}
+.calendar-entry[data-swipe]::before {
+  content: "✓ " attr(data-swipe);
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 12px);
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: #1f8f87;
+  color: #effffd;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: var(--swipe, 0);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.calendar-weeks,
+.calendar-month-list {
+  overflow-x: clip;
+}
+.alerts-weekly {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #1d2b3f;
+  cursor: pointer;
+}
+.alerts-weekly input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.alerts-weekly .cal-switch {
+  margin-top: 2px;
+}
+.alerts-weekly input:checked + .cal-switch {
+  background: #1f8f87;
+}
+.alerts-weekly input:checked + .cal-switch::after {
+  background: #effffd;
+  transform: translateX(14px);
+}
+.alerts-weekly input:focus-visible + .cal-switch {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+.alerts-weekly span:last-child {
+  display: grid;
+  gap: 3px;
+}
+.alerts-weekly strong {
+  color: #e3ecf8;
+  font-size: 13px;
+}
+.alerts-weekly small {
+  color: #8191a9;
+  font-size: 11px;
+  line-height: 1.45;
+}
