@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useCallback,
   type ReactNode,
   type FormEvent,
   type PointerEvent as ReactPointerEvent,
@@ -41,12 +42,16 @@ import {
   Search,
   Download,
   Bell,
+  Eye,
+  EyeOff,
   ShieldCheck,
   Users,
   Check,
   CheckCircle2,
   FileSpreadsheet,
   X,
+  Repeat2,
+  Paperclip,
   Menu,
   LockKeyhole,
   TrendingUp,
@@ -74,6 +79,7 @@ import {
 } from "lucide-react";
 import { Button, cn } from "./ui/button";
 import {
+  classify,
   demoState,
   emptyState,
   deduplicate,
@@ -152,11 +158,16 @@ import {
   readOfflineMutations,
   clearOfflineMutation,
 } from "@/lib/offline-sync";
+import { brl, setMoneyHidden } from "@/lib/money";
+import { devicePrefs, useDevicePref, writeDevicePref } from "@/lib/device-prefs";
+import AppGuard from "./app-guard";
+import DeviceSettings from "./device-settings";
+import EntryHelpers, { ReceiptButton } from "./entry-helpers";
+import { frequentEntries } from "@/lib/quick-entry";
+import { useMonthSwipe } from "@/lib/month-swipe";
 
-const money = (n: number) =>
-  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
-    (n || 0) / 100,
-  );
+// Hidden as "R$ •••" in discreet mode.
+const money = (n: number) => brl(n || 0);
 const monthLabel = (m: string) => {
   const label = new Date(`${m}-15T12:00:00`).toLocaleDateString("pt-BR", {
     month: "long",
@@ -334,6 +345,17 @@ function Dialog({
   );
 }
 
+type EntryPrefill = {
+  key: string;
+  description?: string;
+  /** Positive, in cents. */
+  amount?: number;
+  type?: string;
+  category?: string;
+  owner?: "me" | "shared";
+  date?: string;
+  receiptId?: string;
+};
 export default function FinanceApp({
   initialState,
   initialUser,
@@ -348,6 +370,9 @@ export default function FinanceApp({
   privateOnly?: boolean;
 } = {}) {
   const [state, setState] = useState<State>(initialState ?? emptyState);
+  // Discreet mode (this device): every amount below renders as "R$ •••".
+  const discreet = useDevicePref(devicePrefs.discreet) === "1";
+  setMoneyHidden(discreet);
   const [ready, setReady] = useState(privateOnly);
   const [mode, setMode] = useState<"local" | "private">(
     privateOnly ? "private" : "local",
@@ -389,6 +414,11 @@ export default function FinanceApp({
     date: "",
   });
   const [quickText, setQuickText] = useState("");
+  // What "Nova transação" opens with: empty, a frequent entry, a repeated one
+  // or a scanned receipt. A new key remounts the form with these defaults.
+  const [entry, setEntry] = useState<EntryPrefill>({ key: "new" });
+  const categoryTouched = useRef(false);
+  const categoryField = useRef<HTMLSelectElement>(null);
   const [hiddenBanner, setHiddenBanner] = useState<string | null>(null);
   const swipe = useRef<{
     t: Transaction;
@@ -566,8 +596,28 @@ export default function FinanceApp({
       setModal("transaction");
     }
     if (params.has("importar")) {
+      const shared = params.has("compartilhado");
       params.delete("importar");
       params.delete("private");
+      params.delete("compartilhado");
+      // A statement shared from another app (Android) waits in a cache.
+      if (shared && "caches" in window)
+        void (async () => {
+          const cache = await caches.open("nexo-shared-file");
+          const response = await cache.match("/shared-file");
+          await caches.delete("nexo-shared-file");
+          if (!response) return;
+          const name = decodeURIComponent(
+            response.headers.get("X-File-Name") ?? "extrato",
+          );
+          await readFile(
+            new File([await response.blob()], name, {
+              type: response.headers.get("Content-Type") ?? "",
+            }),
+          );
+        })().catch(() =>
+          setError("Não foi possível abrir o arquivo compartilhado."),
+        );
       window.history.replaceState(
         null,
         "",
@@ -635,6 +685,21 @@ export default function FinanceApp({
         .sort()
         .reverse(),
     [state.transactions, month],
+  );
+  // Swiping sideways on the phone moves between months (newest first in `months`).
+  const mainArea = useRef<HTMLElement>(null);
+  const stepMonth = useCallback(
+    (direction: 1 | -1) => {
+      const index = months.indexOf(month),
+        next = months[index - direction];
+      if (index >= 0 && next) setMonth(next);
+    },
+    [months, month],
+  );
+  useMonthSwipe(
+    mainArea,
+    !modal && ["overview", "transactions", "calendar", "couple"].includes(page),
+    stepMonth,
   );
   const visible = useMemo(
     () =>
@@ -795,15 +860,26 @@ export default function FinanceApp({
     ? summarize(duplicatePreview.fresh)
     : null;
   const showModal = (value: typeof modal) => {
+    if (value === "transaction") return openEntry();
     setError("");
-    if (value === "transaction")
-      setDraft({
-        owner: owner === "me" ? "me" : "shared",
-        type: "expense",
-        date: "",
-      });
     setModal(value);
   };
+  /** Opens "Nova transação", optionally filled in. */
+  function openEntry(prefill: Omit<EntryPrefill, "key"> = {}) {
+    setError("");
+    setDraft({
+      owner: prefill.owner ?? (owner === "me" ? "me" : "shared"),
+      type: prefill.type ?? "expense",
+      date: prefill.date ?? "",
+    });
+    categoryTouched.current = Boolean(prefill.category);
+    setEntry({ key: crypto.randomUUID(), ...prefill });
+    setModal("transaction");
+  }
+  const frequent = useMemo(
+    () => frequentEntries(state.transactions, currentDate()),
+    [state.transactions],
+  );
   // Keeps the payer field in sync with the visibility and type picked in a form.
   const trackDraft = (e: FormEvent<HTMLFormElement>) => {
     const field = e.target as HTMLSelectElement;
@@ -967,6 +1043,35 @@ export default function FinanceApp({
     });
     showModal("edit");
   };
+  /** Attaches (or detaches, with null) a receipt photo to a saved entry. */
+  async function setReceipt(tx: Transaction, receiptId: string | null) {
+    const changes = {
+      description: tx.description,
+      amount: tx.amount,
+      date: tx.date,
+      category: tx.category,
+      owner: (tx.owner === "shared" ? "shared" : "me") as "me" | "shared",
+      ...(tx.kind ? { kind: tx.kind } : {}),
+      receiptId,
+    };
+    const update = (t: Transaction): Transaction => {
+      const next = { ...t };
+      if (receiptId) next.receiptId = receiptId;
+      else delete next.receiptId;
+      return next;
+    };
+    if (
+      await mutate({ action: "edit", id: tx.id, changes }, (s) => ({
+        ...s,
+        transactions: s.transactions.map((t) => (t.id === tx.id ? update(t) : t)),
+      }))
+    ) {
+      setEditing(update(tx));
+      if (!receiptId && tx.receiptId)
+        void fetch(`/api/receipts/${tx.receiptId}`, { method: "DELETE" });
+      setToast(receiptId ? "Comprovante anexado." : "Comprovante retirado.");
+    }
+  }
   async function saveEdit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!editing) return;
@@ -1207,6 +1312,19 @@ export default function FinanceApp({
       setError(e instanceof Error ? e.message : "Não foi possível entrar.");
     } finally {
       setBusy(false);
+    }
+  }
+  /**
+   * Back in the app after a while: reload what is saved, since the partner may
+   * have changed something. Skipped while editing or with changes still queued.
+   */
+  async function refreshState() {
+    if (mode !== "private" || busy || modal || !navigator.onLine) return;
+    if (readOfflineMutations().length) return;
+    try {
+      setState(await apiRequest<State>("/api/finance"));
+    } catch {
+      /* The data on screen stays; the next return tries again. */
     }
   }
   async function logout() {
@@ -1462,6 +1580,7 @@ export default function FinanceApp({
           account: "Conta principal",
           // Typed on purpose: identical or previously deleted entries must not make the save a no-op.
           externalId: `manual:${crypto.randomUUID()}`,
+          ...(entry.receiptId ? { receiptId: entry.receiptId } : {}),
         }),
         f.get("paidBy") ? (Number(f.get("paidBy")) as Slot) : null,
       );
@@ -2103,6 +2222,17 @@ export default function FinanceApp({
               <kbd>⌘K</kbd>
             </button>
             <button
+              className="discreet-toggle"
+              aria-pressed={discreet}
+              aria-label={discreet ? "Mostrar valores" : "Esconder valores"}
+              title={discreet ? "Mostrar valores" : "Esconder valores"}
+              onClick={() =>
+                writeDevicePref(devicePrefs.discreet, discreet ? "0" : "1")
+              }
+            >
+              {discreet ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+            <button
               className="notification"
               aria-label={
                 dueSoon.length
@@ -2131,7 +2261,7 @@ export default function FinanceApp({
             </button>
           </div>
         </header>
-        <main>
+        <main ref={mainArea}>
           {mode === "local" && (
             <div className="demo-banner">
               <span>
@@ -4019,6 +4149,16 @@ export default function FinanceApp({
           </Fragment>
         ))}
       </nav>
+      {mode === "private" && (
+        <AppGuard
+          userId={session?.user.id}
+          onReturn={refreshState}
+          onSignOut={async () => {
+            await unsubscribeDevice().catch(() => undefined);
+            await authClient.signOut();
+          }}
+        />
+      )}
       {toast && (
         <div
           key={toast}
@@ -4157,7 +4297,52 @@ export default function FinanceApp({
             </div>
           )}
           {modal === "transaction" && (
-            <form onSubmit={addTransaction} onChange={trackDraft}>
+            <form
+              key={entry.key}
+              onSubmit={addTransaction}
+              onChange={trackDraft}
+            >
+              <EntryHelpers
+                frequent={frequent}
+                online={mode === "private"}
+                receiptId={entry.receiptId}
+                onPick={(f) =>
+                  openEntry({
+                    description: f.description,
+                    amount: f.amount,
+                    category: f.category,
+                    owner: f.owner,
+                    type: f.type,
+                    receiptId: entry.receiptId,
+                  })
+                }
+                onScan={(r) => {
+                  const date =
+                    r.date && r.date <= currentDate() ? r.date : undefined;
+                  const description = r.store
+                    ? r.store
+                        .toLowerCase()
+                        .replace(/(^|\s)\S/g, (c) => c.toUpperCase())
+                    : undefined;
+                  openEntry({
+                    description,
+                    amount: r.amount,
+                    date,
+                    category: description
+                      ? classify(description, state.rules)
+                      : undefined,
+                    type: "expense",
+                    receiptId: entry.receiptId,
+                  });
+                  setToast(
+                    r.amount
+                      ? "Nota lida. Confira os dados e salve."
+                      : "Li o QR code, mas o site da Sefaz não mostrou o valor. Digite o valor e salve.",
+                  );
+                }}
+                onReceipt={(id) => setEntry((e) => ({ ...e, receiptId: id }))}
+                onError={setError}
+              />
               <div className="tool-form">
                 <label>
                   Captura rápida
@@ -4210,26 +4395,41 @@ export default function FinanceApp({
               </div>
               <div className="form-grid">
                 <label>
-                  Descrição
-                  <input
-                    name="description"
-                    maxLength={200}
-                    placeholder="Ex.: Mercado da semana"
-                    required
-                  />
-                </label>
-                <label>
                   Valor (R$)
                   <input
                     name="amount"
                     inputMode="decimal"
                     placeholder="0,00"
                     required
+                    autoFocus={!entry.amount}
+                    defaultValue={
+                      entry.amount
+                        ? (entry.amount / 100).toFixed(2).replace(".", ",")
+                        : undefined
+                    }
+                  />
+                </label>
+                <label>
+                  Descrição
+                  <input
+                    name="description"
+                    maxLength={200}
+                    placeholder="Ex.: Mercado da semana"
+                    required
+                    defaultValue={entry.description}
+                    onChange={(e) => {
+                      // The rules suggest the category until one is picked by hand.
+                      if (categoryTouched.current || !categoryField.current)
+                        return;
+                      const suggested = classify(e.target.value, state.rules);
+                      if (state.categories.some((c) => c.id === suggested))
+                        categoryField.current.value = suggested;
+                    }}
                   />
                 </label>
                 <label>
                   Tipo
-                  <select name="type">
+                  <select name="type" defaultValue={entry.type ?? "expense"}>
                     <option value="expense">Despesa</option>
                     <option value="income">Receita</option>
                     <option value="transfer_out">Transferência de saída</option>
@@ -4245,17 +4445,37 @@ export default function FinanceApp({
                     type="date"
                     name="date"
                     defaultValue={
-                      month === currentMonth() ? currentDate() : `${month}-01`
+                      entry.date ??
+                      (month === currentMonth() ? currentDate() : `${month}-01`)
                     }
                     required
                   />
                 </label>
-                {categorySelect()}
+                <label>
+                  Categoria
+                  <select
+                    name="category"
+                    required
+                    ref={categoryField}
+                    defaultValue={entry.category ?? "other"}
+                    onChange={() => {
+                      categoryTouched.current = true;
+                    }}
+                  >
+                    {state.categories.map((c) => (
+                      <option value={c.id} key={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <label>
                   Visibilidade
                   <select
                     name="owner"
-                    defaultValue={owner === "me" ? "me" : "shared"}
+                    defaultValue={
+                      entry.owner ?? (owner === "me" ? "me" : "shared")
+                    }
                   >
                     <option value="shared">Compartilhado</option>
                     <option value="me">Pessoal</option>
@@ -4400,7 +4620,9 @@ export default function FinanceApp({
                 setModal(null);
                 await logout();
               }}
-            />
+            >
+              {mode === "private" && <DeviceSettings />}
+            </UserPanel>
           )}
           {modal === "household" && (
             <HouseholdPanel
@@ -4427,6 +4649,25 @@ export default function FinanceApp({
               state={state}
               today={today}
               mode={mode}
+              weekly={
+                mode === "private"
+                  ? {
+                      on: Boolean(state.notificationSettings?.weeklySummary),
+                      set: (on) => {
+                        const settings = {
+                          emailAlerts: false,
+                          monthlySummary: false,
+                          ...state.notificationSettings,
+                          weeklySummary: on,
+                        };
+                        return mutate(
+                          { action: "notificationSettings", settings },
+                          (s) => ({ ...s, notificationSettings: settings }),
+                        );
+                      },
+                    }
+                  : undefined
+              }
               onOpenPage={(target) => {
                 setModal(null);
                 go(target);
@@ -4507,6 +4748,51 @@ export default function FinanceApp({
                 {payerField(editing.paidBy ?? null)}
               </div>
               <p className="muted edit-account">Conta: {editing.account}</p>
+              <div className="edit-extras">
+                {(editing.kind ?? "expense") === "expense" ||
+                editing.kind === "income" ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const t = editing;
+                      setEditing(null);
+                      openEntry({
+                        description: t.description,
+                        amount: Math.abs(t.amount),
+                        category: t.category,
+                        owner: t.owner === "me" ? "me" : "shared",
+                        type: t.amount > 0 ? "income" : "expense",
+                      });
+                    }}
+                  >
+                    <Repeat2 size={15} /> Lançar de novo hoje
+                  </button>
+                ) : null}
+                {mode === "private" &&
+                  (editing.receiptId ? (
+                    <>
+                      <a
+                        href={`/api/receipts/${editing.receiptId}`}
+                        target="_blank"
+                        rel="noopener"
+                      >
+                        <Paperclip size={15} /> Ver comprovante
+                      </a>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setReceipt(editing, null)}
+                      >
+                        <X size={15} /> Tirar comprovante
+                      </button>
+                    </>
+                  ) : (
+                    <ReceiptButton
+                      onUploaded={(id) => setReceipt(editing, id)}
+                      onError={setError}
+                    />
+                  ))}
+              </div>
               <div className="edit-actions">
                 <Button
                   type="button"

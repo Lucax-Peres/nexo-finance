@@ -90,6 +90,10 @@ export default function MailSetup({
             settings = {
               emailAlerts: f.get("emailAlerts") === "on",
               monthlySummary: f.get("monthlySummary") === "on",
+              // Chosen in "Avisos"; kept as it is here.
+              ...(state.notificationSettings?.weeklySummary
+                ? { weeklySummary: true }
+                : {}),
             };
           setBusy(true);
           try {

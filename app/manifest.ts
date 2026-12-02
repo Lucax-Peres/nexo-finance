@@ -10,6 +10,28 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: "#080f20",
     theme_color: "#0b1628",
     lang: "pt-BR",
+    // Android: "Compartilhar" a statement from the bank's app straight into
+    // the import (the service worker holds the file until the app reads it).
+    share_target: {
+      action: "/share-target",
+      method: "POST",
+      enctype: "multipart/form-data",
+      params: {
+        files: [
+          {
+            name: "file",
+            accept: [
+              ".csv",
+              ".ofx",
+              ".xlsx",
+              "text/csv",
+              "application/x-ofx",
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            ],
+          },
+        ],
+      },
+    },
     shortcuts: [
       {
         name: "Nova despesa",

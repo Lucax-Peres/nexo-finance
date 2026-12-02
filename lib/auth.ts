@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { twoFactor } from "better-auth/plugins";
+import { passkey } from "@better-auth/passkey";
 import { sendPasswordLink } from "./mail";
 import { nextCookies } from "better-auth/next-js";
 import { getAuthDatabase } from "./db";
@@ -54,7 +55,13 @@ export function createAuth(bootstrap = false) {
       useSecureCookies:
         process.env.BETTER_AUTH_URL?.startsWith("https://") ?? false,
     },
-    plugins: [twoFactor({ issuer: "NEXO Finance" }), nextCookies()],
+    plugins: [
+      twoFactor({ issuer: "NEXO Finance" }),
+      // Face ID, Touch ID or the phone's fingerprint. Registering one needs a
+      // signed-in session, so only existing members can add a passkey.
+      passkey({ rpName: "NEXO Finance" }),
+      nextCookies(),
+    ],
   });
 }
 export const auth = createAuth();

@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, type ChangeEvent } from "react";
+import { useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import {
   Bell,
   Camera,
@@ -115,6 +115,7 @@ export default function UserPanel({
   onNavigate,
   onLogin,
   onLogout,
+  children,
 }: {
   mode: "local" | "private";
   name: string;
@@ -125,6 +126,8 @@ export default function UserPanel({
   onNavigate: (target: (typeof links)[number]["id"]) => void;
   onLogin: () => void;
   onLogout: () => Promise<void>;
+  /** Device settings, shown above "Sair da conta". */
+  children?: ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null),
     [working, setWorking] = useState(false),
@@ -279,6 +282,7 @@ export default function UserPanel({
         ))}
       </nav>
 
+      {children}
       {mode === "private" ? (
         <section className={cn("user-exit", confirming && "confirming")}>
           {confirming ? (

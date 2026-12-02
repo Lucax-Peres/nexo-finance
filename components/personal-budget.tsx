@@ -13,9 +13,10 @@ import {
   type BucketId,
   type PersonalBudget,
 } from "@/lib/personal-budget";
+import { brl } from "@/lib/money";
 
-const money = (value: number) =>
-  (value / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+// Hidden as "R$ •••" in discreet mode.
+const money = (n: number) => brl(n || 0);
 const centsToInput = (value: number) =>
   value ? (value / 100).toFixed(2).replace(".", ",") : "";
 const hints: Record<BucketId, string> = {

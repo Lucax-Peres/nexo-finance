@@ -1,0 +1,16 @@
+/**
+ * Every amount on screen goes through `brl`. In discreet mode (chosen on this
+ * device) amounts read "R$ •••" so the app can be opened in public.
+ */
+let hidden = false;
+export function setMoneyHidden(value: boolean) {
+  hidden = value;
+}
+export const moneyHidden = () => hidden;
+const format = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+});
+export function brl(cents: number) {
+  return hidden ? "R$ •••" : format.format(cents / 100);
+}

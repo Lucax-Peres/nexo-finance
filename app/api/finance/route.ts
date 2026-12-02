@@ -28,6 +28,7 @@ import { importProfileSchema, settlementSchema } from "@/lib/preferences";
 import { transferCandidates } from "@/lib/analysis";
 import { withPayer } from "@/lib/couple";
 import { readSnapshot } from "@/lib/snapshots";
+import { receiptInHousehold } from "@/lib/receipts";
 export const dynamic = "force-dynamic";
 async function authorize(req: Request) {
   const session = await auth.api.getSession({ headers: req.headers });
@@ -47,6 +48,7 @@ const mutation = z.discriminatedUnion("action", [
     settings: z.object({
       emailAlerts: z.boolean(),
       monthlySummary: z.boolean(),
+      weeklySummary: z.boolean().optional(),
     }),
   }),
   z.object({ action: z.literal("undoHistory"), id: z.string().max(100) }),
@@ -173,6 +175,8 @@ const mutation = z.discriminatedUnion("action", [
           .union([z.literal(1), z.literal(2)])
           .nullable()
           .optional(),
+        // Omitted keeps the receipt photo; null detaches it.
+        receiptId: z.string().max(100).nullable().optional(),
       }),
   }),
   z.object({ action: z.literal("delete"), id: z.string().max(100) }),
@@ -461,6 +465,9 @@ export async function POST(req: Request) {
           )
         )
           return json({ error: "Categoria inválida." }, 400);
+        for (const t of body.transactions)
+          if (t.receiptId && !(await receiptInHousehold(member, t.receiptId)))
+            return json({ error: "Comprovante não encontrado." }, 400);
         // Only shared spending has a payer.
         inserted = await insertTransactions(
           member,
@@ -595,9 +602,16 @@ export async function POST(req: Request) {
             },
             409,
           );
-        const { kind, paidBy, ...rest } = changes,
+        if (
+          changes.receiptId &&
+          !(await receiptInHousehold(member, changes.receiptId))
+        )
+          return json({ error: "Comprovante não encontrado." }, 400);
+        const { kind, paidBy, receiptId, ...rest } = changes,
           merged = { ...tx, ...rest, ...(kind ? { kind } : {}) };
         if (!kind) delete merged.kind;
+        if (receiptId) merged.receiptId = receiptId;
+        else if (receiptId === null) delete merged.receiptId;
         const updated = withPayer(
           merged,
           paidBy === undefined ? tx.paidBy : paidBy,

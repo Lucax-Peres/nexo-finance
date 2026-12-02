@@ -23,12 +23,13 @@ import {
   upcomingDues,
   type DueItem,
 } from "@/lib/reminders";
+import { brl } from "@/lib/money";
 
 const DEVICE_KEY = "nexo-device-alerts";
 const CHANGED = "nexo-alerts-changed";
 
-const money = (cents: number) =>
-  (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+// Hidden as "R$ •••" in discreet mode.
+const money = (n: number) => brl(n || 0);
 const shortDate = (date: string) =>
   new Date(`${date}T12:00:00`).toLocaleDateString("pt-BR", {
     weekday: "short",
@@ -148,7 +149,13 @@ type DeviceStatus =
   | "open-only"
   | "push";
 
-function DeviceNotifications({ mode }: { mode: "local" | "private" }) {
+function DeviceNotifications({
+  mode,
+  weekly,
+}: {
+  mode: "local" | "private";
+  weekly?: WeeklyChoice;
+}) {
   const [status, setStatus] = useState<DeviceStatus>("checking"),
     [server, setServer] = useState<{ enabled: boolean; publicKey: string }>(),
     [busy, setBusy] = useState(false),
@@ -315,6 +322,38 @@ function DeviceNotifications({ mode }: { mode: "local" | "private" }) {
           )}
         </div>
       )}
+      {weekly && status === "push" && (
+        <label className="alerts-weekly">
+          <input
+            type="checkbox"
+            role="switch"
+            checked={weekly.on}
+            disabled={busy}
+            onChange={async (e) => {
+              const next = e.target.checked;
+              setBusy(true);
+              try {
+                if (await weekly.set(next))
+                  setNotice(
+                    next
+                      ? "Combinado: todo domingo de manhã chega o resumo da semana."
+                      : "Resumo da semana desligado.",
+                  );
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
+          <span className="cal-switch" aria-hidden="true" />
+          <span>
+            <strong>Resumo da semana aos domingos</strong>
+            <small>
+              Quanto saiu e entrou nos últimos 7 dias e o que vence na próxima
+              semana.
+            </small>
+          </span>
+        </label>
+      )}
       {notice && (
         <p className="alerts-notice" role="status">
           {notice}
@@ -323,6 +362,8 @@ function DeviceNotifications({ mode }: { mode: "local" | "private" }) {
     </section>
   );
 }
+
+type WeeklyChoice = { on: boolean; set: (on: boolean) => Promise<boolean> };
 
 function DueCard({ item, onOpen }: { item: DueItem; onOpen: () => void }) {
   const kind = kinds[item.kind];
@@ -356,10 +397,13 @@ export default function AlertsCenter({
   today,
   mode,
   onOpenPage,
+  weekly,
 }: {
   state: State;
   today: string;
   mode: "local" | "private";
+  /** The Sunday summary push (signed in only). */
+  weekly?: WeeklyChoice;
   onOpenPage: (
     page: "calendar" | "budgets" | "transactions" | "purchases",
   ) => void;
@@ -484,7 +528,7 @@ export default function AlertsCenter({
           </ul>
         </section>
       )}
-      <DeviceNotifications mode={mode} />
+      <DeviceNotifications mode={mode} weekly={weekly} />
     </div>
   );
 }

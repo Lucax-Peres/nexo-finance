@@ -36,6 +36,11 @@ export const db =
   process.env.DATABASE_URL || process.env.VERCEL
     ? (undefined! as Database.Database)
     : sqlite();
+const passkeySchema = `
+ CREATE TABLE IF NOT EXISTS "passkey" ("id" TEXT PRIMARY KEY, "name" TEXT, "publicKey" TEXT NOT NULL, "userId" TEXT NOT NULL REFERENCES "user"("id") ON DELETE CASCADE, "credentialID" TEXT NOT NULL, "counter" INTEGER NOT NULL, "deviceType" TEXT NOT NULL, "backedUp" BOOLEAN NOT NULL, "transports" TEXT, "createdAt" TIMESTAMPTZ, "aaguid" TEXT);
+ CREATE INDEX IF NOT EXISTS "passkey_userId_idx" ON "passkey" ("userId");
+ CREATE INDEX IF NOT EXISTS "passkey_credentialID_idx" ON "passkey" ("credentialID");
+`;
 const schema = `
  CREATE TABLE IF NOT EXISTS household (id TEXT PRIMARY KEY, name TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS member (user_id TEXT PRIMARY KEY, household_id TEXT NOT NULL REFERENCES household(id), slot INTEGER NOT NULL CHECK(slot IN (1,2)), UNIQUE(household_id,slot));
@@ -50,6 +55,7 @@ const schema = `
  CREATE TABLE IF NOT EXISTS finance_backup(id TEXT PRIMARY KEY,household_id TEXT NOT NULL REFERENCES household(id),user_id TEXT NOT NULL,created_at BIGINT NOT NULL,path TEXT NOT NULL,kind TEXT NOT NULL,UNIQUE(user_id,kind,id));
  CREATE TABLE IF NOT EXISTS finance_jobs(id TEXT PRIMARY KEY,completed_at BIGINT NOT NULL);
  CREATE TABLE IF NOT EXISTS profile_photo(user_id TEXT PRIMARY KEY,household_id TEXT NOT NULL REFERENCES household(id),content_type TEXT NOT NULL,data TEXT NOT NULL,updated_at BIGINT NOT NULL);
+ CREATE TABLE IF NOT EXISTS finance_receipt(id TEXT PRIMARY KEY,household_id TEXT NOT NULL REFERENCES household(id),user_id TEXT NOT NULL,content_type TEXT NOT NULL,data TEXT NOT NULL,created_at BIGINT NOT NULL);
  CREATE TABLE IF NOT EXISTS push_subscription(endpoint TEXT PRIMARY KEY,user_id TEXT NOT NULL,household_id TEXT NOT NULL REFERENCES household(id),payload TEXT NOT NULL,created_at BIGINT NOT NULL);
  CREATE INDEX IF NOT EXISTS tx_household_owner ON finance_transaction(household_id,owner_id);
 `;
@@ -76,6 +82,11 @@ export async function initializeDatabase() {
       await pool.query(
         "ALTER TABLE finance_transaction ADD COLUMN IF NOT EXISTS deleted_at BIGINT NOT NULL DEFAULT 0",
       );
+      // Better Auth's passkey table (Face ID, fingerprint). Production does not
+      // run the migration script, so it is created here with the same columns.
+      // It needs the "user" table: on a database not yet prepared by
+      // `npm run setup` this step waits for it instead of blocking the rest.
+      await pool.query(passkeySchema).catch(() => undefined);
     })().catch((error) => {
       globals.nexoSchema = undefined;
       throw error;

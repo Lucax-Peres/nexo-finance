@@ -5,6 +5,7 @@ import { readStateWithIds, type Membership } from "@/lib/store";
 import { privateJson } from "@/lib/access";
 import { dueReminders, reminderMessage } from "@/lib/reminders";
 import { notifyMember } from "@/lib/push";
+import { weeklySummary } from "@/lib/weekly";
 import { closingReport } from "@/lib/analysis";
 import { addMonths } from "@/lib/planning";
 import { sendDigest, mailReady } from "@/lib/mail";
@@ -83,6 +84,18 @@ export async function GET(request: Request) {
             ...reminderMessage(reminders),
             tag: `nexo-due-${day}`,
             url: "/?private=1&avisos=1",
+          });
+        });
+      // Sunday morning: the week's totals and what is due next, if asked for.
+      if (
+        state.notificationSettings?.weeklySummary &&
+        new Date(`${day}T12:00:00Z`).getUTCDay() === 0
+      )
+        await job(`weekly:${day}:${member.user_id}`, async () => {
+          pushes += await notifyMember(member.user_id, {
+            ...weeklySummary(state, day),
+            tag: `nexo-week-${day}`,
+            url: "/?private=1",
           });
         });
       if (!state.notificationSettings || !(await mailReady())) continue;
