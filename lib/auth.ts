@@ -54,6 +54,10 @@ export function createAuth(bootstrap = false) {
     advanced: {
       useSecureCookies:
         process.env.BETTER_AUTH_URL?.startsWith("https://") ?? false,
+      // Production does not run Better Auth's migration script: the app adds
+      // missing tables itself (lib/db.ts, e.g. passkey) before handling auth
+      // requests. The runtime check would reject requests first, so it is off.
+      database: { validateSchema: false },
     },
     plugins: [
       twoFactor({ issuer: "NEXO Finance" }),
