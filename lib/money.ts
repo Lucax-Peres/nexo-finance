@@ -11,6 +11,7 @@ const format = new Intl.NumberFormat("pt-BR", {
   style: "currency",
   currency: "BRL",
 });
+/** Negative amounts use the typographic minus (−), as everywhere else in the app. */
 export function brl(cents: number) {
-  return hidden ? "R$ •••" : format.format(cents / 100);
+  return hidden ? "R$ •••" : format.format(cents / 100).replace("-", "−");
 }

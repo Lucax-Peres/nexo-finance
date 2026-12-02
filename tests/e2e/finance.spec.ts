@@ -103,7 +103,7 @@ test("CSV, prévia, deduplicação entre importações e XLSX", async ({ page })
   ).toBeVisible();
   await page.getByRole("button", { name: "Confirmar 3 lançamentos" }).click();
   await expect(
-    page.getByText(/3 lançamentos · .* · respeita os filtros da lista/),
+    page.getByText("3 lançamentos com os filtros atuais"),
   ).toBeVisible();
   const csvDownload = page.waitForEvent("download");
   await page
@@ -115,7 +115,7 @@ test("CSV, prévia, deduplicação entre importações e XLSX", async ({ page })
     page.getByRole("button", { name: "Exportar 1 lançamento em CSV" }),
   ).toBeEnabled();
   await expect(
-    page.getByText(/1 lançamento · .* · respeita os filtros da lista/),
+    page.getByText("1 lançamento com os filtros atuais"),
   ).toBeVisible();
   const filteredCsvDownload = page.waitForEvent("download");
   await page
@@ -311,7 +311,7 @@ test("saldo do período: gasto novo entra mesmo com filtro; pagar no calendário
   await d.getByLabel("Descrição", { exact: true }).fill("Lanche");
   await d.getByLabel("Valor (R$)").fill("30,00");
   await d.getByRole("button", { name: "Salvar transação" }).click();
-  await expect(balance).toHaveText(/^-R\$\s?30,00$/);
+  await expect(balance).toHaveText(/^−R\$\s?30,00$/);
   await page
     .getByRole("button", { name: "Nova transação", exact: true })
     .click();
@@ -320,7 +320,7 @@ test("saldo do período: gasto novo entra mesmo com filtro; pagar no calendário
   await d.getByLabel("Visibilidade").selectOption("shared");
   await d.getByRole("button", { name: "Salvar transação" }).click();
   // A shared entry would be hidden by "Pessoais": the view returns to all.
-  await expect(balance).toHaveText(/^-R\$\s?100,00$/);
+  await expect(balance).toHaveText(/^−R\$\s?100,00$/);
   await expect(
     page.getByRole("button", { name: "Todos visíveis" }),
   ).toHaveClass(/selected/);
@@ -338,12 +338,12 @@ test("saldo do período: gasto novo entra mesmo com filtro; pagar no calendário
   await page.getByRole("button", { name: "Pagar e lançar" }).click();
   await expect(page.getByText(/Pago e lançado em Transações/)).toBeVisible();
   await page.getByRole("button", { name: "Visão geral", exact: true }).click();
-  await expect(balance).toHaveText(/^-R\$\s?199,90$/);
+  await expect(balance).toHaveText(/^−R\$\s?199,90$/);
   await page.getByRole("button", { name: "Calendário", exact: true }).click();
   await page.getByRole("button", { name: "Desmarcar" }).click();
   await expect(page.getByText(/Pagamento desmarcado/)).toBeVisible();
   await page.getByRole("button", { name: "Visão geral", exact: true }).click();
-  await expect(balance).toHaveText(/^-R\$\s?100,00$/);
+  await expect(balance).toHaveText(/^−R\$\s?100,00$/);
 
   // "Gastos esporádicos" and an outgoing transfer both lower the balance.
   for (const [description, value, type, category] of [
@@ -362,9 +362,9 @@ test("saldo do período: gasto novo entra mesmo com filtro; pagar no calendário
     await d.getByRole("button", { name: "Salvar transação" }).click();
     await expect(d).toBeHidden();
   }
-  await expect(balance).toHaveText(/^-R\$\s?200,00$/);
+  await expect(balance).toHaveText(/^−R\$\s?200,00$/);
   await expect(
-    page.locator(".category-legend").getByText("Gastos esporádicos"),
+    page.locator(".spend-ring-legend").getByText("Gastos esporádicos"),
   ).toBeVisible();
 });
 test("modo local: alterna a visibilidade sem novo lançamento", async ({
@@ -985,7 +985,7 @@ test("membro convidado acessa o app e registra gastos sem atribuir pagador do ca
   await page.getByRole("button", { name: "Transações", exact: true }).click();
   await page.getByLabel("Buscar transações").fill("Despesa do convidado");
   await expect(page.locator(".tx-table .cell-amount")).toContainText(
-    /-R\$\s?23,45/,
+    /−R\$\s?23,45/,
   );
 });
 
@@ -1062,7 +1062,7 @@ test("compras do casal: planejar, guardar, comprar e ver nos bens da casa", asyn
   await page.getByRole("button", { name: "Transações", exact: true }).click();
   await page.getByLabel("Buscar transações").fill("Air fryer");
   await expect(page.locator(".tx-table .cell-amount")).toContainText(
-    /-R\$\s?580,00/,
+    /−R\$\s?580,00/,
   );
   expect(errors).toEqual([]);
 });

@@ -10397,3 +10397,764 @@ th:hover .th-idle,
   font-size: 11px;
   line-height: 1.45;
 }
+
+/* =====================================================================
+   Acabamento de alto padrão: superfícies, tipografia, controles e movimento.
+   Última camada do arquivo: unifica o que as camadas anteriores definiram.
+   ===================================================================== */
+:root {
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --hairline: rgb(255 255 255 / 0.07);
+  --hairline-strong: rgb(255 255 255 / 0.12);
+  --focus-ring: 0 0 0 3px rgb(49 215 203 / 0.2);
+  --surface-sheen: inset 0 1px 0 rgb(255 255 255 / 0.035);
+}
+body {
+  background:
+    radial-gradient(1100px 520px at 88% -10%, rgb(49 215 203 / 0.055), transparent 60%),
+    radial-gradient(900px 520px at -10% 110%, rgb(166 154 239 / 0.045), transparent 60%),
+    #0a111d;
+  background-attachment: fixed;
+  text-rendering: optimizeLegibility;
+}
+::selection {
+  background: rgb(49 215 203 / 0.28);
+  color: #fff;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2a3a50 transparent;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 99px;
+  background: #243246 padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: #33465f;
+}
+/* Amounts line up in columns and do not shift while they count up. */
+.stat-value,
+.amount,
+.cell-amount,
+.forecast-lines,
+.spend-ring-center strong,
+.spend-ring-legend strong,
+.advanced-stats strong,
+td {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Superfícies: borda fina, brilho no topo e sombra longa e suave. */
+.panel {
+  border-color: var(--hairline);
+  box-shadow:
+    var(--surface-sheen),
+    0 1px 2px rgb(0 0 0 / 0.22),
+    0 22px 44px -28px rgb(0 0 0 / 0.65);
+}
+
+/* Títulos: mais peso e menos espaço entre as letras. */
+.page-heading {
+  margin: 34px 0 26px;
+}
+.page-heading h1 {
+  font-weight: 650;
+  letter-spacing: -0.032em;
+}
+.page-heading p {
+  margin-top: 8px;
+  color: #8796ad;
+}
+.panel-heading h2,
+.panel h2 {
+  letter-spacing: -0.015em;
+}
+
+/* Menu lateral: itens mais compactos, ativo com brilho suave. */
+.sidebar {
+  background: linear-gradient(180deg, #0d1624, #0b1320);
+  border-right-color: var(--hairline);
+}
+.nav-item {
+  min-height: 40px;
+  border-radius: 10px;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.nav-item:hover {
+  background: rgb(255 255 255 / 0.045);
+}
+.nav-item.active {
+  background: linear-gradient(90deg, rgb(49 215 203 / 0.16), rgb(49 215 203 / 0.03));
+  box-shadow: inset 0 0 0 1px rgb(49 215 203 / 0.12);
+  color: #5ee6d9;
+}
+.sidebar-bottom {
+  padding-top: 10px;
+  border-top: 1px solid var(--hairline);
+}
+
+/* Botões. */
+.btn {
+  border-radius: 10px;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    box-shadow 0.2s,
+    transform 0.1s,
+    filter 0.15s;
+}
+.btn-primary {
+  background: linear-gradient(180deg, #45e3d6, #22c4b6);
+  color: #03201d;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    0 8px 22px -12px rgb(45 212 196 / 0.75);
+}
+.btn-primary:hover {
+  background: linear-gradient(180deg, #5eeadf, #2fd0c2);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.4),
+    0 10px 26px -10px rgb(45 212 196 / 0.85);
+}
+.btn-primary:disabled {
+  filter: saturate(0.6) brightness(0.85);
+}
+.btn-outline {
+  background: rgb(255 255 255 / 0.025);
+  border-color: var(--hairline-strong);
+  color: #c6d2e2;
+}
+.btn-outline:hover {
+  background: rgb(255 255 255 / 0.06);
+  border-color: rgb(255 255 255 / 0.2);
+}
+.btn-ghost:hover {
+  background: rgb(255 255 255 / 0.05);
+}
+.btn:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid rgb(49 215 203 / 0.85);
+  outline-offset: 2px;
+}
+
+/* Campos: mesma altura, cantos e foco em todo o app. Campos dentro de uma
+   caixa própria (busca, entrada, seletor de mês) mantêm o foco na caixa. */
+input,
+select,
+textarea {
+  border-color: rgb(255 255 255 / 0.09);
+  border-radius: 10px;
+  background-color: #0b1422;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    background-color 0.15s;
+}
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: rgb(255 255 255 / 0.16);
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: rgb(49 215 203 / 0.7);
+  box-shadow: var(--focus-ring);
+}
+.auth-input input:focus,
+.search-box input:focus,
+.help-search input:focus,
+.command-palette input:focus,
+.month-select select:focus,
+.toolbar-select select:focus,
+.entry-amount-field input:focus {
+  box-shadow: none;
+}
+.search-box:focus-within,
+.help-search:focus-within,
+.month-select:focus-within,
+.toolbar-select:focus-within {
+  border-color: rgb(49 215 203 / 0.6);
+  box-shadow: var(--focus-ring);
+}
+select:not(.month-select select, .toolbar-select select, [multiple]) {
+  appearance: none;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238ea1bb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 15px;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #56687f;
+}
+
+/* Janelas: vidro escuro, cantos maiores e sombra profunda. */
+.modal-backdrop {
+  background: rgb(3 8 16 / 0.72);
+  backdrop-filter: blur(10px) saturate(120%);
+}
+.modal {
+  border-color: var(--hairline-strong);
+  border-radius: 20px;
+  background:
+    radial-gradient(120% 60% at 100% 0%, rgb(49 215 203 / 0.07), transparent 55%),
+    linear-gradient(180deg, #13202f, #0f1a28);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.05),
+    0 40px 120px -30px rgb(0 0 0 / 0.85);
+}
+.modal > header {
+  margin-bottom: 22px;
+}
+.modal h2 {
+  margin-top: 0;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+
+/* Nova transação: o valor em destaque e o botão de salvar sempre à vista. */
+.entry-amount {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.entry-amount > span:first-child {
+  color: #8d9db3;
+  font-size: 12px;
+  font-weight: 600;
+}
+.entry-amount-field {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid rgb(255 255 255 / 0.09);
+  border-radius: 16px;
+  background: #0b1422;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.entry-amount-field:focus-within {
+  border-color: rgb(49 215 203 / 0.7);
+  box-shadow: var(--focus-ring);
+}
+.entry-amount-field em {
+  color: #6f8098;
+  font-size: 20px;
+  font-style: normal;
+  font-weight: 600;
+}
+.entry-amount-field input {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #f2f7ff;
+  font-size: 34px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.entry-amount-field input::placeholder {
+  color: #3a4b61;
+}
+.entry-form .span-2 {
+  grid-column: 1 / -1;
+}
+.entry-quick {
+  margin-top: 16px;
+  padding: 10px 12px;
+  border: 1px dashed rgb(255 255 255 / 0.1);
+  border-radius: 12px;
+}
+.entry-quick summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #9fb0c6;
+  font-size: 12px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.entry-quick summary::-webkit-details-marker {
+  display: none;
+}
+.entry-quick summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-right: 2px solid #6f8098;
+  border-bottom: 2px solid #6f8098;
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 0.2s var(--ease-out);
+}
+.entry-quick[open] summary::after {
+  transform: rotate(225deg) translateY(-2px);
+}
+.entry-quick-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.entry-quick-row input {
+  flex: 1;
+  min-width: 0;
+}
+.entry-submit {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: 6px;
+  padding-top: 14px;
+  background: linear-gradient(180deg, rgb(15 26 40 / 0), #0f1a28 38%);
+}
+.entry-submit .form-submit {
+  margin-top: 0;
+}
+
+/* Visão geral: as ações do cartão de boas-vindas já estão no topo da página
+   no computador; no celular elas continuam no cartão. */
+@media (min-width: 761px) {
+  .dashboard-command-actions {
+    display: none;
+  }
+}
+
+/* Tendência real do saldo no cartão "Saldo do período". */
+.stat-card {
+  position: relative;
+  overflow: hidden;
+}
+.stat-card > *:not(.stat-sparkline) {
+  position: relative;
+  z-index: 1;
+}
+.stat-sparkline {
+  right: 0;
+  bottom: 0;
+  left: auto;
+  width: 58%;
+  height: 54px;
+  opacity: 0.7;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%);
+  mask-image: linear-gradient(90deg, transparent, #000 45%);
+}
+
+/* Gastos por categoria: anel e legenda. */
+.spend-ring-block {
+  display: grid;
+  gap: 18px;
+  padding: 10px 22px 8px;
+}
+.spend-ring-block > .skeleton-ring {
+  width: 196px;
+  height: 196px;
+  margin: 0 auto;
+  border-radius: 50%;
+}
+.spend-ring {
+  position: relative;
+  width: 196px;
+  height: 196px;
+  margin: 0 auto;
+}
+.spend-ring svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform: rotate(-90deg);
+}
+.spend-ring-track {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.045);
+}
+.spend-ring-arc {
+  fill: none;
+  cursor: pointer;
+  transition:
+    stroke-width 0.2s var(--ease-out),
+    opacity 0.2s;
+  animation: spend-ring-draw 0.9s var(--ease-out) backwards;
+}
+.spend-ring-arc.dim {
+  opacity: 0.28;
+}
+@keyframes spend-ring-draw {
+  from {
+    stroke-dasharray: 0 999;
+  }
+}
+.spend-ring-center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 4px;
+  text-align: center;
+  pointer-events: none;
+}
+.spend-ring-center small {
+  color: #7e92ae;
+  font-size: 11px;
+}
+.spend-ring-center strong {
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.spend-ring-center span {
+  color: #7589a7;
+  font-size: 11px;
+}
+.spend-ring-legend {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.spend-ring-legend li {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto 38px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  transition: background-color 0.15s;
+}
+.spend-ring-legend li:hover,
+.spend-ring-legend li.active {
+  background: rgb(255 255 255 / 0.04);
+}
+.spend-ring-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+.spend-ring-legend span {
+  overflow: hidden;
+  color: #b8c6d9;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.spend-ring-legend strong {
+  font-weight: 600;
+}
+.spend-ring-legend small {
+  color: #74869f;
+  text-align: right;
+}
+.spend-ring-legend-rest i {
+  background: #4a5c75;
+}
+.spend-ring-empty {
+  text-align: center;
+}
+
+/* Transações: excluir aparece ao passar o mouse na linha. */
+@media (hover: hover) and (min-width: 761px) {
+  .tx-table .delete-button {
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .tx-table tr:hover .delete-button,
+  .tx-table .delete-button:focus-visible {
+    opacity: 1;
+  }
+}
+.tx-table tbody tr {
+  transition: background-color 0.12s;
+}
+
+/* Central NEXO. */
+.recurring-observed td:last-child,
+.recurring-observed th:last-child {
+  text-align: right;
+}
+.months-pill {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.05);
+  color: #9fb0c6;
+  font-size: 11px;
+}
+.report-note {
+  margin: 14px 0 0;
+  color: #8d9db3;
+  font-size: 12px;
+}
+.report-goals,
+.report-plan {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.report-goals li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr) 44px;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.02);
+}
+.report-goals li > span:first-child {
+  display: grid;
+  gap: 2px;
+}
+.report-goals small {
+  color: #7d8fa7;
+  font-size: 11px;
+}
+.report-goal-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.06);
+}
+.report-goal-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #22c4b6, #6fe0bd);
+}
+.report-goals b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.report-plan li {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.02);
+}
+.report-plan span {
+  color: #9fb0c6;
+  font-size: 12.5px;
+}
+.report-plan b {
+  color: #e3ecf8;
+}
+
+/* Rodapé discreto. */
+.footer {
+  margin-top: 36px;
+  padding: 22px 0 26px;
+  border-top: 1px solid var(--hairline);
+  color: #50637e;
+  font-size: 11px;
+}
+.footer > span:first-child {
+  color: #6c7f99;
+}
+.install-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.03);
+  color: #b8c6d9;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Entrada das telas: os blocos chegam em sequência, sem atrasar o uso. */
+.page-view > * {
+  animation: card-in 0.42s var(--ease-out) backwards;
+}
+.page-view > *:nth-child(2) {
+  animation-delay: 0.04s;
+}
+.page-view > *:nth-child(3) {
+  animation-delay: 0.08s;
+}
+.page-view > *:nth-child(4) {
+  animation-delay: 0.12s;
+}
+.page-view > *:nth-child(5) {
+  animation-delay: 0.16s;
+}
+.page-view > *:nth-child(n + 6) {
+  animation-delay: 0.2s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-view > *,
+  .spend-ring-arc,
+  .stat-card {
+    animation: none;
+  }
+}
+/* O bloco de gastos se arranja pelo espaço que tem: anel e legenda lado a
+   lado quando cabe, um sobre o outro no celular. */
+.spending {
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+}
+.spending .panel-link {
+  margin-top: auto;
+}
+@container (min-width: 520px) {
+  .spend-ring-block {
+    grid-template-columns: 196px minmax(0, 1fr);
+    align-items: center;
+    gap: 28px;
+  }
+}
+/* O gráfico de evolução ocupa a altura que o painel ao lado define. */
+.evolution {
+  display: flex;
+  flex-direction: column;
+}
+.evolution .area-chart {
+  flex: 1 1 auto;
+  min-height: 235px;
+  height: auto;
+}
+/* Frequentes: a fileira some aos poucos na borda, sinal de que rola. */
+.entry-chips {
+  -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent);
+  mask-image: linear-gradient(90deg, #000 88%, transparent);
+}
+.entry-submit {
+  padding-top: 22px;
+  background: linear-gradient(180deg, rgb(15 26 40 / 0), #0f1a28 55%);
+}
+/* Troca de mês: o conteúdo desliza para o lado do mês escolhido. */
+.page-view {
+  view-transition-name: page-content;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-old(page-content),
+::view-transition-new(page-content) {
+  animation-duration: 0.3s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+html[data-month-step="next"]::view-transition-old(page-content) {
+  animation-name: month-out-left;
+}
+html[data-month-step="next"]::view-transition-new(page-content) {
+  animation-name: month-in-right;
+}
+html[data-month-step="prev"]::view-transition-old(page-content) {
+  animation-name: month-out-right;
+}
+html[data-month-step="prev"]::view-transition-new(page-content) {
+  animation-name: month-in-left;
+}
+@keyframes month-out-left {
+  to {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+@keyframes month-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+@keyframes month-out-right {
+  to {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+@keyframes month-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+/* Puxar para atualizar (celular). */
+.pull-indicator {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 64px);
+  left: 50%;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 50%;
+  background: #122033;
+  box-shadow: 0 8px 20px -8px rgb(0 0 0 / 0.6);
+  color: var(--cyan);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, calc(var(--pull, 0px) - 48px))
+    rotate(calc(var(--pull, 0px) * 3));
+  transition:
+    opacity 0.15s,
+    transform 0.2s var(--ease-out);
+}
+.pull-indicator.pulling,
+.pull-indicator.loading {
+  opacity: 1;
+}
+.pull-indicator.pulling {
+  transition: opacity 0.15s;
+}
+.pull-indicator.loading svg {
+  animation: spin 0.8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(page-content),
+  ::view-transition-new(page-content) {
+    animation: none;
+  }
+}
+/* O título e a barra do período ficam parados; só o conteúdo desliza. */
+.page-view > .page-heading {
+  view-transition-name: page-heading;
+}
+.page-view > .filter-bar {
+  view-transition-name: page-filters;
+}
+::view-transition-old(page-heading),
+::view-transition-new(page-heading),
+::view-transition-old(page-filters),
+::view-transition-new(page-filters) {
+  animation: none;
+}
+/* A busca da Ajuda é um <label>: o ícone fica ao lado do campo, não acima. */
+.help-search {
+  flex-direction: row;
+}
+/* Cartões de configuração já têm margem interna: o cabeçalho não soma outra. */
+.settings-card > .panel-heading {
+  align-items: flex-start;
+  margin-bottom: 18px;
+  padding: 0;
+}
+.settings-card > .panel-heading .heading-actions {
+  padding-top: 0;
+}

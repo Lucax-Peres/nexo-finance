@@ -96,8 +96,9 @@ test("resumo do domingo: últimos 7 dias e o que vence nos próximos 7", () => {
   assert.match(empty.body, /Nada vence/);
 });
 
-test("modo discreto esconde os valores", () => {
+test("modo discreto esconde os valores; negativo usa o sinal de menos", () => {
   assert.match(brl(64250), /R\$\s642,50/);
+  assert.match(brl(-64250), /^−R\$\s642,50$/);
   setMoneyHidden(true);
   assert.equal(brl(64250), "R$ •••");
   setMoneyHidden(false);

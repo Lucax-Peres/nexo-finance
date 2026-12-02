@@ -56,6 +56,8 @@ const guides = [
     summary:
       "Face ID, modo discreto, bloqueio, gestos, atalho da Siri e uso sem internet.",
     steps: [
+      "Instale o NEXO na tela inicial: no iPhone, toque em Compartilhar → Adicionar à Tela de Início, no Safari; no Android, use “Instalar NEXO”, no rodapé, ou o menu do navegador.",
+      "Ative os avisos de vencimento no sino, no topo. No iPhone, eles funcionam com o NEXO instalado na tela inicial.",
       "No perfil, em “Neste aparelho”, cadastre o Face ID ou a digital. Depois, na tela de entrada, toque em “Entrar com Face ID ou digital”.",
       "O olho, no topo, esconde os valores (R$ •••) para abrir o app em público. Ao sair do app, a tela fica coberta para o seletor de apps não mostrar seus valores.",
       "Em “Bloquear o app”, escolha depois de quanto tempo sem uso o NEXO pede o Face ID ou a digital de novo.",
