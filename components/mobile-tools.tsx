@@ -1,14 +1,17 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Button } from "./ui/button";
+import { Download } from "lucide-react";
 interface InstallPrompt extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
-/** Registers the service worker (offline page and notifications) and offers installation. */
+/**
+ * Registers the service worker (offline page, notifications, shared files)
+ * and, where the browser offers it, a discreet "Instalar NEXO" button. How to
+ * add it to the home screen on the iPhone is in Ajuda.
+ */
 export default function MobileTools() {
-  const [install, setInstall] = useState<InstallPrompt | null>(null),
-    [notice, setNotice] = useState("");
+  const [install, setInstall] = useState<InstallPrompt | null>(null);
   useEffect(() => {
     if ("serviceWorker" in navigator)
       navigator.serviceWorker.register("/sw.js").catch(() => {});
@@ -19,36 +22,19 @@ export default function MobileTools() {
     window.addEventListener("beforeinstallprompt", capture);
     return () => window.removeEventListener("beforeinstallprompt", capture);
   }, []);
+  if (!install) return null;
   return (
-    <aside className="mobile-tools" aria-label="Instalação neste aparelho">
-      {install ? (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={async () => {
-            await install.prompt();
-            const choice = await install.userChoice;
-            setNotice(
-              choice.outcome === "accepted"
-                ? "NEXO instalado."
-                : "Instalação adiada.",
-            );
-            setInstall(null);
-          }}
-        >
-          Instalar NEXO
-        </Button>
-      ) : (
-        <span>
-          Para acesso rápido no celular: menu do navegador → Adicionar à tela
-          inicial.
-        </span>
-      )}
-      {notice && <span role="status">{notice}</span>}
-      <small>
-        Notificações de vencimento: toque no sino, no topo. Dados financeiros
-        não são armazenados no cache offline.
-      </small>
-    </aside>
+    <button
+      type="button"
+      className="install-chip"
+      onClick={async () => {
+        await install.prompt();
+        await install.userChoice;
+        setInstall(null);
+      }}
+    >
+      <Download size={13} aria-hidden="true" />
+      Instalar NEXO
+    </button>
   );
 }

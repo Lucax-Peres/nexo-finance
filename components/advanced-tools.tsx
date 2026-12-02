@@ -19,6 +19,12 @@ import { parseAmount } from "@/lib/import";
 import { brl } from "@/lib/money";
 // Hidden as "R$ •••" in discreet mode.
 const money = (n: number) => brl(n || 0);
+const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+/** "2026-11" → "nov/2026". */
+const monthShort = (month: string) =>
+  `${monthNames[Number(month.slice(5, 7)) - 1] ?? month.slice(5, 7)}/${month.slice(0, 4)}`;
+const reais = (cents: number) =>
+  (cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const date = (value: number) =>
   new Date(value).toLocaleString("pt-BR", { timeZone: "America/Cuiaba" });
 const sections = [
@@ -253,7 +259,7 @@ export default function AdvancedTools({
         ))}
       </nav>
       <p className="muted">
-        Período: {month} · somente dados que seu acesso pode visualizar.
+        {monthShort(month)} · somente os dados que seu acesso pode ver.
       </p>
       {message && (
         <p role="status" className="inline-note">
@@ -268,12 +274,14 @@ export default function AdvancedTools({
                 <h2>Fechamento mensal</h2>
                 <p>Resumo calculado automaticamente quando os dados mudam.</p>
               </div>
-              <Button variant="outline" onClick={downloadReport}>
-                Baixar fechamento
-              </Button>
-              <Button variant="outline" onClick={printReport}>
-                Gerar PDF
-              </Button>
+              <div className="heading-actions">
+                <Button variant="outline" onClick={downloadReport}>
+                  Baixar fechamento
+                </Button>
+                <Button variant="outline" onClick={printReport}>
+                  Gerar PDF
+                </Button>
+              </div>
             </div>
             <div className="advanced-stats">
               <article>
@@ -295,7 +303,7 @@ export default function AdvancedTools({
                     comparison.current.expenses - comparison.before.expenses,
                   )}
                 </strong>
-                <small>Em relação a {comparison.previous}</small>
+                <small>Em relação a {monthShort(comparison.previous)}</small>
               </article>
             </div>
             <div className="table-scroll">
@@ -303,8 +311,8 @@ export default function AdvancedTools({
                 <thead>
                   <tr>
                     <th>Categoria</th>
-                    <th>{comparison.previous}</th>
-                    <th>{month}</th>
+                    <th>{monthShort(comparison.previous)}</th>
+                    <th>{monthShort(month)}</th>
                     <th>Variação</th>
                   </tr>
                 </thead>
@@ -337,29 +345,58 @@ export default function AdvancedTools({
                 <small>Inclui compras parceladas</small>
               </article>
             </div>
-            {recurring.items.map((item) => (
-              <p key={item.description}>
-                {item.description} · {money(item.amount)} · aparece em{" "}
-                {item.months} meses
-              </p>
-            ))}
+            {recurring.items.length > 0 && (
+              <div className="table-scroll">
+                <table className="recurring-observed">
+                  <thead>
+                    <tr>
+                      <th>Descrição que se repete</th>
+                      <th>Valor no mês</th>
+                      <th>Meses</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {recurring.items.map((item) => (
+                      <tr key={item.description}>
+                        <td>{item.description}</td>
+                        <td>{money(item.amount)}</td>
+                        <td>
+                          <span className="months-pill">{item.months} meses</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
             {!comparison.categories.length && (
               <p className="muted">
                 Importe movimentos para comparar os meses.
               </p>
             )}
-            <p>
-              {report.unclassified} lançamentos em Outros para revisar ·{" "}
-              {money(report.upcomingInstallments)} em parcelas futuras
+            <p className="report-note">
+              {report.unclassified === 1
+                ? "1 lançamento em Outros para revisar"
+                : `${report.unclassified} lançamentos em Outros para revisar`}{" "}
+              · {money(report.upcomingInstallments)} em parcelas futuras
               registradas.
             </p>
-            <div className="report-goals">
-              {report.goals.map((g) => (
-                <p key={g.id}>
-                  {g.name}: {g.progress}% da meta · {money(g.saved)} reservados.
-                </p>
-              ))}
-            </div>
+            {report.goals.length > 0 && (
+              <ul className="report-goals">
+                {report.goals.map((g) => (
+                  <li key={g.id}>
+                    <span>
+                      <strong>{g.name}</strong>
+                      <small>{money(g.saved)} reservados</small>
+                    </span>
+                    <span className="report-goal-bar" aria-hidden="true">
+                      <i style={{ width: `${Math.min(100, g.progress)}%` }} />
+                    </span>
+                    <b>{g.progress}%</b>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
           <section className="panel settings-card">
             <div className="panel-heading">
@@ -371,17 +408,24 @@ export default function AdvancedTools({
                 Gerar relatório anual
               </Button>
             </div>
-            {planning.goals.map((goal) => {
-              const projection = goalProjection(goal, today);
-              return (
-                <p key={goal.id}>
-                  {goal.name}: faltam {money(projection.remaining)}. Aporte
-                  recomendado de {money(projection.monthly)} por mês durante{" "}
-                  {projection.months}{" "}
-                  {projection.months === 1 ? "mês" : "meses"}.
-                </p>
-              );
-            })}
+            {planning.goals.length > 0 && (
+              <ul className="report-plan">
+                {planning.goals.map((goal) => {
+                  const projection = goalProjection(goal, today);
+                  return (
+                    <li key={goal.id}>
+                      <strong>{goal.name}</strong>
+                      <span>
+                        Faltam {money(projection.remaining)} · guardar{" "}
+                        <b>{money(projection.monthly)}</b> por mês durante{" "}
+                        {projection.months}{" "}
+                        {projection.months === 1 ? "mês" : "meses"}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
             {!planning.goals.length && (
               <p className="muted">
                 Cadastre metas no planejamento para calcular aportes mensais.
@@ -389,12 +433,15 @@ export default function AdvancedTools({
             )}
           </section>
           <section className="panel settings-card">
-            <h2>Previsão de compromissos</h2>
-            <p>
-              Cenário estimado: receitas previstas menos despesas registradas e
-              contas recorrentes ainda em aberto. Não é saldo bancário.
-              Pagamentos de fatura e transferências não duplicam despesas.
-            </p>
+            <div className="panel-heading">
+              <div>
+                <h2>Previsão de compromissos</h2>
+                <p>
+                  Receitas previstas menos despesas registradas e contas
+                  recorrentes em aberto. É um cenário, não o saldo do banco.
+                </p>
+              </div>
+            </div>
             <form
               className="forecast-form"
               onSubmit={async (e: FormEvent<HTMLFormElement>) => {
@@ -425,9 +472,7 @@ export default function AdvancedTools({
                 <input
                   key={planning.expectedIncome}
                   name="income"
-                  defaultValue={((planning.expectedIncome ?? 0) / 100).toFixed(
-                    2,
-                  )}
+                  defaultValue={reais(planning.expectedIncome ?? 0)}
                   inputMode="decimal"
                   required
                 />
@@ -449,7 +494,7 @@ export default function AdvancedTools({
                 <tbody>
                   {projection.map((p) => (
                     <tr key={p.month}>
-                      <td>{p.month}</td>
+                      <td>{monthShort(p.month)}</td>
                       <td>{money(p.registered)}</td>
                       <td>{money(p.recurring)}</td>
                       <td className={p.projected < 0 ? "negative" : "positive"}>
