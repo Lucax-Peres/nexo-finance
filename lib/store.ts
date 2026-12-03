@@ -10,6 +10,7 @@ import { personalBudgetSchema } from "./personal-budget";
 import { personalScheduleSchema } from "./planning";
 import { savedFiltersSchema } from "./transaction-filters";
 import { forecastAssumptionsSchema } from "./month-end";
+import { pixKeysSchema } from "./pix";
 export type Membership = {
   user_id: string;
   household_id: string;
@@ -41,6 +42,13 @@ export async function readStateWithIds(
     ...emptyState(),
     ...(settings ? JSON.parse(settings.payload) : {}),
   };
+  // The couple's Pix keys (a CPF, a phone) are for the two members only, not
+  // for an invited guest. saveSettings keeps them when a guest saves.
+  const pixKeys = pixKeysSchema.safeParse(config.pixKeys);
+  delete config.pixKeys;
+  delete config.coupleNames;
+  if (member.slot !== 0 && pixKeys.success && pixKeys.data.length)
+    config.pixKeys = pixKeys.data;
   const rows = await query<{
     id: string;
     payload: string;
@@ -193,8 +201,20 @@ export async function saveSettings(
     personalSchedule: _personalSchedule,
     savedFilters: _savedFilters,
     forecastAssumptions: _forecastAssumptions,
+    coupleNames: _coupleNames,
     ...settings
   } = state;
+  // A guest never reads the Pix keys (see readStateWithIds): keep the stored ones.
+  if (member.slot === 0) {
+    const [old] = await query<{ payload: string }>(
+      "SELECT payload FROM household_settings WHERE household_id=?",
+      [member.household_id],
+      connection,
+    );
+    const stored = old ? JSON.parse(old.payload).pixKeys : undefined;
+    if (stored) settings.pixKeys = stored;
+    else delete settings.pixKeys;
+  }
   await execute(
     "INSERT INTO household_settings(household_id,payload) VALUES (?,?) ON CONFLICT(household_id) DO UPDATE SET payload=excluded.payload",
     [member.household_id, JSON.stringify(settings)],

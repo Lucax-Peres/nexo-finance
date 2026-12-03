@@ -67,3 +67,7 @@
 :root[data-theme="light"] input:checked + .cal-switch::after {
   background: #ffffff;
 }
+/* Acerto do casal: "a menos que no mês anterior" in the same deeper green. */
+:root[data-theme="light"] .couple-foot .better {
+  color: #0b7a61;
+}

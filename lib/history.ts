@@ -20,6 +20,10 @@ export function settingsOf(state: State) {
     personalSchedule: _personalSchedule,
     savedFilters: _savedFilters,
     forecastAssumptions: _forecastAssumptions,
+    // Each member edits only their own key: undoing someone else's change
+    // must not bring an old key back, and a guest never sees them.
+    pixKeys: _pixKeys,
+    coupleNames: _coupleNames,
     ...settings
   } = state;
   return settings;

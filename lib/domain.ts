@@ -114,6 +114,10 @@ export type State = {
   savedFilters?: import("./transaction-filters").SavedFilter[];
   // Also private: forecast assumptions the viewer switched off.
   forecastAssumptions?: import("./month-end").ForecastAssumptions;
+  // Household setting: each member's Pix key, seen by both (never by a guest).
+  pixKeys?: import("./pix").PixKeyEntry[];
+  // Local space only (no accounts): the two names typed once in this browser.
+  coupleNames?: [string, string];
 };
 export const categories: Category[] = [
   { id: "home", name: "Moradia", color: "#7c91ff" },

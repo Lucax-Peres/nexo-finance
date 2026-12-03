@@ -1394,7 +1394,7 @@ export default function CalendarTools({
                   <KindIcon kind="warranty" />
                   <div className="calendar-entry-main">
                     <strong>Garantia: {w.name}</strong>
-                    <small>Termina neste dia · veja em Compras do casal</small>
+                    <small>Termina neste dia · veja em Planos de compra</small>
                   </div>
                 </li>
               ))}

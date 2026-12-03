@@ -215,7 +215,7 @@ const nav = [
   { id: "budgets", label: "Orçamento pessoal", icon: PiggyBank, group: "Planejamento" },
   { id: "invest", label: "Investimentos", icon: Landmark, group: "Planejamento" },
   { id: "couple", label: "Acerto do casal", icon: HeartHandshake, group: "Casal" },
-  { id: "purchases", label: "Compras do casal", icon: ShoppingBag, group: "Casal" },
+  { id: "purchases", label: "Planos de compra", icon: ShoppingBag, group: "Casal" },
   { id: "categories", label: "Categorias e regras", icon: Tags, group: "Ajustes" },
   { id: "workspace", label: "Ferramentas", icon: ChartNoAxesCombined, group: "Ajustes" },
 ];
@@ -3070,6 +3070,7 @@ export default function FinanceApp({
                 month={month}
                 today={currentDate()}
                 busy={busy}
+                privateMode={mode === "private"}
                 mutate={mutate}
                 notify={setToast}
               />
@@ -4551,6 +4552,8 @@ export default function FinanceApp({
                     page: "workspace",
                     action: "navigate",
                   },
+                  { label: "Acerto do casal", page: "couple", action: "navigate" },
+                  { label: "Planos de compra", page: "purchases", action: "navigate" },
                   {
                     label: "Ajuda e documentação",
                     page: "help",

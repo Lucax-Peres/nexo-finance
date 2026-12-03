@@ -955,7 +955,7 @@ test("API: autenticação, privacidade, persistência, deduplicação e logout r
     data: { action: "personalSchedule", schedule: { payments: [], inflows: [] } },
   });
 
-  // Compras do casal: comprar lança a despesa compartilhada e guarda o bem.
+  // Planos de compra: comprar lança a despesa compartilhada e guarda o bem.
   const currentPlanning = (await (await a.get("/api/finance")).json())
     .planning ?? { incomes: [0, 0], goals: [], bills: [], cards: [], payments: [] };
   const withPurchase = {
@@ -1484,4 +1484,64 @@ test("API: etiquetas, observação, subcategorias e filtros salvos (só de quem 
   await post(a, { action: "categoryParent", id: deliveryId, parent: null });
   await post(a, { action: "savedFilters", filters: [] });
   await post(a, { action: "forecastAssumptions", assumptions: { off: [] } });
+});
+
+test("API: cada um salva só a própria chave Pix; o casal vê as duas, o convidado nenhuma", async () => {
+  const client = (ip: string) =>
+    requestFactory.newContext({
+      baseURL: origin,
+      extraHTTPHeaders: { Origin: origin, "x-forwarded-for": ip },
+    });
+  const a = await client("203.0.113.91"),
+    b = await client("203.0.113.92"),
+    guest = await client("203.0.113.93");
+  for (const [c, email] of [
+    [a, "test-a@example.test"],
+    [b, "test-b@example.test"],
+    [guest, "test-c@example.test"],
+  ] as const)
+    expect(
+      (
+        await c.post("/api/auth/sign-in/email", {
+          data: { email, password: "TestOnly-Long-Password-2026" },
+        })
+      ).status(),
+    ).toBe(200);
+  type Snapshot = {
+    pixKeys?: { slot: number; key: string; city?: string }[];
+    planning?: Record<string, unknown>;
+  };
+  const read = async (c: typeof a) => (await (await c.get("/api/finance")).json()) as Snapshot;
+  const post = (c: typeof a, data: Record<string, unknown>) => c.post("/api/finance", { data });
+  // Only valid keys, already normalized, are accepted.
+  expect((await post(a, { action: "pixKey", pix: { key: "529.982.247-25" } })).status()).toBe(400);
+  expect((await post(a, { action: "pixKey", pix: { key: "52998224726" } })).status()).toBe(400);
+  expect((await post(a, { action: "pixKey", pix: { key: "65999998888" } })).status()).toBe(400);
+  let res = await post(a, { action: "pixKey", pix: { key: "52998224725", city: "Cuiabá" } });
+  expect(res.status(), await res.text()).toBe(200);
+  res = await post(b, { action: "pixKey", pix: { key: "+5565999998888" } });
+  expect(res.status(), await res.text()).toBe(200);
+  // A household setting: both members see both keys, each under its owner's slot.
+  const both = [
+    { slot: 1, key: "52998224725", city: "Cuiabá" },
+    { slot: 2, key: "+5565999998888" },
+  ];
+  expect((await read(a)).pixKeys).toEqual(both);
+  expect((await read(b)).pixKeys).toEqual(both);
+  // The invited guest neither sees nor sets them; their saves keep the keys.
+  const asGuest = await read(guest);
+  expect(asGuest.pixKeys).toBeUndefined();
+  expect(JSON.stringify(asGuest)).not.toContain("52998224725");
+  expect((await post(guest, { action: "pixKey", pix: { key: "ana@example.com" } })).status()).toBe(403);
+  const planning = asGuest.planning ?? { incomes: [0, 0], goals: [], bills: [], cards: [], payments: [] };
+  res = await post(guest, { action: "planning", planning });
+  expect(res.status(), await res.text()).toBe(200);
+  expect(JSON.stringify(await res.json())).not.toContain("+5565999998888");
+  expect((await read(a)).pixKeys).toEqual(both);
+  // Removing touches only the viewer's own key.
+  expect((await post(b, { action: "pixKey", pix: null })).status()).toBe(200);
+  expect((await read(a)).pixKeys).toEqual([both[0]]);
+  expect((await post(a, { action: "pixKey", pix: null })).status()).toBe(200);
+  expect((await read(b)).pixKeys).toBeUndefined();
+  for (const c of [a, b, guest]) await c.dispose();
 });
