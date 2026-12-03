@@ -1,4 +1,4 @@
-# Organização do Oikonomos
+# Organização do Oika
 
 | Pasta | Responsabilidade |
 | --- | --- |

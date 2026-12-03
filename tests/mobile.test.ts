@@ -88,7 +88,7 @@ test("resumo do domingo: últimos 7 dias e o que vence nos próximos 7", () => {
     tx({ date: "2026-11-29", amount: -99999 }),
   ];
   const { title, body } = weeklySummary(s, "2026-12-06");
-  assert.equal(title, "Oikonomos · Sua semana");
+  assert.equal(title, "Oika · Sua semana");
   assert.match(body, /saíram R\$\s642,50 e entraram R\$\s350,00/);
   assert.match(body, /1 conta \(R\$\s1\.520,00\), a primeira IPVA em 09\/12/);
   const empty = weeklySummary({ ...emptyState(), planning: emptyPlanning() }, "2026-12-06");

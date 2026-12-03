@@ -61,7 +61,7 @@ export default function CalendarFeed() {
         <div>
           <h2 id="calendar-feed-title">Ver no Google Agenda ou no iPhone</h2>
           <p className="muted">
-            Assine o calendário do Oikonomos e veja na agenda do celular os
+            Assine o calendário do Oika e veja na agenda do celular os
             vencimentos, as entradas previstas e o que já foi lançado, mesmo
             com o app fechado.
           </p>

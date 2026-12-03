@@ -19,7 +19,7 @@ type Step = "login" | "totp" | "backup" | "request" | "reset";
 
 const googleMessage = (error: string) =>
   error === "signup_disabled" || error === "account_not_linked"
-    ? "Esta conta Google não tem acesso à casa. Use o Gmail cadastrado no Oikonomos ou entre com e-mail e senha."
+    ? "Esta conta Google não tem acesso à casa. Use o Gmail cadastrado no Oika ou entre com e-mail e senha."
     : "Não foi possível entrar com o Google. Tente novamente ou use e-mail e senha.";
 
 const titles: Record<Step, string> = {

@@ -1,6 +1,6 @@
-# Oikonomos
+# Oika
 
-> Antes chamado NEXO Finance. O nome vem do grego *oikonomos*, “quem administra a casa”, origem da palavra “economia”. Nomes internos (chaves do navegador, variáveis `NEXO_*`, formato dos backups) continuam iguais para não perder dados.
+> Antes chamado NEXO Finance (e, por pouco tempo, Oikonomos). “Oika” vem do grego *oikos*, a casa, raiz da palavra “economia”. Nomes internos (chaves do navegador, variáveis `NEXO_*`, formato dos backups) continuam iguais para não perder dados.
 
 Aplicativo privado para dois participantes do acerto e um acesso convidado por casa. Next.js, TypeScript, Tailwind/Radix, Recharts e Better Auth; PostgreSQL na hospedagem e SQLite para uso/testes locais. Nenhuma conta bancária ou integração Open Finance conectada.
 
@@ -32,7 +32,7 @@ Ative o autenticador em Configurações, guarde os códigos de recuperação e c
 
 Opcional. O botão "Entrar com Google" só aparece quando `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` estão configurados. O Google nunca cria contas: ele só dá acesso a um membro que já existe, quando o Google confirma que o Gmail é o mesmo e-mail cadastrado. No primeiro uso, a conta Google fica vinculada a esse membro. Contas Google desconhecidas e e-mails não verificados pelo Google são recusados.
 
-O código do autenticador do Oikonomos é pedido no login com senha. No login pelo Google, a proteção é a da conta Google, então mantenha a verificação em duas etapas ativa no Google.
+O código do autenticador do Oika é pedido no login com senha. No login pelo Google, a proteção é a da conta Google, então mantenha a verificação em duas etapas ativa no Google.
 
 Para configurar:
 

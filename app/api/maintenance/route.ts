@@ -112,7 +112,7 @@ export async function GET(request: Request) {
               user.email,
               message.title,
               message.body +
-                "\n\nAbra o Oikonomos para revisar. Estes avisos não realizam pagamentos.",
+                "\n\nAbra o Oika para revisar. Estes avisos não realizam pagamentos.",
             ),
           )
         )
@@ -130,8 +130,8 @@ export async function GET(request: Request) {
           await job(`closing:${month}:${member.user_id}`, () =>
             sendDigest(
               user.email,
-              `Oikonomos · Fechamento ${month}`,
-              `Resumo dos seus lançamentos visíveis.\nReceitas: ${money(report.current.income)}\nDespesas: ${money(report.current.expenses)}\nResultado: ${money(report.current.balance)}\nLançamentos em Outros para revisar: ${report.unclassified}\n\nAbra o Oikonomos para comparar categorias e acompanhar metas.`,
+              `Oika · Fechamento ${month}`,
+              `Resumo dos seus lançamentos visíveis.\nReceitas: ${money(report.current.income)}\nDespesas: ${money(report.current.expenses)}\nResultado: ${money(report.current.balance)}\nLançamentos em Outros para revisar: ${report.unclassified}\n\nAbra o Oika para comparar categorias e acompanhar metas.`,
             ),
           )
         )

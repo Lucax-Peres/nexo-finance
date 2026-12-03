@@ -549,7 +549,7 @@ export default function CalendarTools({
     onDragStart: (ev: ReactDragEvent) => {
       ev.stopPropagation();
       ev.dataTransfer.effectAllowed = "move";
-      ev.dataTransfer.setData("application/x-oikonomos-move", key);
+      ev.dataTransfer.setData("application/x-oika-move", key);
       ev.dataTransfer.setData("text/plain", label);
       setDragging(key);
     },
@@ -572,7 +572,7 @@ export default function CalendarTools({
     onDrop: (ev: ReactDragEvent) => {
       ev.preventDefault();
       const key =
-        ev.dataTransfer.getData("application/x-oikonomos-move") || dragging;
+        ev.dataTransfer.getData("application/x-oika-move") || dragging;
       setDragging(null);
       setDropDay(null);
       if (key) void dropOn(key, date);

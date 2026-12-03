@@ -8,11 +8,11 @@ export const exportHeaders = [
   "Conta",
   "ID",
   "Saldo",
-  "Tipo Oikonomos",
-  "Cartão Oikonomos",
-  "Parcela Oikonomos",
-  "Parcelas Oikonomos",
-  "Ciclo Oikonomos",
+  "Tipo Oika",
+  "Cartão Oika",
+  "Parcela Oika",
+  "Parcelas Oika",
+  "Ciclo Oika",
 ];
 export function exportRows(
   transactions: Transaction[],

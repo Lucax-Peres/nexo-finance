@@ -148,7 +148,7 @@ export default function AppGuard({
       {update && !later && !locked && (
         <div className="app-update" role="status">
           <RefreshCw size={16} aria-hidden="true" />
-          <span>Nova versão do Oikonomos disponível.</span>
+          <span>Nova versão do Oika disponível.</span>
           <button type="button" onClick={() => window.location.reload()}>
             Atualizar
           </button>
@@ -179,7 +179,7 @@ export default function AppGuard({
           {locked && (
             <>
               <LockKeyhole size={20} aria-hidden="true" />
-              <h2 id="app-lock-title">Oikonomos bloqueado</h2>
+              <h2 id="app-lock-title">Oika bloqueado</h2>
               <p>Seus valores ficam escondidos até você confirmar que é você.</p>
               <Button disabled={unlocking} onClick={unlock} autoFocus>
                 <Fingerprint size={17} />

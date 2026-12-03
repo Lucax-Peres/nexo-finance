@@ -76,7 +76,7 @@ export async function sendPasswordLink(email: string, url: string) {
   await mailTransport(config).sendMail({
     from: config.from,
     to: email,
-    subject: "Oikonomos · Definir nova senha",
+    subject: "Oika · Definir nova senha",
     text: `Use este link privado para definir sua senha: ${url}\nSe você não solicitou, ignore esta mensagem.`,
   });
 }

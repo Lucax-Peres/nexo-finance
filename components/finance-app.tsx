@@ -1786,7 +1786,7 @@ export default function FinanceApp({
       new Blob([toCSV(filtered, state.categories)], {
         type: "text/csv;charset=utf-8",
       }),
-      `oikonomos-${mode}-${month}.csv`,
+      `oika-${mode}-${month}.csv`,
     );
     setToast(
       `CSV exportado com ${filtered.length} ${filtered.length === 1 ? "lançamento" : "lançamentos"}.`,
@@ -1807,7 +1807,7 @@ export default function FinanceApp({
         new Blob([new Uint8Array(buffer)], {
           type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         }),
-        template ? "modelo-oikonomos.xlsx" : `oikonomos-${mode}-${month}.xlsx`,
+        template ? "modelo-oika.xlsx" : `oika-${mode}-${month}.xlsx`,
       );
       setToast(
         template
@@ -2366,7 +2366,7 @@ export default function FinanceApp({
             e.preventDefault();
             go("overview");
           }}
-          aria-label="Oikonomos: início"
+          aria-label="Oika: início"
         >
           <BrandMark className="brand-mark" size={34} />
           <span className="brand-name">
@@ -3622,7 +3622,7 @@ export default function FinanceApp({
                     </summary>
                     <div>
                       <p>
-                        CSV e XLSX: o Oikonomos localiza Data, Descrição e Valor,
+                        CSV e XLSX: o Oika localiza Data, Descrição e Valor,
                         mesmo após os dados da conta. Use valores negativos para
                         despesas. ID é opcional. Datas em DD/MM/AAAA ou
                         AAAA-MM-DD. A primeira aba do XLSX será usada.
@@ -3652,7 +3652,7 @@ export default function FinanceApp({
                       <div>
                         <h2>Quais são as colunas do seu arquivo?</h2>
                         <p>
-                          {pendingSheet.name} · Indique os campos para o Oikonomos
+                          {pendingSheet.name} · Indique os campos para o Oika
                           ler os lançamentos.
                         </p>
                       </div>
@@ -3749,7 +3749,7 @@ export default function FinanceApp({
                       </Button>
                     </div>
                     <p className="preview-note">
-                      O Oikonomos localiza a tabela automaticamente, mesmo após os
+                      O Oika localiza a tabela automaticamente, mesmo após os
                       dados da conta. Saldo não é uma entrada ou despesa. A
                       prévia abaixo ainda não foi salva.
                     </p>

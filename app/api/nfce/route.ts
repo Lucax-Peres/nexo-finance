@@ -12,7 +12,7 @@ async function fetchPage(start: URL) {
     const response = await fetch(url, {
       redirect: "manual",
       signal: AbortSignal.timeout(8000),
-      headers: { "User-Agent": "Mozilla/5.0 (Oikonomos)", Accept: "text/html" },
+      headers: { "User-Agent": "Mozilla/5.0 (Oika)", Accept: "text/html" },
     });
     if (response.status >= 300 && response.status < 400) {
       const next = nfceUrl(new URL(response.headers.get("location") ?? "", url).href);
