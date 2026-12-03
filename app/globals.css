@@ -12349,232 +12349,6 @@ html[data-month-step="prev"]::view-transition-new(page-content) {
   margin-left: auto;
 }
 
-/* ===== Calendário: linhas compactas ===== */
-.cal-agenda {
-  gap: 6px;
-}
-.cal-agenda-day {
-  display: block;
-  padding: 4px 0 10px;
-  border-radius: 12px;
-  transition: background-color 0.15s;
-}
-.cal-agenda-day::before {
-  display: none;
-}
-.cal-agenda-day + .cal-agenda-day {
-  border-top: 1px solid var(--hairline, #1c293b);
-  padding-top: 10px;
-}
-.cal-agenda-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  width: 100%;
-  padding: 4px 10px 6px;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.cal-agenda-head:focus-visible {
-  outline: 2px solid var(--cyan);
-  outline-offset: -2px;
-  border-radius: 8px;
-}
-.cal-agenda-when {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 7px;
-  color: #8fa2bb;
-  font-size: 12px;
-}
-.cal-agenda-when strong {
-  color: #eaf0fa;
-  font-size: 15px;
-  font-variant-numeric: tabular-nums;
-}
-.cal-agenda-when em {
-  padding: 0 7px;
-  border-radius: 99px;
-  background: rgb(49 215 203 / 0.15);
-  color: #8ff0e6;
-  font-size: 10.5px;
-  font-style: normal;
-  font-weight: 600;
-  text-transform: none;
-  line-height: 18px;
-}
-.cal-agenda-day.past .cal-agenda-when {
-  opacity: 0.6;
-}
-.cal-agenda-sum {
-  display: inline-flex;
-  gap: 10px;
-  color: #6e829f;
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.cal-agenda-sum .out {
-  color: #c3d0df;
-}
-.cal-agenda-sum .in {
-  color: #6fe0bd;
-}
-.cal-lines {
-  display: grid;
-  gap: 1px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.cal-line {
-  --dot: var(--cal-payment, #31d7cb);
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  padding-right: 10px;
-  border-radius: 9px;
-  background: transparent;
-  transition:
-    background-color 0.15s,
-    opacity 0.15s;
-  -webkit-touch-callout: none;
-  user-select: none;
-}
-.cal-line.bill {
-  --dot: var(--cal-bill, #a69aef);
-}
-.cal-line.card {
-  --dot: var(--cal-card, #f8b86c);
-}
-.cal-line.inflow {
-  --dot: var(--cal-inflow, #47d9a3);
-}
-.cal-line.launched {
-  --dot: var(--cal-launched, #8aa0bd);
-}
-.cal-line.warranty {
-  --dot: var(--cal-warranty, #f5d76e);
-}
-.cal-line:hover {
-  background: rgb(255 255 255 / 0.03);
-}
-.cal-line[draggable="true"] {
-  cursor: grab;
-}
-.cal-line.is-dragging,
-.calendar-chip.is-dragging {
-  opacity: 0.4;
-}
-.cal-line.paid .cal-line-name,
-.cal-line.paid .cal-line-amount {
-  color: #6e829f;
-}
-.cal-line.paid .cal-line-name {
-  text-decoration: line-through;
-  text-decoration-color: rgb(255 255 255 / 0.2);
-}
-.cal-line-main {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  min-height: 40px;
-  padding: 0 0 0 10px;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: inherit;
-}
-.cal-line-main:focus-visible {
-  outline: 2px solid var(--cyan);
-  outline-offset: -2px;
-  border-radius: 9px;
-}
-.cal-line-dot {
-  flex: 0 0 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--dot);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dot) 18%, transparent);
-}
-.cal-line-name {
-  overflow: hidden;
-  color: #dbe5f1;
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.cal-line-name .calendar-mine {
-  margin-left: 6px;
-}
-.cal-line-status {
-  flex-shrink: 0;
-  padding: 0 7px;
-  border-radius: 99px;
-  background: rgb(255 255 255 / 0.05);
-  color: #9fb0c6;
-  font-size: 10.5px;
-  font-weight: 600;
-  line-height: 18px;
-}
-.cal-line-status.overdue {
-  background: rgb(244 123 145 / 0.15);
-  color: #ff9fb0;
-}
-.cal-line-status.today {
-  background: rgb(248 184 108 / 0.15);
-  color: #ffc98a;
-}
-.cal-line-status.paid {
-  background: rgb(71 217 163 / 0.12);
-  color: #6fe0bd;
-}
-.cal-line-amount {
-  flex-shrink: 0;
-  margin-left: auto;
-  color: #eaf0fa;
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.cal-line-amount.in {
-  color: #6fe0bd;
-}
-.cal-line-date {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  flex: 0 0 30px;
-  line-height: 1.05;
-}
-.cal-line-date strong {
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-.cal-line-date small {
-  color: #6e829f;
-  font-size: 9.5px;
-  text-transform: uppercase;
-}
-.cal-line-date.today strong {
-  color: var(--cyan);
-}
-.calendar-weeks .cal-lines {
-  margin-top: 8px;
-}
-
 /* Arrastar para outro dia */
 .calendar-chip.draggable {
   cursor: grab;
@@ -13116,4 +12890,87 @@ details.pb-categories[open] > summary::after {
 .auth-logo {
   font-size: 19px;
   font-weight: 750;
+}
+
+/* Visão geral: cinco números (saldo, receitas, despesas, a pagar, a receber) */
+.stats-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.stats-grid .stat-value {
+  font-size: clamp(21px, 2vw, 29px);
+}
+.stat-card {
+  position: relative;
+}
+.stat-card > .stat-link {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+}
+.stat-link:hover {
+  background: rgb(255 255 255 / 0.025);
+}
+.stat-link:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: -2px;
+}
+.stat-icon.amber {
+  background: #3d2e1c66;
+  color: #f8b86c;
+}
+.stat-icon.blue {
+  background: #1c2c4766;
+  color: #8fb2f5;
+}
+.stat-tiny-dot.amber {
+  background: #f8b86c;
+}
+.stat-tiny-dot.blue {
+  background: #8fb2f5;
+}
+@media (max-width: 1240px) {
+  .stats-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .stats-grid > :nth-child(-n + 3) {
+    grid-column: span 2;
+  }
+  .stats-grid > :nth-child(n + 4) {
+    grid-column: span 3;
+  }
+  .stats-grid .stat-value {
+    font-size: clamp(22px, 2.6vw, 29px);
+  }
+}
+@media (max-width: 760px) {
+  .stats-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .stats-grid > :first-child {
+    grid-column: 1 / -1;
+  }
+  .stats-grid > :nth-child(n + 2) {
+    grid-column: auto;
+  }
+  .stats-grid .stat-value {
+    font-size: 22px;
+  }
+}
+
+/* Agenda em cartões: arrastáveis no computador */
+.calendar-entry.is-dragging {
+  opacity: 0.4;
+}
+@media (hover: hover) {
+  .calendar-entry.movable,
+  .calendar-entry.movable .calendar-jump {
+    cursor: grab;
+  }
+}
+.calendar-entry.movable {
+  -webkit-touch-callout: none;
 }

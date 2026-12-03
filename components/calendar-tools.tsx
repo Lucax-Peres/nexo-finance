@@ -692,10 +692,9 @@ export default function CalendarTools({
   const payable = (e: CalendarEntry) =>
     e.kind !== "card" && e.status !== "paid";
   /**
-   * A scheduled item as one thin line: a dot with the item's colour, the name
-   * and the amount. The status only shows when it matters (late, due today,
-   * paid). Tapping opens the day; it can be dragged (computer), held to change
-   * the date or swiped right to pay (phone).
+   * A scheduled item as a card that jumps to its day. It can be dragged to
+   * another day (computer), held to change the date or swiped right to pay
+   * (phone).
    */
   const entryRow = (e: CalendarEntry, dated: boolean, reveal: boolean) => {
     const key = entryKey(e);
@@ -703,9 +702,10 @@ export default function CalendarTools({
       <li
         key={e.id}
         className={[
-          "cal-line",
+          "calendar-entry",
           e.kind,
           e.status,
+          key && "movable",
           dragging === key && "is-dragging",
         ]
           .filter(Boolean)
@@ -724,7 +724,7 @@ export default function CalendarTools({
       >
         <button
           type="button"
-          className="cal-line-main"
+          className="calendar-jump"
           onClick={() => {
             if (pressedOpen.current) {
               pressedOpen.current = false;
@@ -733,67 +733,53 @@ export default function CalendarTools({
             pickDay(e.date, reveal);
           }}
         >
-          {dated && (
-            <span className={e.date === today ? "cal-line-date today" : "cal-line-date"}>
-              <strong>{Number(e.date.slice(8))}</strong>
-              <small>{weekdayOf(e.date)}</small>
-            </span>
+          {dated ? (
+            <DateBadge date={e.date} today={e.date === today} />
+          ) : (
+            <KindIcon kind={e.kind} />
           )}
-          <i className="cal-line-dot" aria-hidden="true" />
-          <span className="cal-line-name">
-            {e.name}
-            {e.personal && <em className="calendar-mine">Pessoal</em>}
+          <span className="calendar-jump-text">
+            <strong>
+              {e.name}
+              {e.personal && <em className="calendar-mine">Pessoal</em>}
+            </strong>
+            <small>
+              <StatusPill entry={e} />
+              {kindLabel[e.kind]}
+            </small>
           </span>
-          {e.status !== "upcoming" && (
-            <span
-              className={`cal-line-status ${e.status}${e.kind === "inflow" ? " in" : ""}`}
-            >
-              {statusText(e)}
-            </span>
-          )}
-          <span className="sr-only"> · {kindLabel[e.kind]}</span>
         </button>
-        <span className={`cal-line-amount${e.kind === "inflow" ? " in" : ""}`}>
-          {signed(e)}
-        </span>
+        <span className="calendar-amount">{signed(e)}</span>
       </li>
     );
   };
 
-  /** A day's launched transactions, summed into one line. */
+  /** A day's launched transactions, summed into one row. */
   const launchedRow = (date: string) => {
     const rows = launchedOn(date),
       net = netOf(rows);
     return (
-      <li key={`launched-${date}`} className="cal-line launched">
+      <li key={`launched-${date}`} className="calendar-entry launched">
         <button
           type="button"
-          className="cal-line-main"
+          className="calendar-jump"
           onClick={() => pickDay(date, true)}
         >
-          <span className={date === today ? "cal-line-date today" : "cal-line-date"}>
-            <strong>{Number(date.slice(8))}</strong>
-            <small>{weekdayOf(date)}</small>
+          <DateBadge date={date} today={date === today} />
+          <span className="calendar-jump-text">
+            <strong>
+              {rows.length === 1
+                ? rows[0].description
+                : launchedCount(rows.length)}
+            </strong>
+            <small>Lançado</small>
           </span>
-          <i className="cal-line-dot" aria-hidden="true" />
-          <span className="cal-line-name">
-            {rows.length === 1 ? rows[0].description : launchedCount(rows.length)}
-          </span>
-          <span className="cal-line-status launched">Lançado</span>
         </button>
-        <span className={`cal-line-amount ${net > 0 ? "in" : ""}`}>
+        <span className={`calendar-amount ${net > 0 ? "in" : ""}`}>
           {signedNet(net)}
         </span>
       </li>
     );
-  };
-  /** What the day still has to pay and to receive. */
-  const dayTotals = (items: readonly CalendarEntry[]) => {
-    const open = items.filter((e) => e.status !== "paid");
-    return {
-      out: open.filter((e) => e.kind !== "inflow").reduce((s, e) => s + e.amount, 0),
-      in: open.filter((e) => e.kind === "inflow").reduce((s, e) => s + e.amount, 0),
-    };
   };
 
   // "Exibir": launched entries, the heat map and the legend, in one place.
@@ -1041,7 +1027,7 @@ export default function CalendarTools({
               {(items.length > 0 ||
                 weekLaunched.length > 0 ||
                 weekWarranties.length > 0) && (
-                <ul className="cal-lines">
+                <ul className="calendar-list">
                   {week.map((date) => (
                     <Fragment key={date}>
                       {entries
@@ -1050,21 +1036,20 @@ export default function CalendarTools({
                       {weekWarranties
                         .filter((w) => w.date === date)
                         .map((w) => (
-                          <li key={w.id} className="cal-line warranty">
+                          <li key={w.id} className="calendar-entry warranty">
                             <button
                               type="button"
-                              className="cal-line-main"
+                              className="calendar-jump"
                               onClick={() => pickDay(w.date, true)}
                             >
-                              <span className="cal-line-date">
-                                <strong>{Number(w.date.slice(8))}</strong>
-                                <small>{weekdayOf(w.date)}</small>
+                              <DateBadge
+                                date={w.date}
+                                today={w.date === today}
+                              />
+                              <span className="calendar-jump-text">
+                                <strong>Garantia: {w.name}</strong>
+                                <small>Termina neste dia</small>
                               </span>
-                              <i className="cal-line-dot" aria-hidden="true" />
-                              <span className="cal-line-name">
-                                Garantia: {w.name}
-                              </span>
-                              <span className="cal-line-status">Termina</span>
                             </button>
                           </li>
                         ))}
@@ -1213,6 +1198,50 @@ export default function CalendarTools({
             <p className="cal-drag-hint">
               Arraste um item para outro dia para mudar a data.
             </p>
+          </section>
+          <section className="panel calendar-month-list">
+            <header className="cal-panel-head">
+              <h2>Agenda do mês</h2>
+              <span>{monthTitle(month)}</span>
+            </header>
+            {agenda.length ? (
+              <ol className="cal-agenda">
+                {agenda.map(([date, items]) => (
+                  <li
+                    key={date}
+                    className={[
+                      "cal-agenda-day",
+                      date === today && "today",
+                      date < today && "past",
+                      dropDay === date && "drop-target",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    {...dropProps(date)}
+                  >
+                    <button
+                      type="button"
+                      className="cal-agenda-date"
+                      aria-label={`Ver ${longDate(date)}`}
+                      onClick={() => pickDay(date)}
+                    >
+                      <DateBadge date={date} today={date === today} />
+                    </button>
+                    <ul className="calendar-list">
+                      {items.map((e) => entryRow(e, false, false))}
+                    </ul>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <div className="cal-empty">
+                <CalendarCheck2 size={20} aria-hidden="true" />
+                <p>
+                  Nada marcado neste mês. Escolha um dia no calendário para
+                  agendar.
+                </p>
+              </div>
+            )}
           </section>
         </div>
         <div className="cal-aside">
@@ -1539,67 +1568,6 @@ export default function CalendarTools({
           </form>
           )}
         </section>
-          <section className="panel calendar-month-list">
-            <header className="cal-panel-head">
-              <h2>Agenda do mês</h2>
-            </header>
-            {agenda.length ? (
-              <ol className="cal-agenda">
-                {agenda.map(([date, items]) => {
-                  const sum = dayTotals(items);
-                  return (
-                    <li
-                      key={date}
-                      className={[
-                        "cal-agenda-day",
-                        date === today && "today",
-                        date < today && "past",
-                        dropDay === date && "drop-target",
-                      ]
-                        .filter(Boolean)
-                        .join(" ")}
-                      {...dropProps(date)}
-                    >
-                      <button
-                        type="button"
-                        className="cal-agenda-head"
-                        aria-label={`Ver ${longDate(date)}`}
-                        onClick={() => pickDay(date)}
-                      >
-                        <span className="cal-agenda-when">
-                          <strong>{Number(date.slice(8))}</strong>
-                          {weekdayLong(date)}
-                          {date === today && <em>hoje</em>}
-                        </span>
-                        {items.length > 1 && (
-                        <span className="cal-agenda-sum">
-                          {sum.out > 0 && (
-                            <span className="out">{money(sum.out)}</span>
-                          )}
-                          {sum.in > 0 && (
-                            <span className="in">+{money(sum.in)}</span>
-                          )}
-                          {!sum.out && !sum.in && <span>Tudo em dia</span>}
-                        </span>
-                        )}
-                      </button>
-                      <ul className="cal-lines">
-                        {items.map((e) => entryRow(e, false, false))}
-                      </ul>
-                    </li>
-                  );
-                })}
-              </ol>
-            ) : (
-              <div className="cal-empty">
-                <CalendarCheck2 size={20} aria-hidden="true" />
-                <p>
-                  Nada marcado neste mês. Escolha um dia no calendário para
-                  agendar.
-                </p>
-              </div>
-            )}
-          </section>
         </div>
       </div>
       {privateMode && <CalendarFeed />}
