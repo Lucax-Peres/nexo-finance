@@ -18,6 +18,7 @@ export function settingsOf(state: State) {
     // Private to its owner; household history entries are visible to both members.
     personalBudget: _personalBudget,
     personalSchedule: _personalSchedule,
+    savedFilters: _savedFilters,
     ...settings
   } = state;
   return settings;

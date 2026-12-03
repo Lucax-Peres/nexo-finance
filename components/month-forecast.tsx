@@ -6,6 +6,8 @@ import type { State, Transaction } from "@/lib/domain";
 import { monthEndForecast } from "@/lib/month-end";
 import { parseReais } from "@/lib/transaction-filters";
 import { brl } from "@/lib/money";
+import { monthTimeline } from "@/lib/reports";
+import MonthTimeline from "./month-timeline";
 
 // Hidden as "R$ •••" in discreet mode.
 const money = (n: number) => brl(n || 0);
@@ -197,6 +199,7 @@ export default function MonthForecast({
           <CalendarDays size={14} /> Ver contas no Calendário
         </button>
       </div>
+      <MonthTimeline timeline={monthTimeline(state, rows, month, today)} />
     </section>
   );
 }

@@ -4,6 +4,8 @@ export const categorySchema = z.object({
   id: z.string().min(1).max(80),
   name: z.string().trim().min(1).max(50),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  // A subcategory names the category it belongs to (one level only).
+  parent: z.string().max(80).optional(),
 });
 export const dateSchema = z
   .string()
@@ -12,6 +14,29 @@ export const dateSchema = z
     const d = new Date(v + "T12:00:00Z");
     return !isNaN(+d) && d.toISOString().slice(0, 10) === v;
   }, "Data inválida");
+/** A tag as stored: lowercase, no "#", words joined by "-". */
+export const tagSchema = z
+  .string()
+  .regex(/^[\p{L}\p{N}][\p{L}\p{N}_-]{0,29}$/u, "Etiqueta inválida");
+/**
+ * Tags typed by a person ("#Viagem Floripa, reforma") as stored tags
+ * (["viagem-floripa", "reforma"]): commas or "#" separate them.
+ */
+export function parseTags(text: string) {
+  const tags = text
+    .split(/[,#\n]/)
+    .map((t) =>
+      t
+        .trim()
+        .toLocaleLowerCase("pt-BR")
+        .replace(/\s+/g, "-")
+        .replace(/[^\p{L}\p{N}_-]/gu, "")
+        .replace(/^[-_]+/, "")
+        .slice(0, 30),
+    )
+    .filter(Boolean);
+  return [...new Set(tags)].slice(0, 8);
+}
 export const transactionSchema = z.object({
   id: z.string().max(100),
   date: dateSchema,
@@ -49,6 +74,9 @@ export const transactionSchema = z.object({
   // household members who can see this entry.
   receiptId: z.string().max(100).optional(),
   externalId: z.string().max(150).optional(),
+  // Free labels across categories ("viagem-floripa", "reforma") and a note.
+  tags: z.array(tagSchema).max(8).optional(),
+  note: z.string().trim().max(500).optional(),
   statementBalance: z
     .number()
     .int()
@@ -82,6 +110,8 @@ export type State = {
   personalBudget?: import("./personal-budget").PersonalBudget;
   // Also private to the viewer: payments and income they scheduled as personal.
   personalSchedule?: import("./planning").PersonalSchedule;
+  // Also private: searches the viewer saved in Transações.
+  savedFilters?: import("./transaction-filters").SavedFilter[];
 };
 export const categories: Category[] = [
   { id: "home", name: "Moradia", color: "#7c91ff" },

@@ -4,6 +4,8 @@ import {
   type Category,
   type Transaction,
 } from "./domain";
+import { inCategory } from "./categories";
+import { z } from "zod";
 
 /** How an entry affects the balance, as the "Tipo" filter shows it. */
 export type EntryType = "expense" | "income" | "transfer_out" | "internal";
@@ -34,6 +36,24 @@ export const emptyFilters: TxFilters = {
   from: "",
   to: "",
 };
+/** A search kept by the person to open again with one tap (private to them). */
+export const savedFilterSchema = z.object({
+  id: z.string().max(100),
+  name: z.string().trim().min(1).max(40),
+  filters: z.object({
+    query: z.string().max(100),
+    category: z.string().max(80),
+    type: z.enum(["all", "expense", "income", "transfer_out", "internal"]),
+    account: z.string().max(80),
+    min: z.string().max(20),
+    max: z.string().max(20),
+    from: z.string().max(10),
+    to: z.string().max(10),
+  }),
+});
+export type SavedFilter = z.infer<typeof savedFilterSchema>;
+export const savedFiltersSchema = z.array(savedFilterSchema).max(12);
+
 export const defaultSort: Sort = { key: "date", dir: "desc" };
 
 export const typeLabels: Record<TypeFilter, string> = {
@@ -116,8 +136,9 @@ const amountText = (cents: number) =>
 
 /**
  * Applies every filter. The search ignores accents and case and looks at the
- * description, the category name, the account and the amount ("200" finds
- * R$ 200,00 and R$ 1.200,00).
+ * description, the category name, the account, the tags, the note and the
+ * amount ("200" finds R$ 200,00 and R$ 1.200,00). "#viagem" searches the tags
+ * only. A category also brings its subcategories.
  */
 export function filterEntries(
   rows: Transaction[],
@@ -129,7 +150,10 @@ export function filterEntries(
     max = parseReais(filters.max),
     names = new Map(categories.map((c) => [c.id, normalize(c.name)]));
   return rows.filter((t) => {
-    if (filters.category !== "all" && t.category !== filters.category)
+    if (
+      filters.category !== "all" &&
+      !inCategory(t.category, filters.category, categories)
+    )
       return false;
     if (filters.type !== "all" && entryType(t) !== filters.type) return false;
     if (filters.account !== "all" && t.account !== filters.account)
@@ -140,7 +164,14 @@ export function filterEntries(
     if (filters.from && t.date < filters.from) return false;
     if (filters.to && t.date > filters.to) return false;
     if (!query) return true;
+    // "#viagem" looks only at the tags.
+    if (query.startsWith("#")) {
+      const tag = query.slice(1).replace(/\s+/g, "-");
+      return (t.tags ?? []).some((x) => normalize(x).startsWith(tag));
+    }
     return (
+      (t.tags ?? []).some((x) => normalize(x).includes(query)) ||
+      normalize(t.note ?? "").includes(query) ||
       normalize(t.description).includes(query) ||
       (names.get(t.category) ?? "").includes(query) ||
       normalize(t.account).includes(query) ||

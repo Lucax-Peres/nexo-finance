@@ -1,5 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
+import { categoryLabel, orderedCategories } from "@/lib/categories";
 import {
   CalendarClock,
   Check,
@@ -89,7 +90,9 @@ export default function RecurringPage({
   const items = recurringItems(planning, month, today),
     summary = recurringSummary(planning, month, today),
     suggestions = recurringSuggestions(state);
-  const categories = state.categories.filter((c) => c.id !== "income");
+  const categories = orderedCategories(state.categories)
+    .filter((c) => c.id !== "income")
+    .map((c) => ({ ...c, name: categoryLabel(c, state.categories) }));
   const [draft, setDraft] = useState<Draft>(blank("subscription")),
     [editing, setEditing] = useState<string | null>(null),
     [error, setError] = useState("");

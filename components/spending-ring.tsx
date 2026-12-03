@@ -14,16 +14,19 @@ const SIZE = 196,
 /**
  * Spending by category as a single ring: one arc per category, a small gap
  * between them, the total in the middle. Hovering (or focusing) a category,
- * here or in the legend, shows its share in the middle instead.
+ * here or in the legend, shows its share in the middle instead. Tapping one
+ * opens its entries (`onPick`).
  */
 export default function SpendingRing({
   slices,
   total,
   caption,
+  onPick,
 }: {
   slices: Slice[];
   total: number;
   caption: string;
+  onPick?: (id: string) => void;
 }) {
   const [active, setActive] = useState<string | null>(null);
   const sum = slices.reduce((s, c) => s + c.value, 0);
@@ -70,8 +73,9 @@ export default function SpendingRing({
               strokeWidth={active === a.id ? STROKE + 4 : STROKE}
               strokeDasharray={`${a.dash} ${CIRCUMFERENCE}`}
               strokeDashoffset={-a.offset}
-              style={{ animationDelay: `${i * 70}ms` }}
               onMouseEnter={() => setActive(a.id)}
+              onClick={() => onPick?.(a.id)}
+              style={{ animationDelay: `${i * 70}ms`, cursor: onPick ? "pointer" : undefined }}
             >
               <title>{`${a.name}: ${brl(a.value)} (${a.share}%)`}</title>
             </circle>
@@ -92,18 +96,29 @@ export default function SpendingRing({
               onMouseEnter={() => setActive(a.id)}
               onMouseLeave={() => setActive(null)}
             >
-              <i style={{ background: a.color }} />
-              <span>{a.name}</span>
-              <strong>{brl(a.value)}</strong>
-              <small>{a.share}%</small>
+              <button
+                type="button"
+                disabled={!onPick}
+                onClick={() => onPick?.(a.id)}
+                onFocus={() => setActive(a.id)}
+                onBlur={() => setActive(null)}
+                aria-label={`${a.name}: ${brl(a.value)}, ${a.share}%. Ver lançamentos`}
+              >
+                <i style={{ background: a.color }} />
+                <span>{a.name}</span>
+                <strong>{brl(a.value)}</strong>
+                <small>{a.share}%</small>
+              </button>
             </li>
           ))}
           {rest > 0 && (
             <li className="spend-ring-legend-rest">
-              <i />
-              <span>Demais categorias</span>
-              <strong>{brl(rest)}</strong>
-              <small>{Math.round((rest / sum) * 100)}%</small>
+              <span className="spend-ring-legend-row">
+                <i />
+                <span>Demais categorias</span>
+                <strong>{brl(rest)}</strong>
+                <small>{Math.round((rest / sum) * 100)}%</small>
+              </span>
             </li>
           )}
         </ul>
