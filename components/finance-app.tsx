@@ -74,6 +74,7 @@ import {
   ArrowUpDown,
   ChevronUp,
   BookOpen,
+  CalendarClock,
   CircleHelp,
   BarChart3,
   Bookmark,
@@ -188,6 +189,7 @@ import {
 } from "@/lib/categories";
 import { CategoryAverage, TagReport, YearPortrait } from "./reports";
 import { BRAND, BrandMark } from "./brand";
+import { monthDues } from "@/lib/dues";
 
 // Hidden as "R$ •••" in discreet mode.
 const money = (n: number) => brl(n || 0);
@@ -906,13 +908,17 @@ export default function FinanceApp({
     [visible],
   );
   const totals = summarize(happened);
-  const plannedRows = visible.filter((t) => isPlannedLaunch(t, currentDate())),
-    plannedOut = -plannedRows
-      .filter((t) => t.amount < 0)
-      .reduce((s, t) => s + t.amount, 0),
-    plannedIn = plannedRows
-      .filter((t) => t.amount > 0)
-      .reduce((s, t) => s + t.amount, 0);
+  // Still to pay and to receive this month: the Calendário's numbers.
+  const dues = useMemo(
+    () =>
+      monthDues(
+        state,
+        month,
+        currentDate(),
+        owner === "me" || owner === "shared" ? owner : "all",
+      ),
+    [state, month, owner],
+  );
   // Balance accumulated day by day in the month, for the line under "Saldo".
   const balanceTrend = useMemo(() => {
     const byDay = new Map<string, number>();
@@ -2706,11 +2712,7 @@ export default function FinanceApp({
                     value={totals.income}
                     format={money}
                     loading={!ready}
-                    hint={
-                      plannedIn
-                        ? `${happened.filter((t) => t.amount > 0).length} entradas · ${money(plannedIn)} a receber`
-                        : `${happened.filter((t) => t.amount > 0).length} entradas no período`
-                    }
+                    hint={`${happened.filter((t) => t.amount > 0).length} entradas no período`}
                     icon={<ArrowDownLeft size={18} />}
                     tone="green"
                   />
@@ -2719,13 +2721,41 @@ export default function FinanceApp({
                     value={totals.expenses}
                     format={money}
                     loading={!ready}
-                    hint={
-                      plannedOut
-                        ? `${happened.filter((t) => t.amount < 0).length} saídas · ${money(plannedOut)} a pagar`
-                        : `${happened.filter((t) => t.amount < 0).length} saídas no período`
-                    }
+                    hint={`${happened.filter((t) => t.amount < 0).length} saídas no período`}
                     icon={<ArrowUpRight size={18} />}
                     tone="rose"
+                  />
+                  <Stat
+                    label="A pagar no mês"
+                    value={dues.toPay}
+                    format={money}
+                    loading={!ready}
+                    hint={
+                      dues.overdue
+                        ? `${dues.overdue} ${dues.overdue === 1 ? "vencida" : "vencidas"} · ${dues.toPayCount} em aberto`
+                        : dues.toPayCount
+                          ? `${dues.toPayCount} em aberto · ${dues.paidShare}% pago`
+                          : dues.paidTotal
+                            ? "Todas as contas do mês pagas"
+                            : "Nada a pagar"
+                    }
+                    icon={<CalendarClock size={18} />}
+                    tone="amber"
+                    onOpen={() => go("calendar")}
+                  />
+                  <Stat
+                    label="A receber no mês"
+                    value={dues.toReceive}
+                    format={money}
+                    loading={!ready}
+                    hint={
+                      dues.toReceiveCount
+                        ? `${dues.toReceiveCount} ${dues.toReceiveCount === 1 ? "entrada prevista" : "entradas previstas"}`
+                        : "Nenhuma entrada prevista"
+                    }
+                    icon={<CheckCircle2 size={18} />}
+                    tone="blue"
+                    onOpen={() => go("calendar")}
                   />
                 </section>
                 {ready && (
@@ -5127,6 +5157,7 @@ function Stat({
   tone = "cyan",
   loading = false,
   trend,
+  onOpen,
 }: {
   label: string;
   value: number;
@@ -5138,6 +5169,8 @@ function Stat({
   tone?: string;
   /** Running values drawn under the number (the month's balance by day). */
   trend?: number[];
+  /** Makes the whole card open a page (the Calendário, for what is due). */
+  onOpen?: () => void;
 }) {
   const shown = useCountUp(value);
   return (
@@ -5160,6 +5193,14 @@ function Stat({
         {hint}
       </span>
       {trend && <BalanceTrend points={trend} />}
+      {onOpen && (
+        <button
+          type="button"
+          className="stat-link"
+          aria-label={`${label}: ver no Calendário`}
+          onClick={onOpen}
+        />
+      )}
     </section>
   );
 }

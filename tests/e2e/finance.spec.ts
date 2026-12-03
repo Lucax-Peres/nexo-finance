@@ -1320,7 +1320,7 @@ test("calendário: arrastar muda a data, desfazer volta, e conta mensal muda só
   await expect(days.nth(14)).toContainText("Aluguel");
   await expect(days.nth(9)).not.toContainText("Aluguel");
   const agenda = page.locator(".calendar-month-list");
-  await expect(agenda.locator(".cal-agenda-day", { hasText: "Aluguel" }).locator(".cal-agenda-when strong")).toHaveText("15");
+  await expect(agenda.locator(".cal-agenda-day", { hasText: "Aluguel" }).locator(".cal-date strong")).toHaveText("15");
 
   // Undo puts it back.
   await note.getByRole("button", { name: "Desfazer" }).click();
@@ -1339,6 +1339,14 @@ test("calendário: arrastar muda a data, desfazer volta, e conta mensal muda só
   await expect(note).toContainText(`Internet agora em 20/${mm}.`);
   await expect(days.nth(19)).toContainText("Internet");
   await page.getByLabel("Período").selectOption(after);
-  await expect(agenda.locator(".cal-agenda-day", { hasText: "Internet" }).locator(".cal-agenda-when strong")).toHaveText("12");
+  await expect(agenda.locator(".cal-agenda-day", { hasText: "Internet" }).locator(".cal-date strong")).toHaveText("12");
+
+  // Visão geral shows the same "A pagar no mês" as the Calendário.
+  await page.getByRole("button", { name: "Visão geral", exact: true }).first().click();
+  await page.getByLabel("Período").selectOption(next);
+  const toPay = page.locator(".stat-card", { hasText: "A pagar no mês" });
+  await expect(toPay.locator(".stat-value")).toHaveText(/1\.099,90/);
+  await toPay.getByRole("button", { name: "A pagar no mês: ver no Calendário" }).click();
+  await expect(page.locator(".calendar-summary .cal-stat.due strong")).toHaveText(/1\.099,90/);
   expect(errors).toEqual([]);
 });
