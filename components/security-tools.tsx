@@ -112,6 +112,8 @@ export default function SecurityTools({
       setBusy(false);
     }
   }
+  // The chosen backup file, shown next to the "Escolher arquivo" button.
+  const [fileName, setFileName] = useState("");
   return (
     <>
       <section className="panel settings-card">
@@ -131,9 +133,23 @@ export default function SecurityTools({
               autoComplete="new-password"
             />
           </label>
-          <label>
+          <label className="file-pick">
             Arquivo para restaurar (opcional)
-            <input type="file" name="file" accept=".nexo" />
+            <span className="file-pick-row">
+              <span className="btn btn-outline btn-sm" aria-hidden="true">
+                Escolher arquivo
+              </span>
+              <span className="file-pick-name">
+                {fileName || "Nenhum arquivo escolhido"}
+              </span>
+            </span>
+            <input
+              type="file"
+              name="file"
+              accept=".nexo"
+              className="sr-only"
+              onChange={(e) => setFileName(e.target.files?.[0]?.name ?? "")}
+            />
           </label>
           <Button disabled={busy}>Gerar backup ou conferir arquivo</Button>
         </form>

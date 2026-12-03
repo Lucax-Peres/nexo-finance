@@ -1,4 +1,6 @@
 "use client";
+import { useTheme } from "@/lib/theme";
+import { chartColors } from "@/lib/chart-colors";
 import { useEffect, useMemo, useState } from "react";
 import {
   Area,
@@ -130,6 +132,7 @@ type Tab = "grow" | "compare" | "goal";
 type RateKind = "cdi" | "fixed" | "ipca";
 
 export default function InvestPage() {
+  const palette = chartColors(useTheme());
   const [market, setMarket] = useState<MarketData | null>(null),
     [status, setStatus] = useState<"loading" | "ready" | "error">("loading"),
     [reload, setReload] = useState(0);
@@ -514,18 +517,18 @@ export default function InvestPage() {
                         >
                           <stop
                             offset="0%"
-                            stopColor="#25d5cb"
+                            stopColor={palette.incomeFill}
                             stopOpacity={0.25}
                           />
                           <stop
                             offset="95%"
-                            stopColor="#25d5cb"
+                            stopColor={palette.incomeFill}
                             stopOpacity={0}
                           />
                         </linearGradient>
                       </defs>
                       <CartesianGrid
-                        stroke="#233044"
+                        stroke={palette.grid}
                         strokeDasharray="3 5"
                         vertical={false}
                       />
@@ -533,36 +536,34 @@ export default function InvestPage() {
                         dataKey="name"
                         axisLine={false}
                         tickLine={false}
-                        tick={{ fill: "#7b8ba3", fontSize: 11 }}
+                        tick={{ fill: palette.tick, fontSize: 11 }}
                         minTickGap={18}
                       />
                       <YAxis
                         width={64}
                         axisLine={false}
                         tickLine={false}
-                        tick={{ fill: "#7b8ba3", fontSize: 11 }}
+                        tick={{ fill: palette.tick, fontSize: 11 }}
                         tickFormatter={(v: number) => compact(v * 100)}
                       />
                       <Tooltip
                         contentStyle={{
-                          background: "#131f31",
-                          border: "1px solid #2a3b52",
+                                ...palette.tooltip,
                           borderRadius: 10,
-                          color: "#eaf2ff",
                         }}
                         formatter={(v) => money(Number(v) * 100)}
                       />
                       <Area
                         type="monotone"
                         dataKey="Bruto"
-                        stroke="#25d5cb"
+                        stroke={palette.income}
                         strokeWidth={2}
                         fill="url(#sim-fill)"
                       />
                       <Area
                         type="monotone"
                         dataKey="Investido"
-                        stroke="#8f8ae8"
+                        stroke={palette.expense}
                         strokeWidth={1.5}
                         strokeDasharray="4 4"
                         fill="none"

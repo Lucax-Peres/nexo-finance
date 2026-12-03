@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { EyeOff, Fingerprint, Lock, Trash2 } from "lucide-react";
+import { EyeOff, Fingerprint, Lock, SunMoon, Trash2 } from "lucide-react";
+import { setTheme, type ThemePref } from "@/lib/theme";
 import { authClient } from "@/lib/auth-client";
 import { devicePrefs, useDevicePref, writeDevicePref } from "@/lib/device-prefs";
 import { Button } from "./ui/button";
@@ -31,6 +32,7 @@ const deviceName = () => {
 export default function DeviceSettings() {
   const discreet = useDevicePref(devicePrefs.discreet) === "1",
     lock = useDevicePref(devicePrefs.lock),
+    theme = useDevicePref(devicePrefs.theme),
     [passkeys, setPasskeys] = useState<Passkey[] | null>(null),
     [supported, setSupported] = useState(true),
     [busy, setBusy] = useState(false),
@@ -150,6 +152,25 @@ export default function DeviceSettings() {
         />
         <span className="cal-switch" aria-hidden="true" />
       </label>
+
+      <div className="device-row">
+        <span className="device-icon" aria-hidden="true">
+          <SunMoon size={18} />
+        </span>
+        <label className="device-text" htmlFor="device-theme">
+          <strong>Tema</strong>
+          <small>Automático segue o claro ou escuro do aparelho.</small>
+        </label>
+        <select
+          id="device-theme"
+          value={theme}
+          onChange={(e) => setTheme(e.target.value as ThemePref)}
+        >
+          <option value="system">Automático</option>
+          <option value="light">Claro</option>
+          <option value="dark">Escuro</option>
+        </select>
+      </div>
 
       <div className="device-row">
         <span className="device-icon" aria-hidden="true">

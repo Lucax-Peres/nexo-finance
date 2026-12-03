@@ -1,4 +1,5 @@
 "use client";
+import { useInk } from "@/lib/theme";
 import { useState, type FormEvent } from "react";
 import { categoryLabel, orderedCategories } from "@/lib/categories";
 import {
@@ -86,6 +87,7 @@ export default function RecurringPage({
   ) => Promise<boolean>;
   notify: (text: string) => void;
 }) {
+  const ink = useInk();
   const planning = state.planning ?? emptyPlanning();
   const items = recurringItems(planning, month, today),
     summary = recurringSummary(planning, month, today),
@@ -253,7 +255,7 @@ export default function RecurringPage({
                           <span
                             className="recurring-icon"
                             style={{
-                              color: category?.color ?? "#9fb0c6",
+                              color: ink(category?.color, "#9fb0c6"),
                               background: `${category?.color ?? "#8899aa"}1f`,
                             }}
                             aria-hidden="true"

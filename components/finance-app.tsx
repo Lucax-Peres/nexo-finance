@@ -1,5 +1,6 @@
 "use client";
 
+import { useInk } from "@/lib/theme";
 import {
   Fragment,
   useEffect,
@@ -18,6 +19,7 @@ import {
   ResponsiveContainer,
   Tooltip,
   XAxis,
+  YAxis,
 } from "recharts";
 import {
   ArrowDownLeft,
@@ -190,6 +192,9 @@ import {
 import { CategoryAverage, TagReport, YearPortrait } from "./reports";
 import { BRAND, BrandMark } from "./brand";
 import { monthDues } from "@/lib/dues";
+import { useTheme } from "@/lib/theme";
+import { chartColors } from "@/lib/chart-colors";
+import ThemeToggle from "./theme-toggle";
 
 // Hidden as "R$ •••" in discreet mode.
 const money = (n: number) => brl(n || 0);
@@ -400,6 +405,9 @@ export default function FinanceApp({
   // Discreet mode (this device): every amount below renders as "R$ •••".
   const discreet = useDevicePref(devicePrefs.discreet) === "1";
   setMoneyHidden(discreet);
+  // Charts take colours as attributes, so they follow the theme from here.
+  const palette = chartColors(useTheme());
+  const ink = useInk();
   const [ready, setReady] = useState(privateOnly);
   const [mode, setMode] = useState<"local" | "private">(
     privateOnly ? "private" : "local",
@@ -2188,7 +2196,7 @@ export default function FinanceApp({
                       <span
                         className="transaction-icon"
                         style={{
-                          color: c?.color,
+                          color: ink(c?.color),
                           background: `${c?.color ?? "#8899aa"}12`,
                         }}
                       >
@@ -2234,7 +2242,7 @@ export default function FinanceApp({
                   </td>
                   <td className="cell-category">
                     <span className="category-pill">
-                      <i style={{ background: c?.color }} />
+                      <i style={{ background: ink(c?.color) }} />
                       {c?.name ?? "Outros"}
                     </span>
                   </td>
@@ -2337,6 +2345,25 @@ export default function FinanceApp({
       </div>
     );
   }
+  // The month in view: beside the visibility filter, or in the title row.
+  const monthPicker = (
+    <label className="month-select">
+      <CalendarDays size={14} />
+      <span className="sr-only">Período</span>
+      <select
+        aria-label="Período"
+        value={month}
+        onChange={(e) => changeMonth(e.target.value)}
+      >
+        {months.map((m) => (
+          <option key={m} value={m}>
+            {monthLabel(m)}
+          </option>
+        ))}
+      </select>
+      <ChevronDown size={13} />
+    </label>
+  );
   return (
     <div className="app-shell">
       {sidebar && (
@@ -2435,7 +2462,7 @@ export default function FinanceApp({
             aria-label="Configurações"
           >
             <Settings size={18} />
-            Configurações
+            <span>Configurações</span>
           </button>
           <button
             className="profile"
@@ -2496,6 +2523,7 @@ export default function FinanceApp({
               <span>Buscar</span>
               <kbd>⌘K</kbd>
             </button>
+            <ThemeToggle className="discreet-toggle" />
             <button
               className={cn("discreet-toggle", page === "help" && "active")}
               aria-label="Ajuda"
@@ -2627,6 +2655,9 @@ export default function FinanceApp({
                     </Button>
                   </>
                 )}
+                {["budgets", "planning", "calendar", "workspace", "couple"].includes(
+                  page,
+                ) && monthPicker}
                 {page === "categories" && (
                   <Button onClick={() => showModal("category")}>
                     <Plus size={16} />
@@ -2635,57 +2666,25 @@ export default function FinanceApp({
                 )}
               </div>
             </div>
-            {[
-              "overview",
-              "transactions",
-              "budgets",
-              "reports",
-              "planning",
-              "calendar",
-              "workspace",
-              "couple",
-            ].includes(page) && (
+            {["overview", "transactions", "reports"].includes(page) && (
               <div className="filter-bar">
-                {page !== "budgets" &&
-                page !== "planning" &&
-                page !== "calendar" &&
-                page !== "workspace" &&
-                page !== "couple" ? (
-                  <div className="segmented" aria-label="Visibilidade">
-                    {[
-                      { id: "all", name: "Todos visíveis", icon: Users },
-                      { id: "shared", name: "Compartilhados", icon: Users },
-                      { id: "me", name: "Pessoais", icon: LockKeyhole },
-                    ].map((o) => (
-                      <button
-                        className={owner === o.id ? "selected" : ""}
-                        key={o.id}
-                        onClick={() => setOwner(o.id)}
-                      >
-                        <o.icon size={14} />
-                        {o.name}
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <span />
-                )}
-                <label className="month-select">
-                  <CalendarDays size={14} />
-                  <span className="sr-only">Período</span>
-                  <select
-                    aria-label="Período"
-                    value={month}
-                    onChange={(e) => changeMonth(e.target.value)}
-                  >
-                    {months.map((m) => (
-                      <option key={m} value={m}>
-                        {monthLabel(m)}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown size={13} />
-                </label>
+                <div className="segmented" aria-label="Visibilidade">
+                  {[
+                    { id: "all", name: "Todos visíveis", icon: Users },
+                    { id: "shared", name: "Compartilhados", icon: Users },
+                    { id: "me", name: "Pessoais", icon: LockKeyhole },
+                  ].map((o) => (
+                    <button
+                      className={owner === o.id ? "selected" : ""}
+                      key={o.id}
+                      onClick={() => setOwner(o.id)}
+                    >
+                      <o.icon size={14} />
+                      {o.name}
+                    </button>
+                  ))}
+                </div>
+                {monthPicker}
               </div>
             )}
             {error && (
@@ -2803,7 +2802,7 @@ export default function FinanceApp({
                         <ResponsiveContainer width="100%" height="100%">
                           <AreaChart
                             data={chart}
-                            margin={{ top: 10, right: 12, left: 2, bottom: 0 }}
+                            margin={{ top: 10, right: 16, left: 0, bottom: 14 }}
                           >
                             <defs>
                               <linearGradient
@@ -2815,12 +2814,12 @@ export default function FinanceApp({
                               >
                                 <stop
                                   offset="0%"
-                                  stopColor="#25d5cb"
+                                  stopColor={palette.incomeFill}
                                   stopOpacity={0.19}
                                 />
                                 <stop
                                   offset="95%"
-                                  stopColor="#25d5cb"
+                                  stopColor={palette.incomeFill}
                                   stopOpacity={0}
                                 />
                               </linearGradient>
@@ -2833,18 +2832,18 @@ export default function FinanceApp({
                               >
                                 <stop
                                   offset="0%"
-                                  stopColor="#8f8ae8"
+                                  stopColor={palette.expenseFill}
                                   stopOpacity={0.11}
                                 />
                                 <stop
                                   offset="95%"
-                                  stopColor="#8f8ae8"
+                                  stopColor={palette.expenseFill}
                                   stopOpacity={0}
                                 />
                               </linearGradient>
                             </defs>
                             <CartesianGrid
-                              stroke="#233044"
+                              stroke={palette.grid}
                               strokeDasharray="3 5"
                               vertical={false}
                             />
@@ -2852,29 +2851,42 @@ export default function FinanceApp({
                               dataKey="name"
                               axisLine={false}
                               tickLine={false}
-                              tick={{ fill: "#7b8ba3", fontSize: 12 }}
+                              interval={0}
+                              padding={{ left: 12, right: 12 }}
+                              tick={{ fill: palette.tick, fontSize: 12 }}
                               dy={10}
+                            />
+                            <YAxis
+                              axisLine={false}
+                              tickLine={false}
+                              width={52}
+                              tick={{ fill: palette.tick, fontSize: 11 }}
+                              tickFormatter={(v: number) =>
+                                discreet
+                                  ? ""
+                                  : v >= 1000
+                                    ? `${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil`
+                                    : String(Math.round(v))
+                              }
                             />
                             <Tooltip
                               contentStyle={{
-                                background: "#131f31",
-                                border: "1px solid #2a3b52",
+                                ...palette.tooltip,
                                 borderRadius: 10,
-                                color: "#eaf2ff",
                               }}
                               formatter={(v) => money(Number(v) * 100)}
                             />
                             <Area
                               type="monotone"
                               dataKey="Receitas"
-                              stroke="#28d8ca"
+                              stroke={palette.income}
                               strokeWidth={2.5}
                               fill="url(#income-fill)"
                             />
                             <Area
                               type="monotone"
                               dataKey="Despesas"
-                              stroke="#9790ef"
+                              stroke={palette.expense}
                               strokeWidth={2.5}
                               fill="url(#expense-fill)"
                             />
@@ -4017,7 +4029,7 @@ export default function FinanceApp({
                           <span
                             className="transaction-icon"
                             style={{
-                              color: c.color,
+                              color: ink(c.color),
                               background: c.color + "15",
                             }}
                           >
@@ -5174,7 +5186,13 @@ function Stat({
 }) {
   const shown = useCountUp(value);
   return (
-    <section className={cn("panel stat-card", accent && "stat-accent")}>
+    <section
+      className={cn(
+        "panel stat-card",
+        accent && "stat-accent",
+        accent && value < 0 && "negative",
+      )}
+    >
       <div className="stat-top">
         <span>{label}</span>
         <span className={`stat-icon ${tone}`}>{icon}</span>

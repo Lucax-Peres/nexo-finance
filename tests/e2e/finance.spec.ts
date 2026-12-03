@@ -1350,3 +1350,33 @@ test("calendário: arrastar muda a data, desfazer volta, e conta mensal muda só
   await expect(page.locator(".calendar-summary .cal-stat.due strong")).toHaveText(/1\.099,90/);
   expect(errors).toEqual([]);
 });
+test("tema claro e escuro: botão no topo, escolha guardada no aparelho e sem piscar ao abrir", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/");
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "Usar tema claro" }).click();
+  await expect(html).toHaveAttribute("data-theme", "light");
+  // The page background follows the theme (a light colour).
+  const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const [r, g, b] = bg.match(/\d+/g)!.map(Number);
+  expect(r + g + b).toBeGreaterThan(650);
+  // Reopening keeps the choice, already set before the app loads.
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "light");
+  expect(
+    await page.evaluate(() => document.querySelector('meta[name="theme-color"]')?.getAttribute("content")),
+  ).toBe("#f4f6f9");
+  await page.getByRole("button", { name: "Usar tema escuro" }).click();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  // "Automático" follows the system.
+  await page.evaluate(() => localStorage.setItem("nexo-theme", "system"));
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "light");
+  expect(errors).toEqual([]);
+});

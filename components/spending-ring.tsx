@@ -1,4 +1,5 @@
 "use client";
+import { useInk } from "@/lib/theme";
 import { useState } from "react";
 import { brl } from "@/lib/money";
 
@@ -28,6 +29,7 @@ export default function SpendingRing({
   caption: string;
   onPick?: (id: string) => void;
 }) {
+  const ink = useInk();
   const [active, setActive] = useState<string | null>(null);
   const sum = slices.reduce((s, c) => s + c.value, 0);
   const visible = slices.filter((c) => c.value / Math.max(sum, 1) > 0.004);
@@ -69,7 +71,7 @@ export default function SpendingRing({
               cx={SIZE / 2}
               cy={SIZE / 2}
               r={RADIUS}
-              stroke={a.color}
+              stroke={ink(a.color)}
               strokeWidth={active === a.id ? STROKE + 4 : STROKE}
               strokeDasharray={`${a.dash} ${CIRCUMFERENCE}`}
               strokeDashoffset={-a.offset}
@@ -104,7 +106,7 @@ export default function SpendingRing({
                 onBlur={() => setActive(null)}
                 aria-label={`${a.name}: ${brl(a.value)}, ${a.share}%. Ver lançamentos`}
               >
-                <i style={{ background: a.color }} />
+                <i style={{ background: ink(a.color) }} />
                 <span>{a.name}</span>
                 <strong>{brl(a.value)}</strong>
                 <small>{a.share}%</small>
@@ -145,12 +147,12 @@ export function BalanceTrend({ points }: { points: number[] }) {
     <svg className="stat-sparkline" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
       <defs>
         <linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#26d5c5" stopOpacity="0.28" />
-          <stop offset="100%" stopColor="#26d5c5" stopOpacity="0" />
+          <stop offset="0%" style={{ stopColor: "var(--cyan)" }} stopOpacity="0.28" />
+          <stop offset="100%" style={{ stopColor: "var(--cyan)" }} stopOpacity="0" />
         </linearGradient>
       </defs>
       <path d={`${line} L${width} ${height} L0 ${height} Z`} fill="url(#trend-fill)" />
-      <path d={line} fill="none" stroke="#26d5c5" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" />
+      <path d={line} fill="none" style={{ stroke: "var(--cyan)" }} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   );
 }
