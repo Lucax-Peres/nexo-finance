@@ -50,22 +50,22 @@ const guides = [
     action: { page: "transactions", label: "Abrir Transações" },
   },
   {
-    title: "Usar o NEXO no celular",
+    title: "Usar o Oikonomos no celular",
     category: "Celular",
     icon: Smartphone,
     summary:
       "Face ID, modo discreto, bloqueio, gestos, atalho da Siri e uso sem internet.",
     steps: [
-      "Instale o NEXO na tela inicial: no iPhone, toque em Compartilhar → Adicionar à Tela de Início, no Safari; no Android, use “Instalar NEXO”, no rodapé, ou o menu do navegador.",
-      "Ative os avisos de vencimento no sino, no topo. No iPhone, eles funcionam com o NEXO instalado na tela inicial.",
+      "Instale o Oikonomos na tela inicial: no iPhone, toque em Compartilhar → Adicionar à Tela de Início, no Safari; no Android, use “Instalar Oikonomos”, no rodapé, ou o menu do navegador.",
+      "Ative os avisos de vencimento no sino, no topo. No iPhone, eles funcionam com o Oikonomos instalado na tela inicial.",
       "No perfil, em “Neste aparelho”, cadastre o Face ID ou a digital. Depois, na tela de entrada, toque em “Entrar com Face ID ou digital”.",
       "O olho, no topo, esconde os valores (R$ •••) para abrir o app em público. Ao sair do app, a tela fica coberta para o seletor de apps não mostrar seus valores.",
-      "Em “Bloquear o app”, escolha depois de quanto tempo sem uso o NEXO pede o Face ID ou a digital de novo.",
+      "Em “Bloquear o app”, escolha depois de quanto tempo sem uso o Oikonomos pede o Face ID ou a digital de novo.",
       "Deslize para os lados na Visão geral, em Transações e no Calendário para trocar de mês. No Calendário do celular, deslize um item para a direita para pagar ou receber e lançar.",
-      "Atalho da Siri (iPhone): no app Atalhos, toque em + → Adicionar Ação → “Abrir URLs” e cole o endereço do NEXO terminado em /?nova-despesa=1. Dê o nome “Nova despesa”. Depois é só dizer “E aí Siri, nova despesa”. O atalho abre no Safari, então entre na sua conta uma vez por lá também.",
-      "Sem internet, o NEXO mostra uma página para anotar o gasto. Ele é enviado quando você abrir o app conectado.",
-      "No Android, em um app do banco, use Compartilhar → NEXO para mandar o extrato (CSV, OFX ou Excel) direto para a importação.",
-      "Quando sair uma versão nova, aparece “Nova versão do NEXO disponível”: toque em Atualizar.",
+      "Atalho da Siri (iPhone): no app Atalhos, toque em + → Adicionar Ação → “Abrir URLs” e cole o endereço do Oikonomos terminado em /?nova-despesa=1. Dê o nome “Nova despesa”. Depois é só dizer “E aí Siri, nova despesa”. O atalho abre no Safari, então entre na sua conta uma vez por lá também.",
+      "Sem internet, o Oikonomos mostra uma página para anotar o gasto. Ele é enviado quando você abrir o app conectado.",
+      "No Android, em um app do banco, use Compartilhar → Oikonomos para mandar o extrato (CSV, OFX ou Excel) direto para a importação.",
+      "Quando sair uma versão nova, aparece “Nova versão do Oikonomos disponível”: toque em Atualizar.",
     ],
     action: { page: "transactions", label: "Abrir Transações" },
   },
@@ -130,7 +130,8 @@ const guides = [
     steps: [
       "Cadastre contas e assinaturas em Contas e assinaturas para acompanhar recorrências.",
       "Consulte o Calendário para ver compromissos e entradas do mês.",
-      "Ao marcar uma conta como paga pelo calendário, o NEXO registra a despesa correspondente.",
+      "Ao marcar uma conta como paga pelo calendário, o Oikonomos registra a despesa correspondente.",
+      "Para mudar a data, arraste o item para outro dia (no computador) ou segure o item por um instante (no celular). Também dá pelo menu ⋯ do item. Contas mensais mudam só naquele mês; logo após mover, aparece “Desfazer”.",
       "Os lançamentos do mês aparecem no dia em que foram feitos; uma despesa ou receita com data futura vira um item agendado e entra no saldo quando for marcada como paga ou recebida.",
       "Itens pessoais ficam só para você. Para ver tudo na agenda do celular, crie o link em “Ver no Google Agenda ou no iPhone”.",
     ],
@@ -144,7 +145,7 @@ const guides = [
       "Liste o que vocês querem comprar, guardem aos poucos e acompanhem os bens da casa.",
     steps: [
       "Em Compras do casal, adicione o item com preço estimado, prioridade e data desejada.",
-      "Use “Guardar” para anotar quanto já separaram; o NEXO sugere quanto guardar por mês.",
+      "Use “Guardar” para anotar quanto já separaram; o Oikonomos sugere quanto guardar por mês.",
       "Ao comprar, marque como comprado: a despesa entra em Transações (até no cartão parcelado) e o item vai para os bens da casa, com aviso antes do fim da garantia.",
     ],
     action: { page: "purchases", label: "Abrir Compras do casal" },
@@ -157,10 +158,10 @@ const guides = [
       "Veja tendências dos lançamentos e ferramentas para revisar o planejamento.",
     steps: [
       "Insights resume padrões dos lançamentos visíveis no período.",
-      "Na Central NEXO, consulte fechamentos, relatórios anuais, previsões e possíveis duplicidades.",
+      "Na Ferramentas, consulte fechamentos, relatórios anuais, previsões e possíveis duplicidades.",
       "Use as sugestões como apoio: elas não substituem a conferência dos seus dados.",
     ],
-    action: { page: "workspace", label: "Abrir Central NEXO" },
+    action: { page: "workspace", label: "Abrir Ferramentas" },
   },
   {
     title: "Fazer o acerto do casal",
@@ -199,7 +200,7 @@ const guides = [
       "No espaço local, os dados ficam neste navegador. Entre na sua conta para usar o espaço privado.",
       "No espaço privado, cada membro vê seus lançamentos pessoais e os compartilhados, não os pessoais do outro membro.",
       "Marque cada lançamento como pessoal ou compartilhado e use o filtro de visibilidade para revisar.",
-      "O NEXO não conecta bancos automaticamente: importações e lançamentos são iniciados por você.",
+      "O Oikonomos não conecta bancos automaticamente: importações e lançamentos são iniciados por você.",
     ],
     action: { page: "settings", label: "Abrir Configurações" },
   },
@@ -231,64 +232,10 @@ export default function HelpCenter({
       );
     });
   }, [query, topic]);
+  const [openGuide, setOpenGuide] = useState<string | null>(null);
 
   return (
     <section className="help-center" aria-label="Ajuda e documentação">
-      <div className="help-welcome">
-        <span className="help-welcome-icon" aria-hidden="true">
-          <BookOpen size={24} />
-        </span>
-        <div>
-          <span className="eyebrow">GUIA PRÁTICO</span>
-          <h2>Bem-vindo ao NEXO Finance</h2>
-          <p>
-            Guias rápidos para registrar, organizar e acompanhar as finanças da
-            casa. Escolha um tema ou pesquise sua dúvida.
-          </p>
-        </div>
-      </div>
-
-      <section className="help-start panel" aria-labelledby="help-start-title">
-        <div className="help-start-heading">
-          <div>
-            <span className="eyebrow">PRIMEIROS PASSOS</span>
-            <h2 id="help-start-title">Comece em três etapas</h2>
-          </div>
-          <button
-            type="button"
-            className="help-start-action"
-            onClick={() => onNavigate("transactions")}
-          >
-            Ir para Transações <ArrowRight size={15} />
-          </button>
-        </div>
-        <ol className="help-start-steps">
-          <li>
-            <span>1</span>
-            <div>
-              <strong>Escolha o período</strong>
-              <p>Selecione o mês que quer acompanhar no topo da tela.</p>
-            </div>
-          </li>
-          <li>
-            <span>2</span>
-            <div>
-              <strong>Registre ou importe</strong>
-              <p>Crie um lançamento ou traga um extrato para revisar.</p>
-            </div>
-          </li>
-          <li>
-            <span>3</span>
-            <div>
-              <strong>Explore seus números</strong>
-              <p>
-                Use filtros, orçamento, calendário e insights para se organizar.
-              </p>
-            </div>
-          </li>
-        </ol>
-      </section>
-
       <div className="help-tools">
         <label className="help-search">
           <Search size={17} aria-hidden="true" />
@@ -324,29 +271,45 @@ export default function HelpCenter({
       {filteredGuides.length ? (
         <div className="help-guides">
           {filteredGuides.map((guide) => {
-            const Icon = guide.icon;
+            const Icon = guide.icon,
+              // A search opens what it finds; otherwise one guide at a time.
+              expanded = Boolean(query.trim()) || openGuide === guide.title;
             return (
-              <article className="help-guide panel" key={guide.title}>
-                <div className="help-guide-top">
-                  <span className="help-guide-icon" aria-hidden="true">
-                    <Icon size={18} />
-                  </span>
-                  <span className="help-guide-topic">{guide.category}</span>
-                </div>
-                <h3>{guide.title}</h3>
-                <p className="help-guide-summary">{guide.summary}</p>
-                <ol>
-                  {guide.steps.map((step) => (
-                    <li key={step}>{step}</li>
-                  ))}
-                </ol>
-                <button
-                  type="button"
-                  className="help-guide-link"
-                  onClick={() => onNavigate(guide.action.page)}
-                >
-                  {guide.action.label} <ArrowRight size={14} />
-                </button>
+              <article
+                className={expanded ? "help-guide open" : "help-guide"}
+                key={guide.title}
+              >
+                <h3>
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    onClick={() => setOpenGuide(expanded ? null : guide.title)}
+                  >
+                    <span className="help-guide-icon" aria-hidden="true">
+                      <Icon size={17} />
+                    </span>
+                    <span className="help-guide-head">
+                      {guide.title}
+                      <small>{guide.summary}</small>
+                    </span>
+                  </button>
+                </h3>
+                {expanded && (
+                  <div className="help-guide-body">
+                    <ol>
+                      {guide.steps.map((step) => (
+                        <li key={step}>{step}</li>
+                      ))}
+                    </ol>
+                    <button
+                      type="button"
+                      className="help-guide-link"
+                      onClick={() => onNavigate(guide.action.page)}
+                    >
+                      {guide.action.label} <ArrowRight size={14} />
+                    </button>
+                  </div>
+                )}
               </article>
             );
           })}

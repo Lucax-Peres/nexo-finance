@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Fingerprint, LockKeyhole, RefreshCw } from "lucide-react";
+import { Fingerprint, LockKeyhole, RefreshCw, X } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import {
   devicePrefs,
@@ -8,6 +8,7 @@ import {
   useDevicePref,
 } from "@/lib/device-prefs";
 import { Button } from "./ui/button";
+import { BrandMark } from "./brand";
 
 const RETURN_REFRESH = 30_000,
   VERSION_EVERY = 10 * 60_000;
@@ -39,10 +40,13 @@ export default function AppGuard({
 }) {
   const lockMinutes = Number(useDevicePref(devicePrefs.lock)),
     [update, setUpdate] = useState(false),
+    // The live version the person chose to update later: not asked again.
+    [later, setLater] = useState(false),
     [shield, setShield] = useState(false),
     [locked, setLocked] = useState(false),
     [unlocking, setUnlocking] = useState(false),
     [message, setMessage] = useState(""),
+    [liveId, setLiveId] = useState(""),
     hiddenAt = useRef(0),
     lastTouch = useRef(Date.now()),
     returnRef = useRef(onReturn);
@@ -57,7 +61,15 @@ export default function AppGuard({
     const checkVersion = () => {
       if (builtVersion === "dev" || !navigator.onLine) return;
       liveVersion()
-        .then((live) => setUpdate(live !== "dev" && live !== builtVersion))
+        .then((live) => {
+          let skipped = "";
+          try {
+            skipped = localStorage.getItem("nexo-update-later") ?? "";
+          } catch {}
+          setLiveId(live);
+          setLater(live === skipped);
+          setUpdate(live !== "dev" && live !== builtVersion);
+        })
         .catch(() => {});
     };
     const visibility = () => {
@@ -133,12 +145,25 @@ export default function AppGuard({
 
   return (
     <>
-      {update && !locked && (
+      {update && !later && !locked && (
         <div className="app-update" role="status">
           <RefreshCw size={16} aria-hidden="true" />
-          <span>Nova versão do NEXO disponível.</span>
+          <span>Nova versão do Oikonomos disponível.</span>
           <button type="button" onClick={() => window.location.reload()}>
             Atualizar
+          </button>
+          <button
+            type="button"
+            className="app-update-later"
+            aria-label="Depois"
+            onClick={() => {
+              setLater(true);
+              try {
+                localStorage.setItem("nexo-update-later", liveId);
+              } catch {}
+            }}
+          >
+            <X size={14} />
           </button>
         </div>
       )}
@@ -150,13 +175,11 @@ export default function AppGuard({
           aria-labelledby={locked ? "app-lock-title" : undefined}
           aria-hidden={locked ? undefined : true}
         >
-          <span className="app-cover-logo" aria-hidden="true">
-            n<i>↗</i>
-          </span>
+          <BrandMark className="app-cover-logo" size={56} />
           {locked && (
             <>
               <LockKeyhole size={20} aria-hidden="true" />
-              <h2 id="app-lock-title">NEXO bloqueado</h2>
+              <h2 id="app-lock-title">Oikonomos bloqueado</h2>
               <p>Seus valores ficam escondidos até você confirmar que é você.</p>
               <Button disabled={unlocking} onClick={unlock} autoFocus>
                 <Fingerprint size={17} />

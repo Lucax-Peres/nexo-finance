@@ -8,7 +8,7 @@ const inter = Inter({
   variable: "--font-inter",
 });
 export const metadata: Metadata = {
-  title: "NEXO Finance · Clareza para construir juntos",
+  title: "Oikonomos · As finanças da casa, em ordem",
   description:
     "Finanças da casa, em sintonia. Aplicação com espaço privado e armazenamento local.",
 };

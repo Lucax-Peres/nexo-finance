@@ -248,69 +248,20 @@ export default function CouplePage({
           <article>
             <small>Acerto</small>
             <strong>
-              {closing.direction ? money(closing.direction.amount) : "Em dia"}
+              {closing.direction
+                ? money(closing.direction.amount)
+                : closing.unassigned > 0
+                  ? "Pendente"
+                  : "Em dia"}
             </strong>
             <span>
               {closing.direction
                 ? `${who(closing.direction.from, true)} → ${who(closing.direction.to)}`
-                : "Ninguém deve nada neste mês"}
+                : closing.unassigned > 0
+                  ? "Falta indicar quem pagou"
+                  : "Ninguém deve nada neste mês"}
             </span>
           </article>
-        </div>
-        <div className="couple-closing-extra">
-          <div>
-            <small>Maiores gastos da casa</small>
-            {closing.categories.length ? (
-              <ol>
-                {closing.categories.map((c) => (
-                  <li key={c.id}>
-                    <span>{c.name}</span>
-                    <strong>{money(c.amount)}</strong>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="muted">Sem despesas compartilhadas.</p>
-            )}
-          </div>
-          <div>
-            <small>Meta mais próxima</small>
-            {closing.goal ? (
-              <>
-                <strong>{closing.goal.name}</strong>
-                <span className="purchase-bar" aria-hidden>
-                  <i style={{ width: `${Math.min(100, closing.goal.progress)}%` }} />
-                </span>
-                <span className="muted">
-                  {closing.goal.progress}% · {money(closing.goal.saved)} de{" "}
-                  {money(closing.goal.target)}
-                </span>
-              </>
-            ) : (
-              <p className="muted">Nenhuma meta em andamento.</p>
-            )}
-          </div>
-          <div>
-            <small>Próxima compra</small>
-            {closing.purchase ? (
-              <>
-                <strong>{closing.purchase.name}</strong>
-                <span className="purchase-bar" aria-hidden>
-                  <i
-                    style={{
-                      width: `${Math.min(100, closing.purchase.progress)}%`,
-                    }}
-                  />
-                </span>
-                <span className="muted">
-                  {money(closing.purchase.saved)} de{" "}
-                  {money(closing.purchase.price)} guardados
-                </span>
-              </>
-            ) : (
-              <p className="muted">Nada na lista de compras.</p>
-            )}
-          </div>
         </div>
       </section>
       <section className={cn("panel couple-hero", !direction && "even")}>
@@ -341,14 +292,19 @@ export default function CouplePage({
             </>
           ) : (
             <>
-              <h2>
-                <Check size={22} /> Tudo certo entre vocês neste mês.
-              </h2>
-              <p>
-                {result.unassigned > 0
-                  ? `Falta indicar quem pagou ${money(result.unassigned)}.`
-                  : "Cada um já contribuiu com a sua parte."}
-              </p>
+              {result.unassigned > 0 ? (
+                <>
+                  <h2>Falta indicar quem pagou {money(result.unassigned)}.</h2>
+                  <p>Escolha o pagador nas despesas abaixo para fechar o acerto.</p>
+                </>
+              ) : (
+                <>
+                  <h2>
+                    <Check size={22} /> Tudo certo entre vocês neste mês.
+                  </h2>
+                  <p>Cada um já contribuiu com a sua parte.</p>
+                </>
+              )}
             </>
           )}
           {direction && !confirming && (

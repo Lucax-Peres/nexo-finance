@@ -182,7 +182,9 @@ export function parseMappedRows(
         ["parcelas nexo", "installments", true],
         ["ciclo nexo", "statementMonth", false],
       ] as const) {
-        const index = headers.indexOf(header);
+        // Files exported before the new name still say "nexo".
+        let index = headers.indexOf(header.replace(" nexo", " oikonomos"));
+        if (index < 0) index = headers.indexOf(header);
         if (
           index >= 0 &&
           row[index] !== undefined &&

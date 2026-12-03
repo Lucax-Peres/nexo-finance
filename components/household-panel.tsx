@@ -626,7 +626,7 @@ export default function HouseholdPanel({
                 {info.canManage && nextSlot === slot && !canInvite && (
                   <p className="house-muted house-slot-note">
                     Para convidar, ative o login com Google ou configure o envio
-                    de e-mail em Central NEXO → Integrações.
+                    de e-mail em Ferramentas → Integrações.
                   </p>
                 )}
                 {info.canManage && nextSlot !== null && nextSlot !== slot && (

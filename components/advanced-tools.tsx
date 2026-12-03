@@ -135,7 +135,7 @@ export default function AdvancedTools({
   }
   function downloadReport() {
     const lines = [
-      `NEXO · Fechamento ${month}`,
+      `Oikonomos · Fechamento ${month}`,
       "Valores baseados apenas nos lançamentos visíveis.",
       `Receitas: ${money(report.current.income)}`,
       `Despesas: ${money(report.current.expenses)}`,
@@ -159,7 +159,7 @@ export default function AdvancedTools({
       ),
       link = document.createElement("a");
     link.href = url;
-    link.download = `nexo-fechamento-${month}.txt`;
+    link.download = `oikonomos-fechamento-${month}.txt`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -170,7 +170,7 @@ export default function AdvancedTools({
       return;
     }
     printable.document.write(`<!doctype html><html lang="pt-BR"><head>
-      <meta charset="utf-8"><title>NEXO - Fechamento ${month}</title>
+      <meta charset="utf-8"><title>Oikonomos - Fechamento ${month}</title>
       <style>
         body{font-family:Arial,sans-serif;color:#172033;padding:32px}h1{margin-bottom:4px}
         .muted{color:#667085}.stats{display:flex;gap:16px;margin:24px 0}
@@ -178,7 +178,7 @@ export default function AdvancedTools({
         table{width:100%;border-collapse:collapse}th,td{text-align:left;border-bottom:1px solid #e5e7eb;padding:10px}
         @media print{body{padding:0}.stat{break-inside:avoid}}
       </style></head><body>
-      <h1>Fechamento NEXO · ${month}</h1>
+      <h1>Fechamento Oikonomos · ${month}</h1>
       <p class="muted">Valores baseados somente nos lançamentos visíveis.</p>
       <div class="stats">
         <div class="stat"><strong>Receitas</strong><br>${money(report.current.income)}</div>
@@ -207,14 +207,14 @@ export default function AdvancedTools({
       return;
     }
     printable.document.write(`<!doctype html><html lang="pt-BR"><head>
-      <meta charset="utf-8"><title>NEXO - Relatório ${year}</title>
+      <meta charset="utf-8"><title>Oikonomos - Relatório ${year}</title>
       <style>
         body{font-family:Arial,sans-serif;color:#172033;padding:32px}table{width:100%;border-collapse:collapse}
         th,td{text-align:left;border-bottom:1px solid #e5e7eb;padding:8px}
         .stats{display:flex;gap:16px;margin:20px 0}.stat{border:1px solid #d9deea;border-radius:10px;padding:14px}
         @media print{body{padding:0}.stat{break-inside:avoid}}
       </style></head><body>
-      <h1>Relatório anual NEXO · ${year}</h1>
+      <h1>Relatório anual Oikonomos · ${year}</h1>
       <p>Somente lançamentos visíveis ao usuário atual.</p>
       <div class="stats">
         <div class="stat"><strong>Receitas</strong><br>${money(annual.income)}</div>

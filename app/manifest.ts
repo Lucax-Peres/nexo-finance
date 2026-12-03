@@ -1,8 +1,8 @@
 import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "NEXO Finance",
-    short_name: "NEXO",
+    name: "Oikonomos",
+    short_name: "Oikonomos",
     description: "Finanças da casa, em sintonia.",
     start_url: "/",
     scope: "/",

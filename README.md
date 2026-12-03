@@ -1,4 +1,6 @@
-# NEXO Finance
+# Oikonomos
+
+> Antes chamado NEXO Finance. O nome vem do grego *oikonomos*, “quem administra a casa”, origem da palavra “economia”. Nomes internos (chaves do navegador, variáveis `NEXO_*`, formato dos backups) continuam iguais para não perder dados.
 
 Aplicativo privado para dois participantes do acerto e um acesso convidado por casa. Next.js, TypeScript, Tailwind/Radix, Recharts e Better Auth; PostgreSQL na hospedagem e SQLite para uso/testes locais. Nenhuma conta bancária ou integração Open Finance conectada.
 
@@ -30,7 +32,7 @@ Ative o autenticador em Configurações, guarde os códigos de recuperação e c
 
 Opcional. O botão "Entrar com Google" só aparece quando `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` estão configurados. O Google nunca cria contas: ele só dá acesso a um membro que já existe, quando o Google confirma que o Gmail é o mesmo e-mail cadastrado. No primeiro uso, a conta Google fica vinculada a esse membro. Contas Google desconhecidas e e-mails não verificados pelo Google são recusados.
 
-O código do autenticador do NEXO é pedido no login com senha. No login pelo Google, a proteção é a da conta Google, então mantenha a verificação em duas etapas ativa no Google.
+O código do autenticador do Oikonomos é pedido no login com senha. No login pelo Google, a proteção é a da conta Google, então mantenha a verificação em duas etapas ativa no Google.
 
 Para configurar:
 
@@ -93,9 +95,9 @@ A suíte completa de interface requer Chrome e permissão do ambiente para abri-
 
 Integração futura, mediante provedor autorizado e consentimento de cada titular: tokens cifrados no servidor, assinatura de webhooks, sincronização idempotente, revogação e exclusão. Nenhuma sincronização bancária real está habilitada.
 
-## Central NEXO — evolução funcional
+## Ferramentas — evolução funcional
 
-A navegação **Central NEXO** reúne comparação entre meses, fechamento para download, descrições recorrentes observadas em pelo menos três meses, cenário de seis meses, conciliação, acertos do casal, histórico e backups privados. Os cálculos usam apenas os movimentos visíveis ao usuário.
+A navegação **Ferramentas** reúne comparação entre meses, fechamento para download, descrições recorrentes observadas em pelo menos três meses, cenário de seis meses, conciliação, acertos do casal, histórico e backups privados. Os cálculos usam apenas os movimentos visíveis ao usuário.
 
 A conciliação sugere valores opostos entre contas diferentes, com a mesma visibilidade e até três dias de diferença. O usuário confirma o par; a operação e sua reversão são atômicas. Pagamentos de fatura e contas recorrentes podem ser associados a lançamentos já importados. O cenário evita contar novamente uma recorrência paga ou vinculada, e usa o maior valor entre a receita registrada e a previsão mensal, sem somá-las.
 
@@ -115,7 +117,7 @@ A restauração automática tem prévia e substitui os movimentos visíveis e a 
 
 ### Envio de e-mail
 
-O primeiro membro pode configurar o Gmail em **Central NEXO → Integrações** usando uma senha de app criada no Google. O servidor fixa o destino SMTP ao Gmail, valida as credenciais e envia um teste apenas para o e-mail cadastrado do solicitante antes de salvar. A credencial é cifrada com propósito distinto dos backups e não é devolvida ao navegador. Há limitação de testes por minuto. Serviços SMTP configurados no ambiente continuam tendo precedência.
+O primeiro membro pode configurar o Gmail em **Ferramentas → Integrações** usando uma senha de app criada no Google. O servidor fixa o destino SMTP ao Gmail, valida as credenciais e envia um teste apenas para o e-mail cadastrado do solicitante antes de salvar. A credencial é cifrada com propósito distinto dos backups e não é devolvida ao navegador. Há limitação de testes por minuto. Serviços SMTP configurados no ambiente continuam tendo precedência.
 
 Cada membro escolhe separadamente se deseja avisos diários e fechamento mensal. A execução diária só envia mensagens após configurar um remetente e obter essa adesão; o resumo usa os lançamentos visíveis àquele destinatário. Preferências iniciais são desativadas. Sem credenciais, o sistema informa que o envio está pendente, sem simular entrega. O Google precisa permitir senhas de app para aquela conta.
 

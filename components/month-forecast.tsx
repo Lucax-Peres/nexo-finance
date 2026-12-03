@@ -43,9 +43,6 @@ export default function MonthForecast({
   const askIncome =
     editing || (f.expectedIncome === 0 && f.inflows.length === 0);
   const positive = f.projected >= 0;
-  const inflow = f.received + f.incomePending,
-    outflow = f.spent + f.billsPending + f.variable,
-    scale = Math.max(inflow, outflow, 1);
 
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -68,11 +65,10 @@ export default function MonthForecast({
             <h2 id="forecast-title">Previsão para o fim do mês</h2>
             <p>
               {f.status === "future"
-                ? "Mês ainda não começou: tudo é estimativa."
-                : `Faltam ${f.remainingDays} ${f.remainingDays === 1 ? "dia" : "dias"}. Considera todos os lançamentos visíveis.`}
+                ? "Estimativa · o mês ainda não começou"
+                : `Estimativa · faltam ${f.remainingDays} ${f.remainingDays === 1 ? "dia" : "dias"}`}
             </p>
           </div>
-          <span className="subtle-chip">Estimativa</span>
         </div>
         <div className={cn("forecast-result", positive ? "pos" : "neg")}>
           <span>
@@ -81,19 +77,6 @@ export default function MonthForecast({
           </span>
           <strong>{money(Math.abs(f.projected))}</strong>
           <small>se o mês seguir no ritmo de hoje</small>
-        </div>
-        <div className="forecast-bars" aria-hidden="true">
-          <div>
-            <span>Entradas</span>
-            <i className="in" style={{ width: `${(inflow / scale) * 100}%` }} />
-          </div>
-          <div>
-            <span>Saídas</span>
-            <i
-              className="out"
-              style={{ width: `${(outflow / scale) * 100}%` }}
-            />
-          </div>
         </div>
       </div>
       <div className="forecast-side">

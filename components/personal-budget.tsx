@@ -250,12 +250,14 @@ export default function PersonalBudgetView({
         })}
       </div>
 
-      <section className="panel pb-categories">
-        <h2>O que conta em cada parte</h2>
+      <details className="panel pb-categories">
+        <summary>
+          <h2>O que conta em cada parte</h2>
+          <small>Necessidade ou desejo por categoria</small>
+        </summary>
         <p className="muted">
-          Por padrão, contam só os seus lançamentos pessoais de{" "}
-          {month.split("-").reverse().join("/")}. Transferências e pagamentos de
-          fatura não contam como gasto.
+          Contam os seus lançamentos pessoais do mês. Transferências e
+          pagamentos de fatura não contam como gasto.
         </p>
         <label className="checkbox-label">
           <input
@@ -293,7 +295,7 @@ export default function PersonalBudgetView({
             </label>
           ))}
         </div>
-      </section>
+      </details>
     </div>
   );
 }

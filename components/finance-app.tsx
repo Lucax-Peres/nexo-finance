@@ -74,6 +74,7 @@ import {
   ArrowUpDown,
   ChevronUp,
   BookOpen,
+  CircleHelp,
   BarChart3,
   Bookmark,
   Hash,
@@ -176,7 +177,6 @@ import DeviceSettings from "./device-settings";
 import EntryHelpers, { ReceiptButton } from "./entry-helpers";
 import { frequentEntries } from "@/lib/quick-entry";
 import { isPlannedLaunch, moveToSchedule, realized } from "@/lib/planned";
-import { monthEndForecast } from "@/lib/month-end";
 import { useMonthSwipe } from "@/lib/month-swipe";
 import { usePullToRefresh } from "@/lib/pull-refresh";
 import {
@@ -187,6 +187,7 @@ import {
   parentProblem,
 } from "@/lib/categories";
 import { CategoryAverage, TagReport, YearPortrait } from "./reports";
+import { BRAND, BrandMark } from "./brand";
 
 // Hidden as "R$ •••" in discreet mode.
 const money = (n: number) => brl(n || 0);
@@ -202,17 +203,19 @@ const nav = [
   { id: "overview", label: "Visão geral", icon: LayoutDashboard, group: "Dia a dia" },
   { id: "transactions", label: "Transações", icon: ArrowLeftRight, group: "Dia a dia" },
   { id: "calendar", label: "Calendário", icon: CalendarDays, group: "Dia a dia" },
+  { id: "reports", label: "Relatórios", icon: BarChart3, group: "Dia a dia" },
   { id: "planning", label: "Contas e assinaturas", icon: Repeat, group: "Planejamento" },
   { id: "budgets", label: "Orçamento pessoal", icon: PiggyBank, group: "Planejamento" },
   { id: "invest", label: "Investimentos", icon: Landmark, group: "Planejamento" },
   { id: "couple", label: "Acerto do casal", icon: HeartHandshake, group: "Casal" },
   { id: "purchases", label: "Compras do casal", icon: ShoppingBag, group: "Casal" },
-  { id: "reports", label: "Relatórios", icon: BarChart3, group: "Relatórios" },
-  { id: "insights", label: "Insights", icon: Sparkles, group: "Relatórios" },
-  { id: "workspace", label: "Central NEXO", icon: ChartNoAxesCombined, group: "Relatórios" },
   { id: "categories", label: "Categorias e regras", icon: Tags, group: "Ajustes" },
-  { id: "import", label: "Importar extrato", icon: Upload, group: "Ajustes" },
-  { id: "help", label: "Ajuda e documentação", icon: BookOpen, group: "Ajustes" },
+  { id: "workspace", label: "Ferramentas", icon: ChartNoAxesCombined, group: "Ajustes" },
+];
+// Reached from buttons (Transações, the "?" on top), not from the menu.
+const hiddenPages = [
+  { id: "import", label: "Importar extrato", icon: Upload },
+  { id: "help", label: "Ajuda", icon: BookOpen },
 ];
 const navGroups = [...new Set(nav.map((n) => n.group))];
 // Phone bottom bar: the most used tabs; everything else stays in the menu.
@@ -406,6 +409,8 @@ export default function FinanceApp({
   const [category, setCategory] = useState("all");
   // "Para onde vai seu dinheiro": subcategories added to their group, or apart.
   const [ringDetail, setRingDetail] = useState(false);
+  // Categorias: the "inside which group" choices show only while organizing.
+  const [organizing, setOrganizing] = useState(false);
   // Naming the current filters to keep them ("Salvar filtro").
   const [filterName, setFilterName] = useState<string | null>(null);
   // Filters beyond the search box and category, opened from "Filtros".
@@ -448,6 +453,13 @@ export default function FinanceApp({
   const categoryTouched = useRef(false);
   const categoryField = useRef<HTMLSelectElement>(null);
   const [hiddenBanner, setHiddenBanner] = useState<string | null>(null);
+  // "Espaço local" can be closed for good on this browser.
+  const [localBannerOff, setLocalBannerOff] = useState(false);
+  useEffect(() => {
+    try {
+      setLocalBannerOff(localStorage.getItem("nexo-local-banner") === "off");
+    } catch {}
+  }, []);
   const swipe = useRef<{
     t: Transaction;
     el: HTMLElement;
@@ -900,14 +912,7 @@ export default function FinanceApp({
       .reduce((s, t) => s + t.amount, 0),
     plannedIn = plannedRows
       .filter((t) => t.amount > 0)
-      .reduce((s, t) => s + t.amount, 0),
-    // Where the month ends if what is still planned happens: the same forecast
-    // as "Previsão para o fim do mês" (launches ahead, calendar items, income).
-    projectedBalance =
-      month >= currentMonth()
-        ? monthEndForecast(state, state.transactions, month, currentDate())
-            .projected
-        : totals.balance;
+      .reduce((s, t) => s + t.amount, 0);
   // Balance accumulated day by day in the month, for the line under "Saldo".
   const balanceTrend = useMemo(() => {
     const byDay = new Map<string, number>();
@@ -1258,6 +1263,34 @@ export default function FinanceApp({
         transactions: s.transactions.filter((t) => !moved.has(t.id)),
       };
     });
+  }
+  /**
+   * A launched entry dragged to another day in the calendar. Dated ahead, it
+   * goes to A pagar / A receber like an edited one. Returns the message.
+   */
+  async function moveTransactionDate(tx: Transaction, date: string) {
+    const changes = {
+      description: tx.description,
+      amount: tx.amount,
+      date,
+      category: tx.category,
+      owner: (tx.owner === "shared" ? "shared" : "me") as "me" | "shared",
+      ...(tx.kind ? { kind: tx.kind } : {}),
+    };
+    const saved = await mutate({ action: "edit", id: tx.id, changes }, (s) => ({
+      ...s,
+      transactions: s.transactions.map((t) =>
+        t.id === tx.id ? { ...t, date } : t,
+      ),
+    }));
+    if (!saved) return null;
+    const day = date.split("-").reverse().slice(0, 2).join("/");
+    if (
+      isPlannedLaunch({ ...tx, date }, currentDate()) &&
+      (await moveLaunchedToSchedule([tx.id]))
+    )
+      return `${tx.description} agora em ${day}: como é data futura, foi para ${tx.amount > 0 ? "A receber" : "A pagar"}.`;
+    return `${tx.description} agora em ${day}.`;
   }
   /** Attaches (or detaches, with null) a receipt photo to a saved entry. */
   async function setReceipt(tx: Transaction, receiptId: string | null) {
@@ -1753,7 +1786,7 @@ export default function FinanceApp({
       new Blob([toCSV(filtered, state.categories)], {
         type: "text/csv;charset=utf-8",
       }),
-      `nexo-${mode}-${month}.csv`,
+      `oikonomos-${mode}-${month}.csv`,
     );
     setToast(
       `CSV exportado com ${filtered.length} ${filtered.length === 1 ? "lançamento" : "lançamentos"}.`,
@@ -1774,7 +1807,7 @@ export default function FinanceApp({
         new Blob([new Uint8Array(buffer)], {
           type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         }),
-        template ? "modelo-nexo.xlsx" : `nexo-${mode}-${month}.xlsx`,
+        template ? "modelo-oikonomos.xlsx" : `oikonomos-${mode}-${month}.xlsx`,
       );
       setToast(
         template
@@ -2298,44 +2331,6 @@ export default function FinanceApp({
       </div>
     );
   }
-  const insightCards = [
-    {
-      label: "SEU RITMO",
-      title:
-        totals.balance >= 0
-          ? "Há espaço para o próximo passo."
-          : "Hora de ajustar a rota.",
-      text: totals.income
-        ? `Você reservou ${totals.savings}% das receitas neste período. ${totals.balance > 0 ? `Separar ${money(Math.round(totals.balance * 0.2))} deixaria 20% desse saldo para uma meta.` : "Revise despesas e limites para recuperar o equilíbrio."}`
-        : "Importe suas receitas e despesas para começar a entender seu ritmo.",
-      icon: TrendingUp,
-      color: "cyan",
-    },
-    {
-      label: "MAIOR CATEGORIA",
-      title: expenses[0]
-        ? `${expenses[0].name} em primeiro lugar.`
-        : "Cada gasto conta uma história.",
-      text: expenses[0]
-        ? `${money(expenses[0].value)} em ${expenses[0].name.toLowerCase()}: ${Math.round((expenses[0].value / Math.max(totals.expenses, 1)) * 100)}% das despesas visíveis. Reduzir 10% liberaria ${money(Math.round(expenses[0].value * 0.1))} no período.`
-        : "As sugestões aparecem depois dos primeiros lançamentos.",
-      icon: ChartNoAxesCombined,
-      color: "purple",
-    },
-    {
-      label: "SEU ORÇAMENTO",
-      title: personalSummary
-        ? personalSummary.left >= personalSummary.planned.savings
-          ? "A meta de guardar está no caminho."
-          : "Hora de rever a divisão do mês."
-        : "Divida sua renda do seu jeito.",
-      text: personalSummary
-        ? `${bucketLabels.needs}: ${money(personalSummary.spent.needs)} de ${money(personalSummary.planned.needs)}. ${bucketLabels.wants}: ${money(personalSummary.spent.wants)} de ${money(personalSummary.planned.wants)}. Sobram ${money(Math.max(0, personalSummary.left))} para metas e poupança.`
-        : "Informe quanto ganha e acompanhe necessidades, desejos e metas com a regra 50/30/20, ajustável.",
-      icon: PiggyBank,
-      color: "amber",
-    },
-  ];
   return (
     <div className="app-shell">
       {sidebar && (
@@ -2371,13 +2366,12 @@ export default function FinanceApp({
             e.preventDefault();
             go("overview");
           }}
-          aria-label="NEXO Finance início"
+          aria-label="Oikonomos: início"
         >
-          <span className="brand-mark">
-            n<span>↗</span>
-          </span>
-          <span>
-            NEXO<span className="brand-finance">FINANCE</span>
+          <BrandMark className="brand-mark" size={34} />
+          <span className="brand-name">
+            {BRAND}
+            <span className="brand-finance">finanças da casa</span>
           </span>
         </a>
         <button
@@ -2422,7 +2416,6 @@ export default function FinanceApp({
                   >
                     <n.icon size={18} />
                     <span>{n.label}</span>
-                    {n.id === "reports" && <span className="new-dot" />}
                   </button>
                 ))}
             </div>
@@ -2473,19 +2466,12 @@ export default function FinanceApp({
             <House size={15} />
             <span>{houseName}</span>
             <ChevronRight size={12} />
-            <strong
-              aria-label={page === "help" ? "Ajuda e documentação" : undefined}
-            >
-              {page === "help"
-                ? "Ajuda"
-                : (nav.find((n) => n.id === page)?.label ?? "Configurações")}
+            <strong>
+              {[...nav, ...hiddenPages].find((n) => n.id === page)?.label ??
+                "Configurações"}
             </strong>
           </div>
           <div className="topbar-right">
-            <span className="private-badge">
-              <ShieldCheck size={13} />
-              {mode === "local" ? "Armazenamento local" : "Espaço privado"}
-            </span>
             {offline && (
               <span className="offline-badge" role="status">
                 Offline
@@ -2503,6 +2489,14 @@ export default function FinanceApp({
               <Search size={15} />
               <span>Buscar</span>
               <kbd>⌘K</kbd>
+            </button>
+            <button
+              className={cn("discreet-toggle", page === "help" && "active")}
+              aria-label="Ajuda"
+              title="Ajuda"
+              onClick={() => go("help")}
+            >
+              <CircleHelp size={18} />
             </button>
             <button
               className="discreet-toggle"
@@ -2550,7 +2544,7 @@ export default function FinanceApp({
               <RefreshCw size={18} />
             </div>
           )}
-          {mode === "local" && (
+          {mode === "local" && !localBannerOff && (
             <div className="demo-banner">
               <span>
                 <span className="status-dot" />
@@ -2564,9 +2558,22 @@ export default function FinanceApp({
               <button onClick={() => showModal("login")}>
                 Acessar minha conta <ArrowRight size={14} />
               </button>
+              <button
+                type="button"
+                className="banner-close"
+                aria-label="Fechar este aviso"
+                onClick={() => {
+                  setLocalBannerOff(true);
+                  try {
+                    localStorage.setItem("nexo-local-banner", "off");
+                  } catch {}
+                }}
+              >
+                <X size={14} />
+              </button>
             </div>
           )}
-          {dueSoon.length > 0 && hiddenBanner !== bannerKey && (
+          {page === "overview" && dueSoon.length > 0 && hiddenBanner !== bannerKey && (
             <div className="due-banner">
               <span className="due-banner-icon">
                 <BellRing size={17} />
@@ -2591,72 +2598,9 @@ export default function FinanceApp({
             <div className="page-heading">
               <div>
                 <h1>
-                  {page === "overview" ? (
-                    <>
-                      Uma visão clara.
-                      <span className="heading-light"> Um futuro juntos.</span>
-                    </>
-                  ) : page === "transactions" ? (
-                    "Cada movimento, no seu lugar."
-                  ) : page === "import" ? (
-                    "Do extrato à clareza."
-                  ) : page === "budgets" ? (
-                    "Seu dinheiro, do seu jeito."
-                  ) : page === "categories" ? (
-                    "Organize do seu jeito."
-                  ) : page === "planning" ? (
-                    "O que se repete, sob controle."
-                  ) : page === "calendar" ? (
-                    "Cada vencimento no seu tempo."
-                  ) : page === "workspace" ? (
-                    "Sua próxima etapa, em um só lugar."
-                  ) : page === "help" ? (
-                    "Entenda o NEXO, passo a passo."
-                  ) : page === "insights" ? (
-                    "Pequenas escolhas. Novas possibilidades."
-                  ) : page === "reports" ? (
-                    "O mês, o ano e o que se repete."
-                  ) : page === "couple" ? (
-                    "Cada um com a sua parte."
-                  ) : page === "purchases" ? (
-                    "Planejem juntos, comprem sem susto."
-                  ) : page === "invest" ? (
-                    "Seu dinheiro trabalhando por vocês."
-                  ) : (
-                    "Um espaço só de vocês."
-                  )}
+                  {[...nav, ...hiddenPages].find((n) => n.id === page)?.label ??
+                    "Configurações"}
                 </h1>
-                <p>
-                  {page === "overview"
-                    ? "Acompanhe a saúde financeira da casa e dê o próximo passo com confiança."
-                    : page === "transactions"
-                      ? "Receitas e despesas organizadas para entender o que realmente importa."
-                      : page === "import"
-                        ? "Importe, revise e organize seus lançamentos. Você está no controle."
-                        : page === "budgets"
-                          ? "Informe quanto ganha e divida entre necessidades, desejos e metas."
-                          : page === "categories"
-                            ? "Menos trabalho manual, mais tempo para o que importa."
-                            : page === "insights"
-                              ? "Sugestões calculadas a partir dos lançamentos visíveis no período."
-                              : page === "reports"
-                                ? "Compare cada categoria com o normal, veja o ano inteiro e quanto custou cada etiqueta."
-                              : page === "calendar"
-                                ? "Marque pagamentos e entradas futuras e acompanhe as contas e faturas da casa."
-                                : page === "couple"
-                                  ? "Veja quem pagou cada despesa compartilhada e quanto falta acertar entre vocês."
-                                  : page === "purchases"
-                                    ? "A lista do que vocês querem comprar, quanto já guardaram e os bens da casa com as garantias."
-                                    : page === "invest"
-                                      ? "Indicadores do Banco Central e simuladores para comparar aplicações de renda fixa."
-                                      : page === "planning"
-                                        ? "Assinaturas e contas fixas da casa, com o total do mês e do ano."
-                                        : page === "help"
-                                          ? "Guias rápidos para cada funcionalidade."
-                                          : page === "workspace"
-                                            ? "Fechamento do mês, conciliação, comprovantes, histórico e backups."
-                                            : "Privacidade, segurança e clareza em cada detalhe."}
-                </p>
               </div>
               <div
                 className={cn(
@@ -2689,7 +2633,6 @@ export default function FinanceApp({
               "overview",
               "transactions",
               "budgets",
-              "insights",
               "reports",
               "planning",
               "calendar",
@@ -2719,17 +2662,7 @@ export default function FinanceApp({
                     ))}
                   </div>
                 ) : (
-                  <span className="muted">
-                    {page === "planning"
-                      ? "Contas e assinaturas da casa"
-                      : page === "calendar"
-                        ? "Pagamentos e entradas da casa"
-                        : page === "workspace"
-                          ? "Análises dos lançamentos visíveis"
-                          : page === "couple"
-                            ? "Despesas compartilhadas da casa"
-                            : "Mês de referência"}
-                  </span>
+                  <span />
                 )}
                 <label className="month-select">
                   <CalendarDays size={14} />
@@ -2757,61 +2690,6 @@ export default function FinanceApp({
             )}
             {page === "overview" && (
               <>
-                <section
-                  className="dashboard-command"
-                  aria-label="Ações recomendadas"
-                >
-                  <div className="dashboard-command-copy">
-                    <span className="dashboard-eyebrow">
-                      {state.transactions.length
-                        ? "SUA CLAREZA MENSAL"
-                        : "COMECE EM UM MINUTO"}
-                    </span>
-                    <h2>
-                      {state.transactions.length
-                        ? totals.balance >= 0
-                          ? "Seu mês está equilibrado."
-                          : projectedBalance >= 0
-                            ? "Seu mês fecha no azul."
-                            : "Hora de ajustar o ritmo do mês."
-                        : "Organize o dinheiro da casa."}
-                    </h2>
-                    <p>
-                      {state.transactions.length
-                        ? totals.balance >= 0
-                          ? `${money(totals.balance)} de resultado no período. Use a previsão abaixo para planejar os próximos dias.`
-                          : projectedBalance >= 0
-                            ? `Até agora saiu ${money(Math.abs(totals.balance))} a mais do que entrou, mas com o que ainda vai entrar e sair, sobram ${money(projectedBalance)}.`
-                            : `Contando o que ainda vai entrar e sair, faltam ${money(Math.abs(projectedBalance))} no mês. Revise vencimentos e despesas.`
-                        : "Importe um extrato ou registre o primeiro movimento para receber uma visão completa."}
-                    </p>
-                  </div>
-                  <div className="dashboard-command-actions">
-                    <button type="button" onClick={() => go("import")}>
-                      <span className="quick-action-icon">
-                        <Upload size={17} />
-                      </span>
-                      <span>
-                        <strong>Importar extrato</strong>
-                        <small>CSV, Excel ou OFX</small>
-                      </span>
-                      <ChevronRight size={15} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => showModal("transaction")}
-                    >
-                      <span className="quick-action-icon add">
-                        <Plus size={17} />
-                      </span>
-                      <span>
-                        <strong>Novo lançamento</strong>
-                        <small>Despesa ou receita</small>
-                      </span>
-                      <ChevronRight size={15} />
-                    </button>
-                  </div>
-                </section>
                 <section className="stats-grid" aria-label="Resumo financeiro">
                   <Stat
                     label="Saldo do período"
@@ -2849,19 +2727,6 @@ export default function FinanceApp({
                     icon={<ArrowUpRight size={18} />}
                     tone="rose"
                   />
-                  <Stat
-                    label="Taxa de economia"
-                    value={totals.savings}
-                    format={(n) => `${n}%`}
-                    loading={!ready}
-                    hint={
-                      totals.income
-                        ? "Das receitas do período"
-                        : "Adicione receitas para calcular"
-                    }
-                    icon={<TrendingUp size={18} />}
-                    tone="purple"
-                  />
                 </section>
                 {ready && (
                   <MonthForecast
@@ -2889,12 +2754,8 @@ export default function FinanceApp({
                   <section className="panel evolution">
                     <div className="panel-heading">
                       <div>
-                        <h2>Evolução financeira</h2>
-                        <p>Um olhar sobre os últimos seis meses</p>
+                        <h2>Últimos seis meses</h2>
                       </div>
-                      <span className="subtle-chip">
-                        Mensal <ChevronDown size={12} />
-                      </span>
                     </div>
                     <div className="chart-legend">
                       <span>
@@ -2991,19 +2852,11 @@ export default function FinanceApp({
                         </ResponsiveContainer>
                       )}
                     </div>
-                    <div className="chart-footer">
-                      <span>
-                        <span className="status-dot" />
-                        Receitas e despesas por mês
-                      </span>
-                      <span>BRL · R$</span>
-                    </div>
                   </section>
                   <section className="panel spending">
                     <div className="panel-heading">
                       <div>
                         <h2>Para onde vai seu dinheiro</h2>
-                        <p>Toque numa categoria para ver os lançamentos</p>
                       </div>
                       {hasSubcategories ? (
                         <button
@@ -3036,31 +2889,14 @@ export default function FinanceApp({
                         <div className="skeleton skeleton-ring" />
                       </div>
                     )}
-                    <button
-                      className="panel-link"
-                      onClick={() => go("transactions")}
-                    >
-                      Explorar todas as despesas <ArrowRight size={14} />
-                    </button>
                   </section>
                 </div>
-                {ready && state.transactions.length > 0 && (
-                  <CategoryAverage
-                    rows={ownerRows}
-                    categories={state.categories}
-                    month={month}
-                    today={currentDate()}
-                    limit={5}
-                    onPick={pickCategory}
-                    onMore={() => go("reports")}
-                  />
-                )}
+
                 <div className="bottom-grid">
                   <section className="panel recent">
                     <div className="panel-heading">
                       <div>
                         <h2>Últimas transações</h2>
-                        <p>Os movimentos mais recentes da casa</p>
                       </div>
                       <button
                         className="text-button"
@@ -3073,29 +2909,6 @@ export default function FinanceApp({
                       [...happened].sort((a, b) => b.date.localeCompare(a.date)),
                       5,
                     )}
-                  </section>
-                  <section className="panel insight-panel">
-                    <div className="panel-heading">
-                      <h2>
-                        <Sparkles size={17} /> Um novo olhar
-                      </h2>
-                      <span className="insight-label">INSIGHT NEXO</span>
-                    </div>
-                    <span className="insight-orb">
-                      <Sparkles size={25} />
-                    </span>
-                    <h3>{insightCards[0].title}</h3>
-                    <p>{insightCards[0].text}</p>
-                    <button
-                      className="text-button"
-                      onClick={() => go("insights")}
-                    >
-                      Descobrir meus insights <ArrowRight size={15} />
-                    </button>
-                    <div className="insight-note">
-                      <ShieldCheck size={13} />
-                      Clareza para decidir. O controle é seu.
-                    </div>
                   </section>
                 </div>
               </>
@@ -3708,7 +3521,6 @@ export default function FinanceApp({
                       <h2>Importar um extrato</h2>
                       <p>OFX, CSV ou XLSX · até 2 MB e 5.000 linhas</p>
                     </div>
-                    <ShieldCheck size={20} className="cyan" />
                   </div>
                   <div className="form-grid">
                     <label>
@@ -3781,34 +3593,15 @@ export default function FinanceApp({
                       )}
                     </div>
                     <h3>
-                      {busy
-                        ? "Analisando o extrato..."
-                        : "Seu próximo passo começa aqui."}
+                      {busy ? "Analisando o extrato..." : "Arraste o arquivo aqui"}
                     </h3>
-                    <p>Exporte seu extrato no banco e envie o arquivo aqui.</p>
                     <div className="file-actions upload-actions">
                       <Button
-                        variant="outline"
                         disabled={busy}
-                        onClick={() => chooseFile(".csv")}
+                        onClick={() => chooseFile(".csv,.ofx,.xlsx")}
                       >
                         <Upload size={16} />
-                        Enviar CSV
-                      </Button>
-                      <Button
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => chooseFile(".xlsx")}
-                      >
-                        <FileSpreadsheet size={16} />
-                        Enviar Excel
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        disabled={busy}
-                        onClick={() => chooseFile(".ofx")}
-                      >
-                        Enviar OFX
+                        Escolher arquivo
                       </Button>
                     </div>
                     <input
@@ -3820,16 +3613,16 @@ export default function FinanceApp({
                       onChange={(e) => void readFile(e.target.files?.[0])}
                     />
                     <small>
-                      O arquivo é lido no seu navegador. Você confirma o que
-                      será salvo.
+                      Lido no seu navegador. Você confere antes de salvar.
                     </small>
                   </div>
-                  <div className="import-help">
-                    <Info size={17} />
+                  <details className="import-help">
+                    <summary>
+                      <Info size={15} /> Ver formato aceito e modelos
+                    </summary>
                     <div>
-                      <strong>Um formato simples, sem complicação.</strong>
                       <p>
-                        CSV e XLSX: o NEXO localiza Data, Descrição e Valor,
+                        CSV e XLSX: o Oikonomos localiza Data, Descrição e Valor,
                         mesmo após os dados da conta. Use valores negativos para
                         despesas. ID é opcional. Datas em DD/MM/AAAA ou
                         AAAA-MM-DD. A primeira aba do XLSX será usada.
@@ -3851,56 +3644,15 @@ export default function FinanceApp({
                         Baixar exemplo OFX <Download size={12} />
                       </a>
                     </div>
-                  </div>
+                  </details>
                 </section>
-                <aside className="panel import-side">
-                  <span className="eyebrow">VOCÊ NO CONTROLE</span>
-                  <h2>
-                    Organização em
-                    <br />
-                    três passos.
-                  </h2>
-                  {[
-                    {
-                      n: "01",
-                      title: "Escolha seu extrato",
-                      text: "Exporte o arquivo no aplicativo do seu banco.",
-                    },
-                    {
-                      n: "02",
-                      title: "Revise com calma",
-                      text: "Confira categorias e lançamentos. Duplicatas são identificadas.",
-                    },
-                    {
-                      n: "03",
-                      title: "Veja tudo fazer sentido",
-                      text: "Confirme e acompanhe seus números no painel.",
-                    },
-                  ].map((s) => (
-                    <div className="import-step" key={s.n}>
-                      <span>{s.n}</span>
-                      <div>
-                        <strong>{s.title}</strong>
-                        <p>{s.text}</p>
-                      </div>
-                    </div>
-                  ))}
-                  <div className="connection-note">
-                    <LockKeyhole size={18} />
-                    <strong>Nenhum banco conectado</strong>
-                    <p>
-                      Este MVP usa importação manual. Uma conexão Open Finance
-                      dependerá de integração e autorização futuras.
-                    </p>
-                  </div>
-                </aside>
                 {pendingSheet && (
                   <section className="panel preview-panel">
                     <div className="panel-heading">
                       <div>
                         <h2>Quais são as colunas do seu arquivo?</h2>
                         <p>
-                          {pendingSheet.name} · Indique os campos para o NEXO
+                          {pendingSheet.name} · Indique os campos para o Oikonomos
                           ler os lançamentos.
                         </p>
                       </div>
@@ -3997,7 +3749,7 @@ export default function FinanceApp({
                       </Button>
                     </div>
                     <p className="preview-note">
-                      O NEXO localiza a tabela automaticamente, mesmo após os
+                      O Oikonomos localiza a tabela automaticamente, mesmo após os
                       dados da conta. Saldo não é uma entrada ou despesa. A
                       prévia abaixo ainda não foi salva.
                     </p>
@@ -4206,9 +3958,15 @@ export default function FinanceApp({
                   <div className="panel-heading">
                     <div>
                       <h2>Suas categorias</h2>
-                      <p>Uma organização que faz sentido para vocês</p>
                     </div>
-                    <Tags size={19} />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-pressed={organizing}
+                      onClick={() => setOrganizing((v) => !v)}
+                    >
+                      {organizing ? "Pronto" : "Organizar grupos"}
+                    </Button>
                   </div>
                   <div className="category-list">
                     {orderedCategories(state.categories).map((c) => {
@@ -4243,7 +4001,7 @@ export default function FinanceApp({
                                 ` · ${childrenOf(c.id, state.categories).length} ${childrenOf(c.id, state.categories).length === 1 ? "subcategoria" : "subcategorias"}`}
                             </small>
                           </span>
-                          {!hasChildren && c.id !== "income" && (
+                          {organizing && !hasChildren && c.id !== "income" && (
                             <select
                               className="category-parent"
                               aria-label={`Grupo de ${c.name}`}
@@ -4277,7 +4035,10 @@ export default function FinanceApp({
                   <div className="panel-heading">
                     <div>
                       <h2>Categorização automática</h2>
-                      <p>Primeira regra correspondente, de cima para baixo</p>
+                      <p>
+                        Vale a primeira regra que bater, de cima para baixo, nas
+                        próximas importações.
+                      </p>
                     </div>
                     <Button
                       variant="outline"
@@ -4311,11 +4072,6 @@ export default function FinanceApp({
                       <p className="muted">Crie sua primeira regra.</p>
                     )}
                   </div>
-                  <div className="inline-note">
-                    <Info size={15} />
-                    As regras se aplicam às próximas importações. Você pode
-                    ajustar a categoria na prévia.
-                  </div>
                 </section>
               </div>
             )}
@@ -4344,57 +4100,6 @@ export default function FinanceApp({
                   onOpen={openEdit}
                 />
               </div>
-            )}
-            {page === "insights" && (
-              <>
-                <div className="insights-intro">
-                  <span className="insight-orb">
-                    <Sparkles size={28} />
-                  </span>
-                  <div>
-                    <h2>Seus números têm algo a dizer.</h2>
-                    <p>
-                      Leituras simples dos seus dados para ajudar a planejar o
-                      próximo mês.
-                    </p>
-                  </div>
-                  <span className="subtle-chip">
-                    Análise por regras · sem IA externa
-                  </span>
-                </div>
-                <div className="insights-grid">
-                  {insightCards.map((c) => (
-                    <section
-                      className={`panel full-insight ${c.color}`}
-                      key={c.label}
-                    >
-                      <span className="insight-card-icon">
-                        <c.icon size={23} />
-                      </span>
-                      <div className="eyebrow">{c.label}</div>
-                      <h2>{c.title}</h2>
-                      <p>{c.text}</p>
-                      <Button
-                        variant="outline"
-                        onClick={() =>
-                          go(c.color === "amber" ? "budgets" : "transactions")
-                        }
-                      >
-                        {c.color === "amber"
-                          ? "Revisar orçamento"
-                          : "Explorar lançamentos"}
-                        <ArrowRight size={14} />
-                      </Button>
-                    </section>
-                  ))}
-                </div>
-                <div className="inline-note">
-                  <Info size={16} />
-                  As sugestões usam somente os lançamentos visíveis e não
-                  consideram saldo bancário inicial, investimentos ou
-                  compromissos futuros.
-                </div>
-              </>
             )}
             {page === "planning" && (
               <RecurringPage
@@ -4434,6 +4139,7 @@ export default function FinanceApp({
                   }))
                 }
                 moveToSchedule={moveLaunchedToSchedule}
+                moveTransaction={moveTransactionDate}
                 savePersonal={(schedule) =>
                   mutate({ action: "personalSchedule", schedule }, (s) => ({
                     ...s,
@@ -4486,14 +4192,11 @@ export default function FinanceApp({
                   }
                 />
                 <section className="panel settings-card">
-                  <span className="settings-icon">
-                    <Users size={24} />
-                  </span>
-                  <h2>Uma casa. Dois acessos.</h2>
+                  <h2>Conta e privacidade</h2>
                   <p>
-                    Cada pessoa tem sua própria conta. Lançamentos pessoais são
-                    visíveis apenas para quem os criou; os compartilhados
-                    aparecem para os dois.
+                    {mode === "local"
+                      ? "Os dados ficam só neste navegador. Para usar com a outra pessoa da casa, entre no espaço privado."
+                      : "Cada pessoa tem sua conta. O que é pessoal só quem criou vê; o que é da casa, os dois veem."}
                   </p>
                   <div className="settings-row">
                     <span>Ambiente atual</span>
@@ -4501,77 +4204,39 @@ export default function FinanceApp({
                       {mode === "local" ? "Neste navegador" : "Conta privada"}
                     </strong>
                   </div>
-                  <div className="settings-row">
-                    <span>Participantes da casa</span>
-                    <strong>Até 2 pessoas</strong>
-                  </div>
-                  <div className="settings-row">
-                    <span>Cadastro público</span>
-                    <strong>Desativado</strong>
-                  </div>
-                  <Button
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() =>
-                      mode === "local" ? showModal("login") : logout()
-                    }
-                  >
-                    {mode === "local" ? (
-                      <LockKeyhole size={15} />
-                    ) : (
-                      <LogOut size={15} />
-                    )}{" "}
-                    {mode === "local"
-                      ? "Acessar espaço privado"
-                      : "Encerrar sessão"}
-                  </Button>
-                </section>
-                <section className="panel settings-card">
-                  <span className="settings-icon">
-                    <ShieldCheck size={24} />
-                  </span>
-                  <h2>Clareza também na privacidade.</h2>
-                  <p>
-                    {mode === "local"
-                      ? "Os dados importados no espaço local ficam somente neste navegador e não são sincronizados entre os dois acessos. Para sincronizar a casa, use o espaço privado."
-                      : "Seus dados são armazenados no banco do servidor e protegidos por sessão e verificação de acesso."}
-                  </p>
-                  <div className="settings-row">
-                    <span>Conexão com bancos</span>
-                    <strong>Não configurada</strong>
-                  </div>
-                  <div className="settings-row">
-                    <span>Open Finance</span>
-                    <strong>Integração futura</strong>
-                  </div>
-                  <div className="settings-row">
-                    <span>Exportação</span>
-                    <strong>CSV disponível</strong>
-                  </div>
-                  {mode === "local" && (
+                  <div className="settings-actions">
                     <Button
                       variant="outline"
-                      onClick={() => showModal("reset")}
+                      disabled={busy}
+                      onClick={() =>
+                        mode === "local" ? showModal("login") : logout()
+                      }
                     >
-                      <RotateCcw size={15} />
-                      Limpar dados locais
+                      {mode === "local" ? (
+                        <LockKeyhole size={15} />
+                      ) : (
+                        <LogOut size={15} />
+                      )}{" "}
+                      {mode === "local"
+                        ? "Acessar espaço privado"
+                        : "Encerrar sessão"}
                     </Button>
-                  )}
+                    {mode === "local" && (
+                      <Button
+                        variant="outline"
+                        onClick={() => showModal("reset")}
+                      >
+                        <RotateCcw size={15} />
+                        Limpar dados locais
+                      </Button>
+                    )}
+                  </div>
                 </section>
               </div>
             )}
           </div>
           <footer className="footer">
-            <span>
-              <span className="footer-logo">n↗</span> NEXO Finance
-            </span>
             <MobileTools />
-            <span>
-              <ShieldCheck size={12} />
-              {mode === "local"
-                ? "Dados neste navegador · nenhum banco conectado"
-                : "Espaço privado · nenhum banco conectado"}
-            </span>
           </footer>
         </main>
       </div>
@@ -4731,7 +4396,7 @@ export default function FinanceApp({
                     action: "navigate",
                   },
                   {
-                    label: "Central NEXO",
+                    label: "Ferramentas",
                     page: "workspace",
                     action: "navigate",
                   },

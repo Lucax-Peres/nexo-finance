@@ -113,10 +113,10 @@ export function buildCalendarFeed(state: State, today: string, now = new Date())
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//NEXO Finance//Calendario//PT-BR",
+    "PRODID:-//Oikonomos//Calendario//PT-BR",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
-    "X-WR-CALNAME:NEXO Finance",
+    "X-WR-CALNAME:Oikonomos",
     "X-WR-CALDESC:Vencimentos\, entradas previstas e lançamentos da casa",
     "REFRESH-INTERVAL;VALUE=DURATION:PT6H",
     "X-PUBLISHED-TTL:PT6H",
@@ -154,7 +154,7 @@ export function buildCalendarFeed(state: State, today: string, now = new Date())
         `${e.id}-${e.date}`,
         e.date,
         summary(e),
-        `${e.kind === "inflow" ? (e.status === "paid" ? "Recebido" : "A receber") : statusText[e.status]}${e.personal ? " · pessoal" : ""} · NEXO Finance`,
+        `${e.kind === "inflow" ? (e.status === "paid" ? "Recebido" : "A receber") : statusText[e.status]}${e.personal ? " · pessoal" : ""} · Oikonomos`,
         e.kind !== "inflow" && e.status !== "paid",
       );
     for (const t of launchedOfMonth(state, month)) {
@@ -170,7 +170,7 @@ export function buildCalendarFeed(state: State, today: string, now = new Date())
             ? `parcela ${t.installment}/${t.installments}`
             : "",
           t.owner === "shared" ? "" : "pessoal",
-          "NEXO Finance",
+          "Oikonomos",
         ]
           .filter(Boolean)
           .join(" · "),
@@ -182,7 +182,7 @@ export function buildCalendarFeed(state: State, today: string, now = new Date())
         `${w.id}-${w.date}`,
         w.date,
         `Fim da garantia: ${w.name}`,
-        "A garantia deste bem termina hoje · NEXO Finance",
+        "A garantia deste bem termina hoje · Oikonomos",
         true,
       );
   }

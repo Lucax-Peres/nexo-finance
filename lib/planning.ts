@@ -11,6 +11,14 @@ const recordedAs = {
   category: z.string().max(80).optional(),
   account: z.string().trim().min(1).max(80).optional(),
 };
+/**
+ * A monthly item moved to another day in some months only ("2026-12" → 7),
+ * dragged in the calendar. The usual day stays for every other month.
+ */
+export const movedDaysSchema = z
+  .record(monthSchema, z.number().int().min(1).max(31))
+  .refine((v) => Object.keys(v).length <= 240, "Muitas datas alteradas.")
+  .optional();
 export const scheduledPaymentSchema = z.object({
   id: z.string().max(100),
   name: z.string().trim().min(1).max(80),
@@ -27,6 +35,7 @@ export const scheduledInflowSchema = z.object({
   date: dateSchema,
   repeat: z.enum(["once", "monthly"]),
   received: z.array(monthSchema).max(1200),
+  moved: movedDaysSchema,
   ...recordedAs,
 });
 /** Only web addresses: a link is opened by the other person too. */
@@ -97,6 +106,7 @@ export const planningSchema = z.object({
         // Optional for bills saved before: they count as fixed bills with no category.
         type: z.enum(["subscription", "bill"]).optional(),
         category: z.string().max(80).optional(),
+        moved: movedDaysSchema,
       }),
     )
     .max(100),

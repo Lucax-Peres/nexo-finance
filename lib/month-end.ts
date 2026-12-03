@@ -1,6 +1,6 @@
 import { isEconomic, type State, type Transaction } from "./domain";
 import { addMonths, emptyPlanning } from "./planning";
-import { inflowsOfMonth } from "./calendar";
+import { billDate, inflowsOfMonth } from "./calendar";
 import { isPlannedLaunch } from "./planned";
 
 export const daysInMonth = (month: string) => {
@@ -106,7 +106,7 @@ export function monthEndForecast(
               id: b.id,
               name: b.name,
               amount: b.amount,
-              date: `${month}-${String(Math.min(b.day, days)).padStart(2, "0")}`,
+              date: billDate(b, month),
             })),
           ...[
             ...(planning.payments ?? []),

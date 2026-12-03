@@ -257,6 +257,8 @@ export default function InvestPage() {
       <section className="indicator-grid" aria-label="Indicadores do mercado">
         {indicatorCards.map((card) => {
           const reading = live[card.key];
+          // A rate the Banco Central did not return is left out, not shown empty.
+          if (!reading && status === "ready") return null;
           return (
             <article
               key={card.key}

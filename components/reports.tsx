@@ -139,6 +139,15 @@ export function YearPortrait({
 }) {
   const y = yearPortrait(rows, year, today),
     scale = Math.max(1, ...y.months.map((m) => Math.max(m.income, m.expenses)));
+  // Only the stretch of the year with entries (up to this month).
+  const firstUsed = y.months.findIndex((m) => !m.empty),
+    lastUsed = Math.max(
+      ...y.months.map((m, i) =>
+        !m.empty || m.month === today.slice(0, 7) ? i : -1,
+      ),
+    ),
+    shown =
+      firstUsed < 0 ? y.months : y.months.slice(firstUsed, lastUsed + 1);
   return (
     <section className="panel year-panel" aria-labelledby="year-title">
       <div className="panel-heading">
@@ -166,8 +175,11 @@ export function YearPortrait({
           <small>{brl(y.averageLeft)} por mês, em média</small>
         </div>
       </div>
-      <ul className="year-chart">
-        {y.months.map((m) => (
+      <ul
+        className="year-chart"
+        style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}
+      >
+        {shown.map((m) => (
           <li key={m.month}>
           <button
             type="button"

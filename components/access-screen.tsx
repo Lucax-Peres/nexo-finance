@@ -1,4 +1,5 @@
 "use client";
+import { BRAND, BrandMark } from "./brand";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import {
   ArrowRight,
@@ -18,7 +19,7 @@ type Step = "login" | "totp" | "backup" | "request" | "reset";
 
 const googleMessage = (error: string) =>
   error === "signup_disabled" || error === "account_not_linked"
-    ? "Esta conta Google não tem acesso à casa. Use o Gmail cadastrado no NEXO ou entre com e-mail e senha."
+    ? "Esta conta Google não tem acesso à casa. Use o Gmail cadastrado no Oikonomos ou entre com e-mail e senha."
     : "Não foi possível entrar com o Google. Tente novamente ou use e-mail e senha.";
 
 const titles: Record<Step, string> = {
@@ -240,10 +241,11 @@ export default function AccessScreen({
           <header className="auth-top">
             <span className="auth-logo">
               <span className="auth-logo-mark" aria-hidden="true">
-                n<i>↗</i>
+                <BrandMark size={26} />
               </span>
               <span>
-                NEXO<small>FINANCE</small>
+                {BRAND}
+                <small>finanças da casa</small>
               </span>
             </span>
             <span className="auth-chip">
