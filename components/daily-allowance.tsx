@@ -9,11 +9,9 @@ const SIZE = 104,
   RADIUS = (SIZE - STROKE) / 2,
   CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-/** "até o dia 5", "até amanhã" or "até o fim do mês". */
+/** The amount holds until the end of the month (the last day reads "hoje"). */
 export function allowanceWhen(a: Allowance) {
-  // Held back by the whole month, the amount holds until its end.
-  if (!a.until || a.limitedBy === "month") return "até o fim do mês";
-  return a.days === 1 ? "até amanhã" : `até o dia ${Number(a.until.slice(8))}`;
+  return a.days === 1 ? "hoje, último dia do mês" : "até o fim do mês";
 }
 
 /**
@@ -35,13 +33,11 @@ export default function DailyAllowance({
   const detail =
     a.perDay <= 0
       ? a.available < 0
-        ? `Até lá, gastos e contas passam o que entrou em ${brl(-a.available)}.`
-        : a.limitedBy === "month"
-          ? "As contas que faltam passam do que deve entrar no mês."
-          : "O que entrou já está separado para as contas."
-      : a.limitedBy === "month"
-        ? "No ritmo que fecha o mês sem faltar, já contando as contas."
-        : `${brl(a.available)} livres por ${a.days} ${a.days === 1 ? "dia" : "dias"}, já sem as contas.`;
+        ? `As contas e os gastos do mês passam o que entra em ${brl(-a.available)}.`
+        : "O que ainda entra no mês já está separado para as contas."
+      : a.usual > 0 && a.perDay < a.usual
+        ? "Menos que o seu dia a dia normal: dá para fechar o mês, com cuidado."
+        : "Fecha o mês sem faltar, já contando as contas e o que ainda entra.";
   return (
     <div
       className={cn("allowance", tone, className)}
@@ -86,7 +82,7 @@ export default function DailyAllowance({
           </strong>
         ) : (
           <strong className="allowance-value hold">
-            Sem folga {when}: segure os gastos
+            Sem folga no mês: segure os gastos
           </strong>
         )}
         <small>{detail}</small>

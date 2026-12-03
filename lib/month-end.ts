@@ -502,50 +502,30 @@ export function forecastTone(f: MonthForecast): "pos" | "warn" | "neg" {
 }
 
 /**
- * "Quanto dá para gastar hoje": what can be spent per day, from today until
- * the next expected income (or the end of the month), without the month's
- * balance going below zero. It is the money in hand after the bills due
- * before that income, split by the days until it, and never more than the
- * pace that still closes the month at zero (so a heavy bill after the income
- * counts too). Late income counts as arriving tomorrow. Whole reais, rounded
- * down. Only for the month running today.
+ * "Quanto dá para gastar hoje": the day-to-day spending per day, from today to
+ * the end of the month, that still closes the month at zero. It is what came
+ * in and is still expected, minus what went out and the bills still open, over
+ * the days left. The app does not know the bank balance carried from earlier
+ * months, so a "money in hand until the salary" figure would read "no room"
+ * at the start of almost every month; the tight days before an income show in
+ * the timeline ("Dia mais apertado") instead. Whole reais, rounded down. Only
+ * for the month running today.
  */
 export function dailyAllowance(f: MonthForecast, today: string) {
   if (f.status !== "current") return null;
-  const day = dayOf(today);
-  const next = f.inflows
-    .map((i) => ({ ...i, at: Math.max(dayOf(i.date), day + 1) }))
-    .filter((i) => i.at <= f.days)
-    .sort((a, b) => a.at - b.at)[0];
-  const end = next ? next.at : f.days + 1,
-    days = end - day;
-  const available =
-    f.received -
-    f.spent -
-    f.bills
-      .filter((b) => dayOf(b.date) < end)
-      .reduce((sum, b) => sum + b.amount, 0);
-  const untilIncome = Math.floor(available / days),
-    // Left for the rest of the month once every bill and income is in.
-    toMonthEnd = Math.floor(
-      (f.received + f.incomePending - f.spent - f.billsPending) /
-        (f.days - day + 1),
-    );
-  const perDay = Math.max(
-    0,
-    Math.floor(Math.min(untilIncome, toMonthEnd) / 100) * 100,
-  );
+  const days = f.days - dayOf(today) + 1;
+  const available = f.received + f.incomePending - f.spent - f.billsPending;
+  const perDay = Math.max(0, Math.floor(available / days / 100) * 100);
   return {
     perDay,
-    /** The day the next income is expected; null: until the end of the month. */
-    until: next ? `${f.month}-${String(next.at).padStart(2, "0")}` : null,
-    untilName: next?.name ?? null,
+    /** Kept for callers: the amount always holds until the end of the month. */
+    until: null as string | null,
+    untilName: null as string | null,
     /** Days the amount is for, today included. */
     days,
-    /** Money in hand after the bills due before the next income. */
+    /** Money for the day to day until the end of the month (negative: short). */
     available,
-    limitedBy:
-      toMonthEnd < untilIncome ? ("month" as const) : ("income" as const),
+    limitedBy: "month" as const,
     /** The usual day-to-day spending, to compare with (0 without history). */
     usual: f.basis === "none" ? 0 : f.daily,
     /** 0 to 1: how much of a usual day fits (1 with room and no history). */

@@ -442,7 +442,7 @@ test("cor do resultado: verde sobra, âmbar se a renda não entrou, vermelho só
   assert.equal(forecastTone(f), "pos");
 });
 
-test("quanto dá para gastar por dia até a próxima entrada", () => {
+test("quanto dá para gastar por dia até o fim do mês, coerente com a previsão", () => {
   const s = emptyState();
   s.forecastAssumptions = { off: ["daily"] };
   s.planning = {
@@ -459,36 +459,39 @@ test("quanto dá para gastar por dia até a próxima entrada", () => {
     tx("in", "2026-11-01", 100000, { description: "Sobra de outubro" }),
     tx("out", "2026-11-01", -20000, { description: "Padaria" }),
   ];
-  // Day 2: 1000 − 200 − 200 (Luz on day 3) = 600 for days 2, 3 and 4.
+  // Day 2: 1000 in + 9000 still expected − 200 out − 3200 of open bills,
+  // over the 29 days left (today included).
   let f = monthEndForecast(s, rows, "2026-11", "2026-11-02");
   let a = dailyAllowance(f, "2026-11-02")!;
-  assert.equal(a.until, "2026-11-05");
-  assert.equal(a.untilName, "Salário");
-  assert.equal(a.days, 3);
-  assert.equal(a.available, 60000);
-  assert.equal(a.perDay, 20000);
-  assert.equal(a.limitedBy, "income");
-  // No room before the salary: zero, never negative.
-  rows.push(tx("big", "2026-11-02", -90000, { description: "Conserto" }));
-  f = monthEndForecast(s, rows, "2026-11", "2026-11-02");
+  assert.equal(a.available, 100000 + 900000 - 20000 - 320000);
+  assert.equal(a.days, 29);
+  assert.equal(a.perDay, Math.floor(660000 / 29 / 100) * 100);
+  assert.equal(a.until, null);
+  // The same money as the forecast (daily pace switched off): before the
+  // salary the month still closes positive, so there is room every day.
+  assert.equal(f.projected, a.available);
+  assert.ok(a.perDay > 0);
+  // When the month cannot close: zero, never negative.
+  const heavy = [...rows, tx("big", "2026-11-02", -700000, { description: "Conserto" })];
+  f = monthEndForecast(s, heavy, "2026-11", "2026-11-02");
   a = dailyAllowance(f, "2026-11-02")!;
   assert.equal(a.perDay, 0);
   assert.equal(a.share, 0);
-  // After the salary: until the end of the month, after the rent.
+  assert.ok(a.available < 0);
+  // After the salary, until the end of the month, after the rent.
   rows.push(tx("sal", "2026-11-05", 900000, { description: "Salário" }));
   s.planning.inflows![0].received = ["2026-11"];
   s.planning.payments![0].paid = true;
   f = monthEndForecast(s, rows, "2026-11", "2026-11-10");
   a = dailyAllowance(f, "2026-11-10")!;
-  assert.equal(a.until, null);
   assert.equal(a.days, 21);
-  // 1000 + 9000 − 200 − 900 − 3000 = 5900 over 21 days, whole reais.
-  assert.equal(a.perDay, Math.floor(590000 / 21 / 100) * 100);
+  // 1000 + 9000 − 200 − 3000 (rent still open) = 6800 over 21 days.
+  assert.equal(a.perDay, Math.floor(680000 / 21 / 100) * 100);
   // A month that is not today's has no daily amount.
   assert.equal(dailyAllowance(monthEndForecast(s, rows, "2026-12", "2026-11-10"), "2026-11-10"), null);
 });
 
-test("quanto dá por dia respeita o fim do mês e a entrada atrasada conta para amanhã", () => {
+test("quanto dá por dia conta a entrada atrasada como ainda por vir", () => {
   const s = emptyState();
   s.planning = {
     ...emptyPlanning(),
@@ -501,12 +504,10 @@ test("quanto dá por dia respeita o fim do mês e a entrada atrasada conta para 
   };
   s.forecastAssumptions = { off: ["daily"] };
   const rows = [tx("in", "2026-11-01", 400000, { description: "Saldo" })];
-  // Day 8, salary late: it counts as arriving tomorrow, so today has 4000;
-  // but the whole month only has 4000 + 3000 − 5000 = 2000 for 23 days.
+  // Day 8, salary late but still expected: 4000 + 3000 − 5000 = 2000 for 23 days.
   const f = monthEndForecast(s, rows, "2026-11", "2026-11-08");
   const a = dailyAllowance(f, "2026-11-08")!;
-  assert.equal(a.until, "2026-11-09");
-  assert.equal(a.days, 1);
+  assert.equal(a.days, 23);
   assert.equal(a.limitedBy, "month");
   assert.equal(a.perDay, Math.floor(200000 / 23 / 100) * 100);
 });
