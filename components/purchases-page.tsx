@@ -7,6 +7,7 @@ import {
   PackageCheck,
   Pencil,
   PiggyBank,
+  Plus,
   ShieldCheck,
   ShoppingBag,
   Trash2,
@@ -360,7 +361,8 @@ export default function PurchasesPage({
     summary = purchasesSummary(planning, today),
     [tab, setTab] = useState<"planned" | "goods">("planned"),
     [open, setOpen] = useState<{ id: string; panel: "save" | "buy" | "edit" | "warranty" } | null>(null),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [adding, setAdding] = useState(false);
 
   const toggle = (id: string, panel: "save" | "buy" | "edit" | "warranty") =>
     setOpen((o) => (o?.id === id && o.panel === panel ? null : { id, panel }));
@@ -696,16 +698,31 @@ export default function PurchasesPage({
               );
             })}
           </section>
-          <form className="panel purchases-form tool-form" onSubmit={add}>
-            <h2>Nova compra</h2>
-            <PurchaseFields state={state} />
-            <Button className="form-submit" disabled={busy}>
-              Adicionar à lista
-            </Button>
-            <p className="muted">
-              A lista é da casa: os dois membros veem e podem atualizar.
-            </p>
-          </form>
+          {adding ? (
+            <form className="panel purchases-form tool-form" onSubmit={add}>
+              <h2>
+                Nova compra
+                <button
+                  type="button"
+                  className="cal-form-close"
+                  aria-label="Fechar o formulário"
+                  onClick={() => setAdding(false)}
+                >
+                  ×
+                </button>
+              </h2>
+              <PurchaseFields state={state} />
+              <Button className="form-submit" disabled={busy}>
+                Adicionar à lista
+              </Button>
+            </form>
+          ) : (
+            <div className="purchases-form-closed">
+              <Button variant="outline" onClick={() => setAdding(true)}>
+                <Plus size={15} /> Nova compra
+              </Button>
+            </div>
+          )}
         </div>
       ) : (
         <section className="purchases-goods" aria-label="Bens da casa">

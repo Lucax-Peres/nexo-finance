@@ -1,5 +1,5 @@
 import { isEconomic, normalize, type State } from "./domain";
-import { dueDate, paymentStatus } from "./calendar";
+import { billDate, paymentStatus } from "./calendar";
 import { emptyPlanning, type Planning } from "./planning";
 
 export type Bill = Planning["bills"][number];
@@ -45,7 +45,7 @@ export function recurringItems(
 ) {
   return planning.bills
     .map((b) => {
-      const date = dueDate(month, b.day);
+      const date = billDate(b, month);
       return {
         ...b,
         type: billType(b),
@@ -53,7 +53,7 @@ export function recurringItems(
         status: paymentStatus(date, b.paidMonths.includes(month), today),
       };
     })
-    .sort((a, b) => a.day - b.day || a.name.localeCompare(b.name));
+    .sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
 }
 
 /** Monthly and yearly totals, by type, and how much of this month is already paid. */

@@ -85,8 +85,8 @@ export function reminderMessage(items: DueItem[]) {
     tomorrow = items.filter((i) => i.daysLeft === 1),
     line = (i: DueItem) => `${i.name} · ${money(i.amount)}`;
   const title = today.length
-    ? `NEXO · ${today.length === 1 ? "1 conta vence hoje" : `${today.length} contas vencem hoje`}`
-    : `NEXO · ${tomorrow.length === 1 ? "1 conta vence amanhã" : `${tomorrow.length} contas vencem amanhã`}`;
+    ? `Oikonomos · ${today.length === 1 ? "1 conta vence hoje" : `${today.length} contas vencem hoje`}`
+    : `Oikonomos · ${tomorrow.length === 1 ? "1 conta vence amanhã" : `${tomorrow.length} contas vencem amanhã`}`;
   const body = [
     ...(today.length ? [`Hoje: ${today.map(line).join("; ")}`] : []),
     ...(tomorrow.length ? [`Amanhã: ${tomorrow.map(line).join("; ")}`] : []),

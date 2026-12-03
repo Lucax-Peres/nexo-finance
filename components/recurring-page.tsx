@@ -95,7 +95,9 @@ export default function RecurringPage({
     .map((c) => ({ ...c, name: categoryLabel(c, state.categories) }));
   const [draft, setDraft] = useState<Draft>(blank("subscription")),
     [editing, setEditing] = useState<string | null>(null),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    // The add form stays closed until asked for (or a suggestion is used).
+    [adding, setAdding] = useState(false);
 
   /** A valid bill from the form fields, or an error message. */
   function read(form: Draft): Omit<Bill, "id" | "paidMonths"> | string {
@@ -345,6 +347,16 @@ export default function RecurringPage({
 
         <div className="recurring-side">
           <section className="panel recurring-add">
+            {!adding ? (
+              <Button
+                variant="outline"
+                className="recurring-open"
+                onClick={() => setAdding(true)}
+              >
+                <Plus size={15} /> Adicionar conta ou assinatura
+              </Button>
+            ) : (
+            <>
             <div className="panel-heading">
               <div>
                 <h2>
@@ -352,6 +364,14 @@ export default function RecurringPage({
                 </h2>
                 <p>Aparece no Calendário todo mês, no dia da cobrança.</p>
               </div>
+              <button
+                type="button"
+                className="cal-form-close"
+                aria-label="Fechar o formulário"
+                onClick={() => setAdding(false)}
+              >
+                ×
+              </button>
             </div>
             <form onSubmit={add}>
               <div
@@ -471,6 +491,8 @@ export default function RecurringPage({
                 {draft.type === "subscription" ? "assinatura" : "conta"}
               </Button>
             </form>
+            </>
+            )}
           </section>
 
           {suggestions.length > 0 && (
@@ -507,6 +529,7 @@ export default function RecurringPage({
                             : "leisure",
                         });
                         setError("");
+                        setAdding(true);
                         document
                           .querySelector(".recurring-add")
                           ?.scrollIntoView({

@@ -118,7 +118,7 @@ export async function addHouseholdPerson(by: Membership, rawEmail: string) {
   const entry = await entryOptions();
   if (!entry.google && !entry.mail)
     throw new HouseholdError(
-      "Ative o login com Google ou configure o envio de e-mail em Central NEXO → Integrações antes de adicionar alguém.",
+      "Ative o login com Google ou configure o envio de e-mail em Ferramentas → Integrações antes de adicionar alguém.",
     );
   const next = nextAccess(await householdPeople(by.household_id));
   if (!next)

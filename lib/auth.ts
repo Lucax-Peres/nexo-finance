@@ -60,10 +60,10 @@ export function createAuth(bootstrap = false) {
       database: { validateSchema: false },
     },
     plugins: [
-      twoFactor({ issuer: "NEXO Finance" }),
+      twoFactor({ issuer: "Oikonomos" }),
       // Face ID, Touch ID or the phone's fingerprint. Registering one needs a
       // signed-in session, so only existing members can add a passkey.
-      passkey({ rpName: "NEXO Finance" }),
+      passkey({ rpName: "Oikonomos" }),
       nextCookies(),
     ],
   });

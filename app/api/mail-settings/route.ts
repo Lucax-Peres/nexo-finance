@@ -72,8 +72,8 @@ export async function POST(request: Request) {
     await transport.sendMail({
       from: user.email,
       to: user.email,
-      subject: "NEXO · Envio de e-mail configurado",
-      text: "O envio de e-mails do NEXO foi testado. A recuperação de acesso está disponível no login. Se você não realizou essa configuração, revise seu acesso e revogue a senha de app do Google.",
+      subject: "Oikonomos · Envio de e-mail configurado",
+      text: "O envio de e-mails do Oikonomos foi testado. A recuperação de acesso está disponível no login. Se você não realizou essa configuração, revise seu acesso e revogue a senha de app do Google.",
     });
     await execute(
       "INSERT INTO finance_secret(id,payload,updated_at) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at",

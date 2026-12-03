@@ -57,7 +57,7 @@ export async function POST(request: Request) {
       if (!claim.length)
         return privateJson({ error: "Aguarde um minuto para testar de novo." }, 429);
       const sent = await notifyMember(member.user_id, {
-        title: "NEXO · Teste de aviso",
+        title: "Oikonomos · Teste de aviso",
         body: "Tudo certo: os lembretes de vencimento chegam mesmo com o app fechado.",
         tag: "nexo-test",
         url: "/?avisos=1",

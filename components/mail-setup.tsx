@@ -58,7 +58,7 @@ export default function MailSetup({
           <h3>Usar seu Gmail cadastrado</h3>
           <p>
             Crie uma senha de app de 16 letras no Google. Ela será validada no
-            Gmail e armazenada de forma criptografada no servidor do NEXO.
+            Gmail e armazenada de forma criptografada no servidor do Oikonomos.
           </p>
           <a
             className="text-button"

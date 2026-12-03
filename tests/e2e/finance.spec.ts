@@ -51,15 +51,9 @@ test("central de ajuda pesquisa orientações e abre a funcionalidade", async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.getByRole("button", { name: "Abrir menu" }).click();
-  await page
-    .getByRole("button", { name: "Ajuda e documentação", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Ajuda", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Entenda o NEXO, passo a passo." }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Bem-vindo ao NEXO Finance" }),
+    page.getByRole("heading", { name: "Ajuda", exact: true }),
   ).toBeVisible();
   expect(
     await page.evaluate(
@@ -72,7 +66,7 @@ test("central de ajuda pesquisa orientações e abre a funcionalidade", async ({
   ).toBeVisible();
   await page.getByRole("button", { name: "Abrir Importar extrato" }).click();
   await expect(
-    page.getByRole("heading", { name: "Do extrato à clareza." }),
+    page.getByRole("heading", { name: "Importar extrato", exact: true }),
   ).toBeVisible();
 });
 test("busca rápida mantém o foco enquanto a consulta é digitada", async ({
@@ -82,11 +76,11 @@ test("busca rápida mantém o foco enquanto a consulta é digitada", async ({
   await page.getByRole("button", { name: "Busca rápida" }).click();
   const search = page.getByPlaceholder("Buscar páginas e ações");
   await search.click();
-  await search.pressSequentially("Central");
-  await expect(search).toHaveValue("Central");
+  await search.pressSequentially("Ferram");
+  await expect(search).toHaveValue("Ferram");
   await expect(search).toBeFocused();
   await expect(
-    page.getByRole("option", { name: "Central NEXO" }),
+    page.getByRole("option", { name: "Ferramentas" }),
   ).toBeVisible();
 });
 test("CSV, prévia, deduplicação entre importações e XLSX", async ({ page }) => {
@@ -165,7 +159,7 @@ test("mobile sem overflow e API privada rejeita acesso anônimo", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: /Uma visão clara/ }),
+    page.getByRole("heading", { name: "Visão geral", exact: true }),
   ).toBeVisible();
   expect(
     await page.evaluate(
@@ -173,9 +167,9 @@ test("mobile sem overflow e API privada rejeita acesso anônimo", async ({
     ),
   ).toBeTruthy();
   await page.getByRole("button", { name: "Abrir menu" }).click();
-  await page.getByRole("button", { name: "Insights", exact: true }).click();
+  await page.getByRole("button", { name: "Relatórios", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Seus números têm algo a dizer." }),
+    page.getByRole("heading", { name: "Relatórios", exact: true }),
   ).toBeVisible();
   expect(
     await page.evaluate(
@@ -198,7 +192,7 @@ test("celular: barra inferior navega e cria lançamento; edição em lote só co
   const tab = bar.getByRole("button", { name: "Transações", exact: true });
   await tab.click();
   await expect(
-    page.getByRole("heading", { name: "Cada movimento, no seu lugar." }),
+    page.getByRole("heading", { name: "Transações", exact: true }),
   ).toBeVisible();
   await expect(tab).toHaveAttribute("aria-current", "page");
   await expect(page.getByText("Edição em lote")).toHaveCount(0);
@@ -217,6 +211,7 @@ test("avisos no dia do vencimento, central no sino e edição de lançamento", a
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Calendário", exact: true }).click();
+  await page.getByRole("button", { name: "Agendar pagamento ou entrada" }).click();
   const form = page.locator(".calendar-form");
   await form.getByLabel("Descrição").fill("Conta de luz");
   await form.getByLabel("Valor (R$)").fill("189,90");
@@ -226,6 +221,8 @@ test("avisos no dia do vencimento, central no sino e edição de lançamento", a
       new Date().toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" }),
     );
   await form.getByRole("button", { name: "Agendar" }).click();
+  // The due banner lives on Visão geral only; the bell shows it everywhere.
+  await page.getByRole("button", { name: "Visão geral", exact: true }).click();
   await expect(page.getByText(/Vence hoje: Conta de luz/)).toBeVisible();
   await page
     .getByRole("button", { name: "Avisos: 1 conta vence até amanhã" })
@@ -326,6 +323,7 @@ test("saldo do período: gasto novo entra mesmo com filtro; pagar no calendário
   ).toHaveClass(/selected/);
 
   await page.getByRole("button", { name: "Calendário", exact: true }).click();
+  await page.getByRole("button", { name: "Agendar pagamento ou entrada" }).click();
   const form = page.locator(".calendar-form");
   await form.getByLabel("Descrição").fill("Internet");
   await form.getByLabel("Valor (R$)").fill("99,90");
@@ -446,6 +444,7 @@ test("orçamento pessoal: renda, divisão ajustável, gastos por parte e persist
   await expect(page.getByText("Total 100%")).toBeVisible();
   await expect(wants).toContainText("gastos de R$ 2.000,00");
   await expect(savings).toContainText("sobram · meta de R$ 500,00");
+  await page.getByText("O que conta em cada parte").click();
   await page
     .getByLabel("Parte do orçamento para Alimentação")
     .selectOption("wants");
@@ -580,6 +579,7 @@ test("calendário: entrada prevista entra na previsão e, ao receber, vira recei
     timeZone: "America/Cuiaba",
   });
   const nextJune = `${Number(today.slice(0, 4)) + 1}-06`;
+  await page.getByRole("button", { name: "Agendar pagamento ou entrada" }).click();
   await period.selectOption(nextJune);
   await expect(page.locator(".calendar-form input[type=date]")).toHaveValue(
     `${nextJune}-01`,
@@ -644,6 +644,7 @@ test("contas e assinaturas: cadastrar, pagar e lançar, editar e remover", async
   await expect(page.getByText("Cartões e faturas")).toHaveCount(0);
   await expect(page.getByText("Metas da casa")).toHaveCount(0);
   const add = page.locator(".recurring-add");
+  await add.getByRole("button", { name: "Adicionar conta ou assinatura" }).click();
   await add
     .getByRole("group", { name: "Sugestões rápidas" })
     .getByRole("button", { name: "Netflix" })
@@ -1042,6 +1043,7 @@ test("compras do casal: planejar, guardar, comprar e ver nos bens da casa", asyn
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
   await page.getByRole("button", { name: "Compras do casal", exact: true }).click();
+  await page.getByRole("button", { name: "Nova compra" }).click();
   const form = page.locator(".purchases-form");
   await form.getByLabel("O que vocês querem comprar").fill("Air fryer");
   await form.getByLabel("Preço estimado (R$)").fill("600,00");
@@ -1207,10 +1209,6 @@ test("visualização: comparação, linha do mês, toque no gráfico, filtro sal
   );
   await page.goto("/");
 
-  // Next to the usual: food doubled compared with the three months before.
-  const compare = page.locator(".compare-panel");
-  await expect(compare).toContainText("Alimentação");
-  await expect(compare).toContainText("100% acima");
   await expect(page.locator(".timeline svg")).toBeVisible();
 
   // Tapping a category of the ring opens its entries.
@@ -1261,9 +1259,86 @@ test("visualização: comparação, linha do mês, toque no gráfico, filtro sal
   await expect(tags).toContainText("Pousada");
   await expect(tags).toContainText("iFood sexta");
   await expect(page.locator(".year-panel")).toContainText(`Retrato de ${today.slice(0, 4)}`);
+  // Next to the usual: food (400 + the 120 of Delivery, its subcategory)
+  // against 200 on average in the three months before.
+  const compare = page.locator(".compare-panel");
+  await expect(compare).toContainText("Alimentação");
+  await expect(compare).toContainText("160% acima");
 
   // Calendar: the days with spending are tinted.
   await page.getByRole("button", { name: "Calendário", exact: true }).first().click();
   await expect(page.locator(".calendar-day.heat").first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+test("calendário: arrastar muda a data, desfazer volta, e conta mensal muda só no mês", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" });
+  const shift = (k: number) => {
+    const d = new Date(`${today.slice(0, 7)}-15T12:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() + k);
+    return d.toISOString().slice(0, 7);
+  };
+  const next = shift(1),
+    after = shift(2),
+    mm = next.slice(5, 7);
+  await page.addInitScript((next) => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem(
+      "nexo-local-v1",
+      JSON.stringify({
+        transactions: [],
+        categories: [],
+        rules: [],
+        budgets: {},
+        planning: {
+          incomes: [0, 0],
+          goals: [],
+          cards: [],
+          bills: [{ id: "b1", name: "Internet", amount: 9990, day: 12, paidMonths: [] }],
+          payments: [{ id: "p1", name: "Aluguel", amount: 100000, date: `${next}-10`, paid: false }],
+          inflows: [],
+        },
+      }),
+    );
+  }, next);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Calendário", exact: true }).first().click();
+  await page.getByLabel("Período").selectOption(next);
+  // While the month slides in, the page is a picture: wait before dragging.
+  await page.waitForFunction(() => !document.documentElement.dataset.monthStep);
+  await page.waitForTimeout(400);
+  const days = page.locator(".calendar-grid .calendar-day");
+  const note = page.locator(".calendar-page .inline-note");
+
+  // Drag "Aluguel" from day 10 to day 15.
+  await days.nth(9).locator(".calendar-chip", { hasText: "Aluguel" }).dragTo(days.nth(14));
+  await expect(note).toContainText(`Aluguel agora em 15/${mm}.`);
+  await expect(days.nth(14)).toContainText("Aluguel");
+  await expect(days.nth(9)).not.toContainText("Aluguel");
+  const agenda = page.locator(".calendar-month-list");
+  await expect(agenda.locator(".cal-agenda-day", { hasText: "Aluguel" }).locator(".cal-agenda-when strong")).toHaveText("15");
+
+  // Undo puts it back.
+  await note.getByRole("button", { name: "Desfazer" }).click();
+  await expect(note).toContainText(`Aluguel agora em 10/${mm}.`);
+  await expect(days.nth(9)).toContainText("Aluguel");
+
+  // A monthly bill moves only in this month, from the "⋯" menu.
+  await days.nth(11).click();
+  const side = page.locator(".calendar-side");
+  await side.getByLabel("Mais ações: Internet").click();
+  await side.getByRole("button", { name: "Mudar data" }).click();
+  const sheet = page.getByRole("dialog", { name: "Mudar data" });
+  await expect(sheet).toContainText("Item mensal");
+  await sheet.locator("input[type=date]").fill(`${next}-20`);
+  await sheet.getByRole("button", { name: "Mover" }).click();
+  await expect(note).toContainText(`Internet agora em 20/${mm}.`);
+  await expect(days.nth(19)).toContainText("Internet");
+  await page.getByLabel("Período").selectOption(after);
+  await expect(agenda.locator(".cal-agenda-day", { hasText: "Internet" }).locator(".cal-agenda-when strong")).toHaveText("12");
   expect(errors).toEqual([]);
 });

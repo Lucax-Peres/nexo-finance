@@ -52,7 +52,8 @@ export default function MonthTimeline({ timeline }: { timeline: Timeline }) {
               : "Entradas menos saídas, acumulado desde o dia 1"}
           </small>
         </span>
-        {low.value < 0 && (
+        {/* On the last day it only repeats "Pode faltar". */}
+        {low.value < 0 && low.day < points.length && (
           <span className="timeline-low">
             Dia mais apertado: <b>{dayMonth(low.date)}</b>
             <small>{brl(-low.value)} a mais saindo do que entrando</small>

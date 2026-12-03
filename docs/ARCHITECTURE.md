@@ -1,9 +1,9 @@
-# Organização do NEXO Finance
+# Organização do Oikonomos
 
 | Pasta | Responsabilidade |
 | --- | --- |
 | `app/` | Rotas Next.js, APIs, metadados e estilos globais |
-| `components/` | Interface financeira, acesso, planejamento e Central NEXO |
+| `components/` | Interface financeira, acesso, planejamento e Ferramentas |
 | `components/ui/` | Componentes básicos reutilizáveis |
 | `lib/` | Domínio financeiro, importação, exportação, persistência, autenticação e backups |
 | `scripts/` | Migrações e criação controlada de acessos |

@@ -30,6 +30,12 @@ export function dueDate(month: string, day: number) {
   return `${month}-${String(Math.min(day, last)).padStart(2, "0")}`;
 }
 
+/** A recurring bill's due date in `month`, unless it was moved that month. */
+export const billDate = (
+  b: { day: number; moved?: Record<string, number> },
+  month: string,
+) => dueDate(month, b.moved?.[month] ?? b.day);
+
 export function calendarMonthHorizon(startMonth: string) {
   const endMonth = `${Number(startMonth.slice(0, 4)) + 1}-06`;
   const months: string[] = [];
@@ -65,7 +71,7 @@ export function inflowsOfMonth(
           ? i.date
           : null
         : month >= first
-          ? dueDate(month, Number(i.date.slice(8)))
+          ? dueDate(month, i.moved?.[month] ?? Number(i.date.slice(8)))
           : null;
     return date
       ? [
@@ -106,7 +112,7 @@ export function calendarEntries(
         status: paymentStatus(p.date, p.paid, today),
       });
   for (const b of planning.bills) {
-    const date = dueDate(month, b.day);
+    const date = billDate(b, month);
     entries.push({
       id: `bill-${b.id}`,
       kind: "bill",
@@ -263,7 +269,7 @@ export function setCalendarPaid(
         : undefined,
     source = payment ?? bill;
   if (!source) return null;
-  const date = payment ? payment.date : dueDate(month, bill!.day),
+  const date = payment ? payment.date : billDate(bill!, month),
     prefix = calendarEntryPrefix(item.kind, item.sourceId, date);
   const next: Planning = payment
     ? {

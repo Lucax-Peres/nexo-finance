@@ -19,7 +19,7 @@ export async function GET(
   return new Response(buildCalendarFeed(await readStateWithIds(member), today), {
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
-      "Content-Disposition": 'inline; filename="nexo-finance.ics"',
+      "Content-Disposition": 'inline; filename="oikonomos.ics"',
       "Cache-Control": "private, max-age=900",
       "X-Robots-Tag": "noindex",
     },
