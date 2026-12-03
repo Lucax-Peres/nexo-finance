@@ -1370,6 +1370,7 @@ test("API: etiquetas, observação, subcategorias e filtros salvos (só de quem 
     transactions: Tx[];
     categories: { id: string; name: string; parent?: string }[];
     savedFilters?: { name: string }[];
+    forecastAssumptions?: { off: string[] };
   };
   const read = async (c: typeof a) => (await (await c.get("/api/finance")).json()) as Snapshot;
   const post = (c: typeof a, data: Record<string, unknown>) => c.post("/api/finance", { data });
@@ -1459,8 +1460,28 @@ test("API: etiquetas, observação, subcategorias e filtros salvos (só de quem 
   expect(partner.savedFilters ?? []).toEqual([]);
   expect(JSON.stringify(partner)).not.toContain("Viagem secreta");
 
+  // Forecast switches are private too: a detected income may be personal.
+  res = await post(a, {
+    action: "forecastAssumptions",
+    assumptions: { off: ["in:salario secreto", "daily"] },
+  });
+  expect(res.status(), await res.text()).toBe(200);
+  expect((await read(a)).forecastAssumptions?.off).toEqual(["in:salario secreto", "daily"]);
+  const other = await read(b);
+  expect(other.forecastAssumptions).toBeUndefined();
+  expect(JSON.stringify(other)).not.toContain("salario secreto");
+  expect(
+    (
+      await post(a, {
+        action: "forecastAssumptions",
+        assumptions: { off: Array.from({ length: 101 }, (_, i) => `out:${i}`) },
+      })
+    ).status(),
+  ).toBe(400);
+
   // Clean up for the other tests.
   await post(a, { action: "delete", id: saved.id });
   await post(a, { action: "categoryParent", id: deliveryId, parent: null });
   await post(a, { action: "savedFilters", filters: [] });
+  await post(a, { action: "forecastAssumptions", assumptions: { off: [] } });
 });

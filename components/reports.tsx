@@ -1,6 +1,6 @@
 "use client";
-import { useInk } from "@/lib/theme";
-import { useState } from "react";
+import { useChartInk } from "@/lib/theme";
+import { useRef, useState } from "react";
 import { ArrowRight, Hash, TrendingDown, TrendingUp } from "lucide-react";
 import type { Category, Transaction } from "@/lib/domain";
 import { brl, brlCompact } from "@/lib/money";
@@ -8,6 +8,7 @@ import { categoryVsAverage, tagTotals, yearPortrait } from "@/lib/reports";
 
 const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const monthName = (month: string) => monthNames[Number(month.slice(5, 7)) - 1] ?? month;
+const fullNames = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const shortDate = (date: string) =>
   `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(2, 4)}`;
 
@@ -32,7 +33,8 @@ export function CategoryAverage({
   onPick: (category: string) => void;
   onMore?: () => void;
 }) {
-  const ink = useInk();
+  // Charts keep spending away from the green-teal of income.
+  const ink = useChartInk();
   const all = categoryVsAverage(rows, categories, month, today),
     items = limit ? all.slice(0, limit) : all,
     scale = Math.max(1, ...items.map((c) => Math.max(c.current, c.average))),
@@ -141,6 +143,10 @@ export function YearPortrait({
 }) {
   const y = yearPortrait(rows, year, today),
     scale = Math.max(1, ...y.months.map((m) => Math.max(m.income, m.expenses)));
+  // The month under the pointer or focus shows its values above the bars. On
+  // touch, the first tap shows them and the second opens the month.
+  const [active, setActive] = useState<string | null>(null),
+    pointer = useRef("mouse");
   // Only the stretch of the year with entries (up to this month).
   const firstUsed = y.months.findIndex((m) => !m.empty),
     lastUsed = Math.max(
@@ -155,7 +161,7 @@ export function YearPortrait({
       <div className="panel-heading">
         <div>
           <h2 id="year-title">Retrato de {year}</h2>
-          <p>O que entrou e saiu em cada mês. Toque num mês para abri-lo.</p>
+          <p>O que entrou e saiu em cada mês. Escolha um mês para ver os valores e abri-lo.</p>
         </div>
         <span className="compare-key" aria-hidden="true">
           <span><i className="in" />Entradas</span>
@@ -177,9 +183,18 @@ export function YearPortrait({
           <small>{brl(y.averageLeft)} por mês, em média</small>
         </div>
       </div>
+      <YearReadout
+        month={shown.find((m) => m.month === active) ?? null}
+        today={today}
+        onOpen={onPickMonth}
+      />
       <ul
         className="year-chart"
         style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}
+        onPointerLeave={(e) => {
+          if (e.pointerType === "mouse") setActive(null);
+        }}
+        onKeyDown={() => (pointer.current = "keyboard")}
       >
         {shown.map((m) => (
           <li key={m.month}>
@@ -191,11 +206,26 @@ export function YearPortrait({
               y.best?.month === m.month && "best",
               y.worst?.month === m.month && "worst",
               m.month === today.slice(0, 7) && "current",
+              active === m.month && "active",
             ]
               .filter(Boolean)
               .join(" ")}
             disabled={m.empty}
-            onClick={() => onPickMonth(m.month)}
+            aria-describedby={active === m.month ? "year-readout" : undefined}
+            onPointerDown={(e) => (pointer.current = e.pointerType)}
+            onPointerEnter={(e) => {
+              if (e.pointerType === "mouse") setActive(m.month);
+            }}
+            onFocus={() => {
+              if (pointer.current !== "touch") setActive(m.month);
+            }}
+            onClick={() => {
+              if (pointer.current === "touch" && active !== m.month) {
+                setActive(m.month);
+                return;
+              }
+              onPickMonth(m.month);
+            }}
             aria-label={
               m.empty
                 ? `${monthName(m.month)}: sem lançamentos`
@@ -242,6 +272,51 @@ export function YearPortrait({
         </p>
       )}
     </section>
+  );
+}
+
+/** The values of the month picked in the year portrait, or a hint. */
+function YearReadout({
+  month: m,
+  today,
+  onOpen,
+}: {
+  month: ReturnType<typeof yearPortrait>["months"][number] | null;
+  today: string;
+  onOpen: (month: string) => void;
+}) {
+  return (
+    <div className={m ? "year-readout" : "year-readout idle"} id="year-readout">
+      {m ? (
+        <>
+          <span className="year-readout-name">
+            {fullNames[Number(m.month.slice(5, 7)) - 1]}
+            {m.month === today.slice(0, 7) && <em> até hoje</em>}
+          </span>
+          <span>
+            Entrou <b className="pos">{brl(m.income)}</b>
+          </span>
+          <span>
+            Saiu <b className="neg">{brl(m.expenses)}</b>
+          </span>
+          <span>
+            {m.balance >= 0 ? "Sobrou" : "Faltou"}{" "}
+            <b className={m.balance >= 0 ? "pos" : "neg"}>
+              {brl(Math.abs(m.balance))}
+            </b>
+          </span>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => onOpen(m.month)}
+          >
+            Abrir mês <ArrowRight size={13} aria-hidden="true" />
+          </button>
+        </>
+      ) : (
+        <span>Passe o mouse ou toque num mês para ver os valores.</span>
+      )}
+    </div>
   );
 }
 

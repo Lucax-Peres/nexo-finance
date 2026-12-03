@@ -32,6 +32,7 @@ import { receiptInHousehold } from "@/lib/receipts";
 import { moveToSchedule } from "@/lib/planned";
 import { parentProblem } from "@/lib/categories";
 import { savedFiltersSchema } from "@/lib/transaction-filters";
+import { forecastAssumptionsSchema } from "@/lib/month-end";
 export const dynamic = "force-dynamic";
 async function authorize(req: Request) {
   const session = await auth.api.getSession({ headers: req.headers });
@@ -210,6 +211,11 @@ const mutation = z.discriminatedUnion("action", [
     parent: z.string().max(80).nullable(),
   }),
   z.object({ action: z.literal("savedFilters"), filters: savedFiltersSchema }),
+  // Private to the viewer, like saved filters.
+  z.object({
+    action: z.literal("forecastAssumptions"),
+    assumptions: forecastAssumptionsSchema,
+  }),
   z.object({
     action: z.literal("rule"),
     rule: z.object({
@@ -525,6 +531,12 @@ export async function POST(req: Request) {
         await savePreferences(
           member,
           { savedFilters: body.filters },
+          connection,
+        );
+      } else if (body.action === "forecastAssumptions") {
+        await savePreferences(
+          member,
+          { forecastAssumptions: body.assumptions },
           connection,
         );
       } else if (body.action === "categoryParent") {

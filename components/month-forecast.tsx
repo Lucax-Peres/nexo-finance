@@ -1,22 +1,41 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { CalendarDays, Pencil, TrendingDown, TrendingUp } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarDays,
+  Pencil,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react";
 import { Button, cn } from "./ui/button";
 import type { State, Transaction } from "@/lib/domain";
-import { monthEndForecast } from "@/lib/month-end";
+import {
+  dailyAllowance,
+  forecastTone,
+  monthEndForecast,
+  type Assumption,
+} from "@/lib/month-end";
 import { parseReais } from "@/lib/transaction-filters";
 import { brl } from "@/lib/money";
 import { monthTimeline } from "@/lib/reports";
 import MonthTimeline from "./month-timeline";
+import DailyAllowance from "./daily-allowance";
 
 // Hidden as "R$ •••" in discreet mode.
 const money = (n: number) => brl(n || 0);
 const dayMonth = (date: string) =>
   date.split("-").reverse().slice(0, 2).join("/");
+const names = (items: { name: string; date: string }[]) =>
+  items
+    .slice(0, 3)
+    .map((i) => `${i.name} ${dayMonth(i.date)}`)
+    .join(" · ") + (items.length > 3 ? " …" : "");
 
 /**
  * Where the month is heading, for the whole household: income so far and still
- * expected, spending so far, open bills and the usual day-to-day pace.
+ * expected, spending so far, open bills and the usual day-to-day pace, with
+ * how much can be spent per day from today. What was guessed from the history
+ * (a salary, a bill, the day-to-day pace) is listed and can be switched off.
  */
 export default function MonthForecast({
   state,
@@ -25,6 +44,7 @@ export default function MonthForecast({
   today,
   busy,
   onSaveIncome,
+  onSaveAssumptions,
   onOpenCalendar,
 }: {
   state: State;
@@ -33,16 +53,22 @@ export default function MonthForecast({
   today: string;
   busy: boolean;
   onSaveIncome: (cents: number) => Promise<boolean>;
+  onSaveAssumptions: (off: string[]) => Promise<boolean>;
   onOpenCalendar: () => void;
 }) {
-  const f = monthEndForecast(state, rows, month, today);
+  // A switch moves at once; the saved list takes over when the save ends.
+  const [draftOff, setDraftOff] = useState<string[] | null>(null);
   const [editing, setEditing] = useState(false),
     [invalid, setInvalid] = useState(false);
+  const view: State = draftOff
+    ? { ...state, forecastAssumptions: { off: draftOff } }
+    : state;
+  const f = monthEndForecast(view, rows, month, today);
   if (f.status === "past") return null;
-  // Entries scheduled in the calendar are enough to forecast without a monthly estimate.
-  const askIncome =
-    editing || (f.expectedIncome === 0 && f.inflows.length === 0);
-  const positive = f.projected >= 0;
+  // A regular income (calendar, history or estimate) is enough to forecast.
+  const askIncome = editing || !f.incomeKnown;
+  const tone = forecastTone(f),
+    allowance = dailyAllowance(f, today);
 
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -55,6 +81,16 @@ export default function MonthForecast({
     }
     setInvalid(false);
     if (await onSaveIncome(cents)) setEditing(false);
+  }
+  async function toggle(a: Assumption) {
+    const current = view.forecastAssumptions?.off ?? [];
+    // The oldest go first when the list is full.
+    const next = a.on
+      ? [...current.filter((id) => id !== a.id), a.id].slice(-90)
+      : current.filter((id) => id !== a.id);
+    setDraftOff(next);
+    await onSaveAssumptions(next);
+    setDraftOff(null);
   }
 
   return (
@@ -70,14 +106,31 @@ export default function MonthForecast({
             </p>
           </div>
         </div>
-        <div className={cn("forecast-result", positive ? "pos" : "neg")}>
+        <div className={cn("forecast-result", tone)}>
           <span>
-            {positive ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
-            {positive ? "Deve sobrar" : "Pode faltar"}
+            {tone === "pos" ? (
+              <TrendingUp size={16} aria-hidden="true" />
+            ) : tone === "warn" ? (
+              <AlertTriangle size={16} aria-hidden="true" />
+            ) : (
+              <TrendingDown size={16} aria-hidden="true" />
+            )}
+            {tone === "pos"
+              ? "Deve sobrar"
+              : tone === "warn"
+                ? "Atenção: pode faltar"
+                : "Pode faltar"}
           </span>
           <strong>{money(Math.abs(f.projected))}</strong>
-          <small>se o mês seguir no ritmo de hoje</small>
+          <small>
+            {tone !== "warn"
+              ? "se o mês seguir no ritmo de hoje"
+              : f.incomeKnown || f.incomePending
+                ? "a renda do mês ainda não entrou: a conta pode mudar"
+                : "falta dizer quanto a casa recebe por mês"}
+          </small>
         </div>
+        {allowance && <DailyAllowance allowance={allowance} />}
       </div>
       <div className="forecast-side">
         {askIncome && (
@@ -131,14 +184,10 @@ export default function MonthForecast({
                   <Pencil size={12} />
                 </button>
               )}
-              {!askIncome && (
+              {(f.inflows.length > 0 || f.expectedIncome > 0) && (
                 <small>
                   {f.inflows.length
-                    ? f.inflows
-                        .slice(0, 3)
-                        .map((i) => `${i.name} ${dayMonth(i.date)}`)
-                        .join(" · ") +
-                      (f.inflows.length > 3 ? " …" : "") +
+                    ? names(f.inflows) +
                       (f.expectedIncome
                         ? ` · renda prevista ${money(f.expectedIncome)}`
                         : "")
@@ -157,10 +206,7 @@ export default function MonthForecast({
               Contas a vencer
               <small>
                 {f.bills.length
-                  ? f.bills
-                      .slice(0, 3)
-                      .map((b) => `${b.name} ${dayMonth(b.date)}`)
-                      .join(" · ") + (f.bills.length > 3 ? " …" : "")
+                  ? names(f.bills)
                   : "Nenhuma conta aberta no Calendário"}
               </small>
             </dt>
@@ -172,17 +218,57 @@ export default function MonthForecast({
               <small>
                 {f.basis === "none"
                   ? "Sem histórico suficiente ainda"
-                  : `${money(f.daily)}/dia × ${f.remainingDays} dias · ${f.basis === "history" ? "média dos últimos meses" : "ritmo deste mês"}`}
+                  : !f.dailyOn
+                    ? "Desligado nas premissas abaixo"
+                    : `${money(f.daily)}/dia × ${f.remainingDays} dias · ${f.basis === "history" ? "média dos últimos meses, sem as contas" : "ritmo deste mês"}`}
               </small>
             </dt>
             <dd className="neg">−{money(f.variable)}</dd>
           </div>
         </dl>
+        {f.assumptions.length > 0 && (
+          <fieldset className="forecast-assumptions">
+            <legend>Premissas da previsão</legend>
+            <p>Tiradas do histórico. Desligue o que não deve entrar na conta.</p>
+            <ul>
+              {f.assumptions.map((a) => (
+                <li key={a.id}>
+                  <label className={cn("assumption", !a.on && "off")}>
+                    <span className="assumption-text">
+                      <b>{a.name}</b>
+                      <small>
+                        {a.kind === "daily"
+                          ? `${money(f.daily)}/dia até o fim do mês`
+                          : `${a.kind === "income" ? "Entra" : "Sai"} todo dia ${a.day} · visto no histórico`}
+                      </small>
+                    </span>
+                    <span
+                      className={cn(
+                        "assumption-amount",
+                        a.kind === "income" ? "pos" : "neg",
+                      )}
+                    >
+                      {a.kind === "income" ? "+" : "−"}
+                      {money(a.amount)}
+                    </span>
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={a.on}
+                      onChange={() => void toggle(a)}
+                    />
+                    <span className="cal-switch" aria-hidden="true" />
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </fieldset>
+        )}
         <button type="button" className="text-button" onClick={onOpenCalendar}>
           <CalendarDays size={14} /> Ver contas no Calendário
         </button>
       </div>
-      <MonthTimeline timeline={monthTimeline(state, rows, month, today)} />
+      <MonthTimeline timeline={monthTimeline(view, rows, month, today)} />
     </section>
   );
 }

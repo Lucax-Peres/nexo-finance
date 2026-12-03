@@ -19,6 +19,7 @@ export function settingsOf(state: State) {
     personalBudget: _personalBudget,
     personalSchedule: _personalSchedule,
     savedFilters: _savedFilters,
+    forecastAssumptions: _forecastAssumptions,
     ...settings
   } = state;
   return settings;
