@@ -150,6 +150,7 @@ export default function CalendarTools({
   moveToSchedule,
   moveTransaction,
   markPaid,
+  initialDay,
 }: {
   state: State;
   month: string;
@@ -166,10 +167,12 @@ export default function CalendarTools({
     paid: boolean,
     record: boolean,
   ) => Promise<boolean>;
+  /** Day to open selected, as a notification asks. */
+  initialDay?: string;
 }) {
   const planning = state.planning ?? emptyPlanning(),
     entries = calendarEntries(state, month, today),
-    [picked, setPicked] = useState<string | null>(null),
+    [picked, setPicked] = useState<string | null>(initialDay ?? null),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [scheduleKind, setScheduleKind] = useState<"payment" | "inflow">("payment"),

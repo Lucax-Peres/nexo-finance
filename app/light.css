@@ -71,3 +71,32 @@
 :root[data-theme="light"] .couple-foot .better {
   color: #0b7a61;
 }
+/* Small coloured text added with the settlement and the retrospective:
+   deeper inks so it reads at 4.5:1 on white. */
+:root[data-theme="light"] .couple-settled-row th,
+:root[data-theme="light"] .couple-settled-row td,
+:root[data-theme="light"] .recap-card-text small {
+  color: #0b6d64;
+}
+:root[data-theme="light"] .recap-frame {
+  --tone-ink: #0b6d64;
+}
+:root[data-theme="light"] .recap-frame[data-tone="green"] {
+  --tone-ink: #0b7a61;
+}
+:root[data-theme="light"] .recap-frame[data-tone="amber"] {
+  --tone-ink: #8a5300;
+}
+:root[data-theme="light"] .recap-frame[data-tone="purple"] {
+  --tone-ink: #5b4fa8;
+}
+:root[data-theme="light"] .recap-frame[data-tone="blue"] {
+  --tone-ink: #4455c0;
+}
+:root[data-theme="light"] .recap-frame[data-tone="rose"] {
+  --tone-ink: #a23a55;
+}
+:root[data-theme="light"] .recap-move.down b,
+:root[data-theme="light"] .recap-result.pos strong {
+  color: #0b7a61;
+}

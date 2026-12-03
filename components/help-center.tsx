@@ -58,6 +58,7 @@ const guides = [
     steps: [
       "Instale o Oika na tela inicial: no iPhone, toque em Compartilhar → Adicionar à Tela de Início, no Safari; no Android, use “Instalar Oika”, no rodapé, ou o menu do navegador.",
       "Ative os avisos de vencimento no sino, no topo. No iPhone, eles funcionam com o Oika instalado na tela inicial.",
+      "Cada conta que vence hoje ou amanhã chega num aviso próprio. Tocar nele abre o Calendário no dia; onde o celular mostra botões (Android, computador), “Marcar como paga” abre o Oika pedindo só a confirmação e já lança a despesa.",
       "No perfil, em “Neste aparelho”, cadastre o Face ID ou a digital. Depois, na tela de entrada, toque em “Entrar com Face ID ou digital”.",
       "O olho, no topo, esconde os valores (R$ •••) para abrir o app em público. Ao sair do app, a tela fica coberta para o seletor de apps não mostrar seus valores.",
       "Em “Bloquear o app”, escolha depois de quanto tempo sem uso o Oika pede o Face ID ou a digital de novo.",
@@ -173,6 +174,7 @@ const guides = [
     steps: [
       "Insights resume padrões dos lançamentos visíveis no período.",
       "Na Ferramentas, consulte fechamentos, relatórios anuais, previsões e possíveis duplicidades.",
+      "Nos primeiros dias do mês, a Visão geral mostra a retrospectiva do mês que passou: quanto entrou, saiu e sobrou, o maior gasto, a categoria que mais mudou e a meta mais perto. Em Relatórios, “Ver retrospectiva” abre a de qualquer mês.",
       "Use as sugestões como apoio: elas não substituem a conferência dos seus dados.",
     ],
     action: { page: "workspace", label: "Abrir Ferramentas" },

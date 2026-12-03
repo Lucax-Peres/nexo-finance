@@ -1595,3 +1595,194 @@ test("retrato do ano no celular: o primeiro toque mostra os valores, o segundo a
   await expect(page.locator(".forecast-card")).toBeVisible();
   await context.close();
 });
+
+test("avisos: o toque abre o dia no Calendário e “Marcar como paga” confirma e lança a despesa", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" });
+  // Another day of this month, so the calendar visibly moves to it.
+  const other = `${today.slice(0, 7)}-${today.slice(8) === "01" ? "02" : "01"}`;
+  const longDate = (date: string) =>
+    new Date(`${date}T12:00:00Z`).toLocaleDateString("pt-BR", {
+      day: "numeric",
+      month: "long",
+      timeZone: "UTC",
+    });
+  await page.addInitScript((day) => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem(
+      "nexo-local-v1",
+      JSON.stringify({
+        transactions: [],
+        categories: [],
+        rules: [],
+        budgets: {},
+        planning: {
+          incomes: [0, 0],
+          goals: [],
+          cards: [],
+          payments: [],
+          inflows: [],
+          bills: [{ id: "b1", name: "Internet", amount: 12990, day, paidMonths: [], type: "bill" }],
+        },
+      }),
+    );
+  }, Number(today.slice(8)));
+  // Without action buttons (iPhone), tapping the notification opens its day.
+  await page.goto(`/?calendario=${other}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Calendário");
+  await expect(page.locator(".cal-day-head h2")).toHaveText(longDate(other));
+  await expect(page).not.toHaveURL(/calendario=/);
+  // "Marcar como paga" opens the app asking to confirm that very bill.
+  await page.goto(`/?pagar=bill&item=b1&dia=${today}`);
+  const confirm = page.getByRole("dialog", { name: "Marcar como paga?" });
+  await expect(confirm).toContainText("Internet");
+  await expect(confirm).toContainText(/R\$\s129,90/);
+  await expect(page).not.toHaveURL(/pagar=/);
+  await confirm.getByRole("button", { name: "Marcar como paga" }).click();
+  await expect(confirm).toBeHidden();
+  await expect(page.locator(".toast")).toContainText("Internet marcada como paga");
+  await expect(page.locator(".cal-day-head h2")).toHaveText(longDate(today));
+  await expect(page.locator(".calendar-side")).toContainText("Pago");
+  // Recorded once, as when paying from the calendar; a second tap only says so.
+  await page.goto(`/?pagar=bill&item=b1&dia=${today}`);
+  await expect(page.locator(".toast")).toContainText("já está marcada como paga");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Transações", exact: true }).click();
+  await page.getByLabel("Buscar transações").fill("Internet");
+  await expect(page.locator(".tx-table .cell-amount")).toHaveCount(1);
+  // Something no longer there (or someone else's personal item) is not found.
+  await page.goto(`/?pagar=payment&item=nao-existe&dia=${today}&pessoal=1`);
+  await expect(page.locator(".toast")).toContainText("não está mais no calendário");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("retrospectiva: “Seu mês” nos primeiros dias, seis cartões com toque e teclas, e Relatórios", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const month = new Date()
+    .toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" })
+    .slice(0, 7);
+  const before = (k: number) => {
+    const d = new Date(`${month}-15T12:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() - k);
+    return d.toISOString().slice(0, 7);
+  };
+  const names = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  const last = before(1),
+    older = before(2),
+    lastName = names[Number(last.slice(5)) - 1],
+    olderName = names[Number(older.slice(5)) - 1];
+  // Day 3 of this month: the month that ended is offered on the overview.
+  await page.clock.setFixedTime(new Date(`${month}-03T12:00:00-04:00`));
+  await page.addInitScript(
+    ({ last, older }) => {
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "1");
+      const row = (id: string, date: string, description: string, amount: number, category: string) => ({
+        id, date, description, amount, category, owner: "shared", account: "Conta principal",
+      });
+      localStorage.setItem(
+        "nexo-local-v1",
+        JSON.stringify({
+          transactions: [
+            row("o1", `${older}-05`, "Salário", 500000, "income"),
+            row("o2", `${older}-06`, "Aluguel", -100000, "home"),
+            row("o3", `${older}-10`, "Mercado", -80000, "food"),
+            row("o4", `${older}-20`, "Cinema", -10000, "leisure"),
+            row("l1", `${last}-05`, "Salário", 600000, "income"),
+            row("l2", `${last}-06`, "Aluguel", -100000, "home"),
+            row("l3", `${last}-10`, "Mercado", -60000, "food"),
+            row("l4", `${last}-20`, "Show", -40000, "leisure"),
+          ],
+          categories: [],
+          rules: [],
+          budgets: {},
+          planning: {
+            incomes: [0, 0],
+            goals: [{ id: "g1", name: "Viagem", target: 800000, saved: 600000, deadline: "2030-01-01" }],
+            bills: [],
+            cards: [],
+            payments: [],
+          },
+        }),
+      );
+    },
+    { last, older },
+  );
+  await page.goto("/");
+  const card = page.locator(".recap-card");
+  await expect(card.getByRole("heading")).toHaveText(`Seu ${lastName}`);
+  await card.getByRole("button", { name: "Ver retrospectiva" }).click();
+  const story = page.getByRole("dialog", { name: `Retrospectiva de ${lastName}` });
+  const live = story.locator("[aria-live]");
+  await expect(live).toHaveText(`Cartão 1 de 6: Seu ${lastName}`);
+  // A tap on the right side moves on; on the left, it goes back.
+  const box = (await story.locator(".recap-slide").boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.8, box.y + box.height / 2);
+  await expect(live).toHaveText("Cartão 2 de 6: Entrou, saiu e sobrou");
+  await expect(story).toContainText(/Entrou\s*R\$\s6\.000,00/);
+  await expect(story).toContainText(/Saiu\s*R\$\s2\.000,00/);
+  await expect(story).toContainText(/Sobrou\s*R\$\s4\.000,00/);
+  await page.mouse.click(box.x + box.width * 0.1, box.y + box.height / 2);
+  await expect(live).toHaveText(`Cartão 1 de 6: Seu ${lastName}`);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(live).toHaveText("Cartão 3 de 6: Maior gasto");
+  await expect(story).toContainText("Aluguel");
+  await expect(story).toContainText(/R\$\s1\.000,00/);
+  await story.getByRole("button", { name: "Próximo cartão" }).click();
+  await expect(story).toContainText(/Mais subiu\s*Lazer\s*\+R\$\s300,00 \(\+300%\)/);
+  await expect(story).toContainText(/Mais caiu\s*Alimentação\s*−R\$\s200,00 \(−25%\)/);
+  await story.getByRole("button", { name: "Próximo cartão" }).click();
+  await expect(story).toContainText("75%");
+  await expect(story).toContainText(/Viagem\s*Meta · faltam R\$\s2\.000,00/);
+  await story.getByRole("button", { name: "Próximo cartão" }).click();
+  await expect(story).toContainText(/fechou no azul/);
+  // Shared as text through the phone's share sheet (or as an image).
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async (data: ShareData) => {
+        (window as unknown as { shared: ShareData }).shared = data;
+      },
+    });
+  });
+  await story.getByRole("button", { name: "Compartilhar texto" }).click();
+  const shared = await page.evaluate(
+    () => (window as unknown as { shared: ShareData }).shared.text,
+  );
+  expect(shared).toContain(`Meu ${lastName} no Oika`);
+  expect(shared).toContain("Sobrou R$");
+  await story.getByRole("button", { name: "Fechar", exact: true }).click();
+  await expect(story).toBeHidden();
+  // Dismissed, the card stays away for this month on this device.
+  await card.getByRole("button", { name: `Dispensar a retrospectiva de ${lastName}` }).click();
+  await expect(card).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator(".stats-grid")).toBeVisible();
+  await expect(page.locator(".recap-card")).toHaveCount(0);
+  // Relatórios opens the story of any past month, without motion when asked.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: "Relatórios", exact: true }).click();
+  const launcher = page.locator(".recap-launcher");
+  await launcher.getByLabel("Mês").selectOption(older);
+  await launcher.getByRole("button", { name: "Ver retrospectiva" }).click();
+  const olderStory = page.getByRole("dialog", { name: `Retrospectiva de ${olderName}` });
+  await expect(olderStory).toBeVisible();
+  expect(
+    await olderStory
+      .locator(".recap-slide > *")
+      .first()
+      .evaluate((el) => getComputedStyle(el).animationName),
+  ).toBe("none");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

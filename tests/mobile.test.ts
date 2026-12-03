@@ -89,8 +89,14 @@ test("resumo do domingo: últimos 7 dias e o que vence nos próximos 7", () => {
   ];
   const { title, body } = weeklySummary(s, "2026-12-06");
   assert.equal(title, "Oika · Sua semana");
-  assert.match(body, /saíram R\$\s642,50 e entraram R\$\s350,00/);
+  // The app's words: Entrou, Saiu and Sobrou (or Faltou).
+  assert.match(
+    body,
+    /^Últimos 7 dias: entrou R\$\s350,00, saiu R\$\s642,50 e faltou R\$\s292,50\./,
+  );
   assert.match(body, /1 conta \(R\$\s1\.520,00\), a primeira IPVA em 09\/12/);
+  s.transactions.push(tx({ date: "2026-12-05", amount: 100000, kind: "income", category: "income" }));
+  assert.match(weeklySummary(s, "2026-12-06").body, /entrou R\$\s1\.350,00, saiu R\$\s642,50 e sobrou R\$\s707,50/);
   const empty = weeklySummary({ ...emptyState(), planning: emptyPlanning() }, "2026-12-06");
   assert.match(empty.body, /Nenhum lançamento/);
   assert.match(empty.body, /Nada vence/);

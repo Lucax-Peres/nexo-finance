@@ -4,6 +4,7 @@ import { createSnapshot, listSnapshots, readSnapshot } from "@/lib/snapshots";
 import { readStateWithIds, type Membership } from "@/lib/store";
 import { privateJson } from "@/lib/access";
 import { dueReminders, reminderMessage } from "@/lib/reminders";
+import { dueNotifications } from "@/lib/notifications";
 import { notifyMember } from "@/lib/push";
 import { weeklySummary } from "@/lib/weekly";
 import { closingReport } from "@/lib/analysis";
@@ -75,16 +76,15 @@ export async function GET(request: Request) {
       failed++;
     }
     try {
+      // The member's own view: household items plus only their personal ones.
       const state = await readStateWithIds(member);
-      // Due today or tomorrow: one push per member per day, on every device they enabled.
+      // Due today or tomorrow: once a day, one notification per bill (with
+      // "Marcar como paga" where it applies), on every device they enabled.
       const reminders = dueReminders(state, day);
       if (reminders.length)
         await job(`push:${day}:${member.user_id}`, async () => {
-          pushes += await notifyMember(member.user_id, {
-            ...reminderMessage(reminders),
-            tag: `nexo-due-${day}`,
-            url: "/?private=1&avisos=1",
-          });
+          for (const message of dueNotifications(reminders, day))
+            pushes += await notifyMember(member.user_id, message);
         });
       // Sunday morning: the week's totals and what is due next, if asked for.
       if (
