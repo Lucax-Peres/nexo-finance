@@ -1004,7 +1004,10 @@ export default function CalendarTools({
         </section>
       )}
       <section className="panel calendar-weeks" aria-label="Semanas do mês">
-        <div className="cal-weeks-tools">{displayMenu}</div>
+        <div className="cal-weeks-tools">
+          <h2>Agenda do mês</h2>
+          {displayMenu}
+        </div>
         {weeks.map((week) => {
           const items = entries.filter((e) => week.includes(e.date)),
             weekLaunched = week.filter((date) => launchedOn(date).length),

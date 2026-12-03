@@ -1,0 +1,60 @@
+/*
+ * Hand-tuned touches for the light theme only. Colours here are written as
+ * they are (this file does not go through scripts/theme.ts).
+ */
+:root[data-theme="light"] {
+  --brand-roof: #0f8a7f;
+  --brand-o: #1b2027;
+}
+:root[data-theme="light"] body {
+  background: #f4f6f9;
+}
+/* Cards lift off the page with a hairline border and a soft shadow. */
+:root[data-theme="light"] .panel,
+:root[data-theme="light"] .stat-card,
+:root[data-theme="light"] .cal-stat {
+  border-color: #e3e8ef;
+  box-shadow:
+    0 1px 2px rgb(15 23 42 / 0.04),
+    0 2px 6px -2px rgb(15 23 42 / 0.06);
+}
+:root[data-theme="light"] .stat-card.stat-accent {
+  background:
+    radial-gradient(circle at 100% 0, rgb(15 138 127 / 0.1), transparent 55%),
+    #ffffff;
+}
+:root[data-theme="light"] .sidebar {
+  background: #ffffff;
+  border-right-color: #e3e8ef;
+}
+:root[data-theme="light"] .topbar {
+  background: rgb(255 255 255 / 0.82);
+  border-bottom-color: #e3e8ef;
+}
+/* Buttons: no glow on white, a clean neutral shadow instead. */
+:root[data-theme="light"] .btn-primary {
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.12);
+}
+:root[data-theme="light"] .btn-primary:disabled,
+:root[data-theme="light"] .btn:disabled {
+  background: #e9edf2;
+  border-color: #e3e8ef;
+  color: #8a96a6;
+  box-shadow: none;
+  filter: none;
+}
+/* Selected states: a clear teal tint with teal text. */
+:root[data-theme="light"] .segmented .selected,
+:root[data-theme="light"] [aria-pressed="true"].saved-filter,
+:root[data-theme="light"] .advanced-tabs [aria-pressed="true"] {
+  background: #e3f4f2;
+  border-color: #9fd6cf;
+  color: #0b6d64;
+}
+:root[data-theme="light"] .nav-item.active {
+  background: #e6f5f3;
+  color: #0b6d64;
+}
+:root[data-theme="light"] .nav-heading {
+  color: #64748b;
+}

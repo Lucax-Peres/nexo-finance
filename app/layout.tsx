@@ -1,6 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import "./theme.css";
 import "./globals.css";
+import "./light.css";
+import { themeBootScript } from "@/lib/theme-boot";
+import { ThemeSync } from "@/components/theme-toggle";
 // Self-hosted at build time: the browser never contacts Google for the font.
 const inter = Inter({
   subsets: ["latin"],
@@ -12,14 +16,25 @@ export const metadata: Metadata = {
   description:
     "Finanças da casa, em sintonia. Aplicação com espaço privado e armazenamento local.",
 };
+export const viewport: Viewport = {
+  themeColor: "#0b1628",
+  colorScheme: "dark light",
+};
 export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <html lang="pt-BR" className={inter.variable}>
-      <body>{children}</body>
+    // The theme attribute is set before paint by the script below.
+    <html lang="pt-BR" className={inter.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+      </head>
+      <body>
+        <ThemeSync />
+        {children}
+      </body>
     </html>
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import { useInk } from "@/lib/theme";
 import { useState } from "react";
 import { Button } from "./ui/button";
 import type { State } from "@/lib/domain";
@@ -35,6 +36,7 @@ export default function PersonalBudgetView({
   month: string;
   save: (budget: PersonalBudget) => Promise<boolean>;
 }) {
+  const ink = useInk();
   const saved = state.personalBudget ?? emptyPersonalBudget(),
     [draft, setDraft] = useState<PersonalBudget>(saved),
     [incomeText, setIncomeText] = useState(centsToInput(saved.income)),
@@ -273,7 +275,7 @@ export default function PersonalBudgetView({
           {categories.map((c) => (
             <label key={c.id} className="pb-category">
               <span>
-                <i style={{ background: c.color }} />
+                <i style={{ background: ink(c.color) }} />
                 {c.name}
               </span>
               <select

@@ -526,6 +526,7 @@ export default function PurchasesPage({
         />
       </section>
 
+      <div className="purchases-toolbar">
       <div className="purchases-tabs" role="tablist" aria-label="Compras">
         <button
           type="button"
@@ -544,6 +545,12 @@ export default function PurchasesPage({
           Bens da casa <span>{goods.length}</span>
         </button>
       </div>
+        {tab === "planned" && !adding && (
+          <Button onClick={() => setAdding(true)}>
+            <Plus size={15} /> Nova compra
+          </Button>
+        )}
+      </div>
       {error && (
         <p className="error-message" role="alert">
           {error}
@@ -551,7 +558,7 @@ export default function PurchasesPage({
       )}
 
       {tab === "planned" ? (
-        <div className="purchases-layout">
+        <div className={adding ? "purchases-layout" : "purchases-layout single"}>
           <section className="purchases-list" aria-label="Compras planejadas">
             {planned.length === 0 && (
               <div className="panel purchases-empty">
@@ -716,13 +723,7 @@ export default function PurchasesPage({
                 Adicionar à lista
               </Button>
             </form>
-          ) : (
-            <div className="purchases-form-closed">
-              <Button variant="outline" onClick={() => setAdding(true)}>
-                <Plus size={15} /> Nova compra
-              </Button>
-            </div>
-          )}
+          ) : null}
         </div>
       ) : (
         <section className="purchases-goods" aria-label="Bens da casa">

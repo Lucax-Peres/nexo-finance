@@ -80,6 +80,11 @@ export default function CouplePage({
     // "você" in the middle of a sentence, the name otherwise.
     who = (slot: Slot, start = false) =>
       name(slot) === "Você" && !start ? "você" : name(slot),
+    // "Sua parte" for the viewer, "Parte de Ana" for the other person.
+    of = (slot: Slot, what: string) =>
+      name(slot) === "Você"
+        ? `Sua ${what}`
+        : `${what[0].toUpperCase()}${what.slice(1)} de ${name(slot)}`,
     share = memberOneShare(result.rule, planning.incomes);
   const [confirming, setConfirming] = useState(false),
     [mode, setMode] = useState<SplitMode>(result.rule.mode),
@@ -467,8 +472,8 @@ export default function CouplePage({
                       </button>
                     ))}
                   </div>
-                  <label className="couple-payer">
-                    Parte de {who(1)}
+                  <label className="couple-share">
+                    {of(1, "parte")} (%)
                     <input
                       type="number"
                       min={0}
@@ -540,7 +545,7 @@ export default function CouplePage({
                 <div className="couple-incomes">
                   {([1, 2] as Slot[]).map((slot) => (
                     <label key={slot}>
-                      Renda de {who(slot)} (R$)
+                      {of(slot, "renda")} (R$)
                       <input
                         name={`income${slot}`}
                         inputMode="decimal"
@@ -557,7 +562,7 @@ export default function CouplePage({
               )}
               {mode === "custom" && (
                 <label className="couple-range">
-                  Parte de {who(1)}: <strong>{custom}%</strong>
+                  {of(1, "parte")}: <strong>{custom}%</strong>
                   <input
                     type="range"
                     min={0}

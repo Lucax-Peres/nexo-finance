@@ -1,8 +1,9 @@
 "use client";
+import { useInk } from "@/lib/theme";
 import { useState } from "react";
 import { ArrowRight, Hash, TrendingDown, TrendingUp } from "lucide-react";
 import type { Category, Transaction } from "@/lib/domain";
-import { brl } from "@/lib/money";
+import { brl, brlCompact } from "@/lib/money";
 import { categoryVsAverage, tagTotals, yearPortrait } from "@/lib/reports";
 
 const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -31,6 +32,7 @@ export function CategoryAverage({
   onPick: (category: string) => void;
   onMore?: () => void;
 }) {
+  const ink = useInk();
   const all = categoryVsAverage(rows, categories, month, today),
     items = limit ? all.slice(0, limit) : all,
     scale = Math.max(1, ...items.map((c) => Math.max(c.current, c.average))),
@@ -61,7 +63,7 @@ export function CategoryAverage({
                 aria-label={`${c.name}: ${brl(c.current)} no mês${c.change === null ? (c.months ? ", nada no mesmo período dos meses anteriores" : "") : `, ${Math.abs(c.change)}% ${c.change >= 0 ? "acima" : "abaixo"} da média de ${brl(c.average)}`}. Ver lançamentos`}
               >
                 <span className="compare-name">
-                  <i style={{ background: c.color }} />
+                  <i style={{ background: ink(c.color) }} />
                   {c.name}
                 </span>
                 <span className="compare-value">{brl(c.current)}</span>
@@ -70,7 +72,7 @@ export function CategoryAverage({
                     className="now"
                     style={{
                       width: `${(c.current / scale) * 100}%`,
-                      background: c.color,
+                      background: ink(c.color),
                     }}
                   />
                   {c.average > 0 && (
@@ -201,8 +203,12 @@ export function YearPortrait({
             }
           >
             <span className="year-bars" aria-hidden="true">
-              <i className="in" style={{ height: `${(m.income / scale) * 100}%` }} />
-              <i className="out" style={{ height: `${(m.expenses / scale) * 100}%` }} />
+              {m.income > 0 && (
+                <i className="in" style={{ height: `${(m.income / scale) * 100}%` }} />
+              )}
+              {m.expenses > 0 && (
+                <i className="out" style={{ height: `${(m.expenses / scale) * 100}%` }} />
+              )}
             </span>
             <span className="year-label">
               {monthName(m.month)}
@@ -211,7 +217,7 @@ export function YearPortrait({
             {!m.empty && (
               <small className={m.balance >= 0 ? "pos" : "neg"}>
                 {m.balance >= 0 ? "+" : ""}
-                {brl(m.balance)}
+                {brlCompact(m.balance).replace(/^(−?)R\$\s?/, "$1")}
               </small>
             )}
           </button>

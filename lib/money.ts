@@ -15,3 +15,13 @@ const format = new Intl.NumberFormat("pt-BR", {
 export function brl(cents: number) {
   return hidden ? "R$ •••" : format.format(cents / 100).replace("-", "−");
 }
+const compact = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+/** Short form for tight spots, like chart labels: "R$ 4,3 mil". */
+export function brlCompact(cents: number) {
+  return hidden ? "R$ •••" : compact.format(cents / 100).replace("-", "−");
+}
