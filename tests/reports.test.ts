@@ -16,7 +16,10 @@ import {
   orderedCategories,
   parentProblem,
 } from "../lib/categories";
+import { awayFromIncome } from "../lib/chart-colors";
+import { parseHex, rgbToOklch } from "../lib/oklch";
 import {
+  axisTicks,
   categoryVsAverage,
   monthTimeline,
   tagTotals,
@@ -221,4 +224,25 @@ test("etiquetas: total de todos os meses, do mais caro para o mais barato", () =
   assert.equal(tags[0].rows.length, 4);
   assert.equal(tags[0].first, "2026-10-01");
   assert.equal(tags[0].last, "2026-12-30");
+});
+
+test("eixo: poucos valores redondos que cobrem o zero e os extremos", () => {
+  assert.deepEqual(axisTicks(0, 650000), [0, 250000, 500000, 750000]);
+  assert.deepEqual(axisTicks(-300000, 500000), [-500000, 0, 500000]);
+  const t = axisTicks(-12000, 3000);
+  assert.ok(t[0] <= -12000 && t[t.length - 1] >= 3000 && t.includes(0));
+  assert.ok(t.length >= 3 && t.length <= 6);
+  // Never finer than R$ 1.
+  assert.deepEqual(axisTicks(0, 0), [0, 100]);
+});
+
+test("gráficos: categoria verde-azulada não se confunde com a cor de entrada", () => {
+  const hue = (c: string) => rgbToOklch(parseHex(c).rgb).h;
+  // Alimentação (teal) moves to sky blue, far from the income teal (#28d8ca).
+  const food = awayFromIncome("#22d3c5");
+  assert.notEqual(food, "#22d3c5");
+  assert.ok(Math.abs(hue(food) - hue("#28d8ca")) >= 30);
+  // Other hues and greys stay as they are.
+  for (const c of ["#7c91ff", "#f8b86c", "#f47ba0", "#7f91ac"])
+    assert.equal(awayFromIncome(c), c);
 });

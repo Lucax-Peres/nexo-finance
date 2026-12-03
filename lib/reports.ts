@@ -57,6 +57,27 @@ export function monthTimeline(
 }
 
 /**
+ * Round values for a chart's axis that cover `min`..`max` and zero: about
+ * `target` of them, in steps of 1, 2, 2.5 or 5 times a power of ten.
+ */
+export function axisTicks(min: number, max: number, target = 4) {
+  const lo = Math.min(0, min),
+    hi = Math.max(0, max),
+    // Cents: never finer than R$ 1.
+    raw = Math.max(100, (hi - lo) / Math.max(1, target - 1)),
+    power = 10 ** Math.floor(Math.log10(raw)),
+    step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= raw)!;
+  const ticks: number[] = [];
+  for (let v = Math.floor(lo / step) * step; v < hi + step; v += step) {
+    ticks.push(Math.round(v));
+    if (v >= hi) break;
+  }
+  // A flat line still gets a scale.
+  if (ticks.length < 2) ticks.push(ticks[0] + step);
+  return ticks;
+}
+
+/**
  * Spending per category group this month next to the average of the three
  * months before (only months that have entries count, so a new household is
  * not compared with empty months). While the month is still running, both

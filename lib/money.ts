@@ -25,3 +25,12 @@ const compact = new Intl.NumberFormat("pt-BR", {
 export function brlCompact(cents: number) {
   return hidden ? "R$ •••" : compact.format(cents / 100).replace("-", "−");
 }
+const whole = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+  maximumFractionDigits: 0,
+});
+/** Whole reais, for rounded amounts like a daily allowance: "R$ 85". */
+export function brlWhole(cents: number) {
+  return hidden ? "R$ •••" : whole.format(Math.trunc(cents / 100)).replace("-", "−");
+}

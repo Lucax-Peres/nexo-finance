@@ -7,6 +7,7 @@ export type Theme = "light" | "dark";
 
 import { themeChrome as chrome } from "./theme-boot";
 import { hex, lightCounterpart, parseHex } from "./oklch";
+import { awayFromIncome } from "./chart-colors";
 
 const prefersLight = () =>
   typeof window !== "undefined" &&
@@ -102,4 +103,11 @@ export function useInk() {
     }
     return ink;
   };
+}
+
+/** Category colours inside charts: as `useInk`, kept away from the income hue. */
+export function useChartInk() {
+  const ink = useInk();
+  return (color?: string, fallback?: string) =>
+    ink(color && awayFromIncome(color), fallback);
 }

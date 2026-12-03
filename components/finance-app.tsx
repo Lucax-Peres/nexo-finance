@@ -957,6 +957,7 @@ export default function FinanceApp({
     }))
     .filter((c) => c.value > 0)
     .sort((a, b) => b.value - a.value);
+  const chartPartial = month === currentMonth();
   const chart = Array.from({ length: 6 }, (_, i) => {
     const d = new Date(`${month}-15T12:00:00`);
     d.setMonth(d.getMonth() - 5 + i);
@@ -969,10 +970,19 @@ export default function FinanceApp({
         currentDate(),
       ),
     );
+    // The month still running is partial: drawn apart, dashed, from the month
+    // before, so its lower totals do not read as a fall.
+    const partial = chartPartial && i === 5,
+      bridge = chartPartial && i >= 4;
     return {
       name: d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", ""),
-      Receitas: s.income / 100,
-      Despesas: s.expenses / 100,
+      partial,
+      income: s.income,
+      expenses: s.expenses,
+      Receitas: partial ? null : s.income / 100,
+      Despesas: partial ? null : s.expenses / 100,
+      ReceitasHoje: bridge ? s.income / 100 : null,
+      DespesasHoje: bridge ? s.expenses / 100 : null,
     };
   });
   const personalSummary = state.personalBudget?.income
@@ -2777,6 +2787,15 @@ export default function FinanceApp({
                       if (saved) setToast("Renda prevista salva.");
                       return saved;
                     }}
+                    onSaveAssumptions={(off) =>
+                      mutate(
+                        {
+                          action: "forecastAssumptions",
+                          assumptions: { off },
+                        },
+                        (s) => ({ ...s, forecastAssumptions: { off } }),
+                      )
+                    }
                   />
                 )}
                 <div className="chart-grid">
@@ -2795,6 +2814,12 @@ export default function FinanceApp({
                         <i className="purple-dot" />
                         Despesas
                       </span>
+                      {chartPartial && (
+                        <span>
+                          <i className="dash-key" />
+                          Mês em curso, até hoje
+                        </span>
+                      )}
                     </div>
                     <div className="area-chart">
                       {!ready && <div className="skeleton skeleton-fill" />}
@@ -2802,7 +2827,12 @@ export default function FinanceApp({
                         <ResponsiveContainer width="100%" height="100%">
                           <AreaChart
                             data={chart}
-                            margin={{ top: 10, right: 16, left: 0, bottom: 14 }}
+                            margin={{
+                              top: 10,
+                              right: 16,
+                              left: 0,
+                              bottom: chartPartial ? 24 : 14,
+                            }}
                           >
                             <defs>
                               <linearGradient
@@ -2853,8 +2883,33 @@ export default function FinanceApp({
                               tickLine={false}
                               interval={0}
                               padding={{ left: 12, right: 12 }}
-                              tick={{ fill: palette.tick, fontSize: 12 }}
-                              dy={10}
+                              tick={(p: {
+                                x: number | string;
+                                y: number | string;
+                                index: number;
+                                payload: { value: string };
+                              }) => (
+                                <g transform={`translate(${p.x},${p.y})`}>
+                                  <text
+                                    dy={18}
+                                    textAnchor="middle"
+                                    fill={palette.tick}
+                                    fontSize={12}
+                                  >
+                                    {p.payload.value}
+                                  </text>
+                                  {chart[p.index]?.partial && (
+                                    <text
+                                      dy={32}
+                                      textAnchor="middle"
+                                      fill={palette.tick}
+                                      fontSize={10.5}
+                                    >
+                                      até hoje
+                                    </text>
+                                  )}
+                                </g>
+                              )}
                             />
                             <YAxis
                               axisLine={false}
@@ -2870,11 +2925,31 @@ export default function FinanceApp({
                               }
                             />
                             <Tooltip
-                              contentStyle={{
-                                ...palette.tooltip,
-                                borderRadius: 10,
+                              content={({ active, payload }) => {
+                                const row = payload?.[0]?.payload as
+                                  | (typeof chart)[number]
+                                  | undefined;
+                                if (!active || !row) return null;
+                                return (
+                                  <div
+                                    className="chart-tip"
+                                    style={{ ...palette.tooltip, borderRadius: 10 }}
+                                  >
+                                    <b>
+                                      {row.name}
+                                      {row.partial ? " · até hoje" : ""}
+                                    </b>
+                                    <span>
+                                      <i style={{ background: palette.income }} />
+                                      Receitas {money(row.income)}
+                                    </span>
+                                    <span>
+                                      <i style={{ background: palette.expense }} />
+                                      Despesas {money(row.expenses)}
+                                    </span>
+                                  </div>
+                                );
                               }}
-                              formatter={(v) => money(Number(v) * 100)}
                             />
                             <Area
                               type="monotone"
@@ -2890,6 +2965,40 @@ export default function FinanceApp({
                               strokeWidth={2.5}
                               fill="url(#expense-fill)"
                             />
+                            {chartPartial &&
+                              (
+                                [
+                                  ["ReceitasHoje", palette.income],
+                                  ["DespesasHoje", palette.expense],
+                                ] as const
+                              ).map(([key, color]) => (
+                                <Area
+                                  key={key}
+                                  type="linear"
+                                  dataKey={key}
+                                  stroke={color}
+                                  strokeWidth={2}
+                                  strokeDasharray="5 5"
+                                  fill="none"
+                                  isAnimationActive={false}
+                                  activeDot={false}
+                                  dot={(d: { cx?: number; cy?: number; index?: number }) =>
+                                    d.index === 5 && d.cx !== undefined && d.cy !== undefined ? (
+                                      <circle
+                                        key={`${key}-end`}
+                                        cx={d.cx}
+                                        cy={d.cy}
+                                        r={4}
+                                        fill={palette.tooltip.background}
+                                        stroke={color}
+                                        strokeWidth={2}
+                                      />
+                                    ) : (
+                                      <g key={`${key}-${d.index}`} />
+                                    )
+                                  }
+                                />
+                              ))}
                           </AreaChart>
                         </ResponsiveContainer>
                       )}

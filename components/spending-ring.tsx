@@ -1,5 +1,5 @@
 "use client";
-import { useInk } from "@/lib/theme";
+import { useChartInk } from "@/lib/theme";
 import { useState } from "react";
 import { brl } from "@/lib/money";
 
@@ -29,7 +29,8 @@ export default function SpendingRing({
   caption: string;
   onPick?: (id: string) => void;
 }) {
-  const ink = useInk();
+  // Charts keep spending away from the green-teal of income.
+  const ink = useChartInk();
   const [active, setActive] = useState<string | null>(null);
   const sum = slices.reduce((s, c) => s + c.value, 0);
   const visible = slices.filter((c) => c.value / Math.max(sum, 1) > 0.004);

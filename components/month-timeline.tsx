@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
-import { brl } from "@/lib/money";
-import type { monthTimeline } from "@/lib/reports";
+import { brl, brlCompact, moneyHidden } from "@/lib/money";
+import { axisTicks, type monthTimeline } from "@/lib/reports";
 
 type Timeline = ReturnType<typeof monthTimeline>;
 
@@ -20,8 +20,10 @@ export default function MonthTimeline({ timeline }: { timeline: Timeline }) {
   const [active, setActive] = useState<number | null>(null);
   if (points.length < 2) return null;
   const values = points.map((p) => p.value),
-    min = Math.min(0, ...values),
-    max = Math.max(0, ...values),
+    // The scale runs between round values, written on the left.
+    ticks = axisTicks(Math.min(...values), Math.max(...values), 4),
+    min = ticks[0],
+    max = ticks[ticks.length - 1],
     span = Math.max(max - min, 1);
   const x = (i: number) => PAD_X + (i / (points.length - 1)) * (WIDTH - PAD_X * 2),
     y = (v: number) => PAD_Y + ((max - v) / span) * (HEIGHT - PAD_Y * 2);
@@ -35,7 +37,13 @@ export default function MonthTimeline({ timeline }: { timeline: Timeline }) {
     hasPast = elapsed > 0,
     hasFuture = elapsed < points.length,
     lowIndex = low.day - 1,
-    shown = active === null ? null : points[active];
+    shown = active === null ? null : points[active],
+    end = points[points.length - 1],
+    endTop = (y(end.value) / HEIGHT) * 100,
+    hidden = moneyHidden(),
+    labels = ticks.map((t) => (t === 0 ? "0" : brlCompact(t))),
+    longest = Math.max(...labels.map((l) => l.length)),
+    todayAt = hasPast && hasFuture ? split / (points.length - 1) : 0.5;
   const pick = (clientX: number, rect: DOMRect) => {
     const ratio = (clientX - rect.left) / rect.width;
     setActive(Math.round(Math.min(1, Math.max(0, ratio)) * (points.length - 1)));
@@ -60,64 +68,100 @@ export default function MonthTimeline({ timeline }: { timeline: Timeline }) {
           </span>
         )}
       </div>
-      <div className="timeline-plot">
-      <svg
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        preserveAspectRatio="none"
-        role="img"
-        aria-label={`Saldo do mês dia a dia. ${low.value < 0 ? `Dia mais apertado: ${dayMonth(low.date)}, ${brl(-low.value)} negativos.` : "O saldo do mês não fica negativo."} Fim do mês: ${brl(timeline.projected)}.`}
-        onPointerMove={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}
-        onPointerDown={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}
-        onPointerLeave={() => setActive(null)}
-      >
-        <defs>
-          <linearGradient id="timeline-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" style={{ stopColor: "var(--timeline-line)" }} stopOpacity="0.22" />
-            <stop offset="100%" style={{ stopColor: "var(--timeline-line)" }} stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <line className="timeline-zero" x1={0} x2={WIDTH} y1={y(0)} y2={y(0)} />
-        {hasPast && (
-          <>
-            <path
-              className="timeline-area"
-              d={`${path(0, split)} L${x(split)} ${y(0)} L${x(0)} ${y(0)} Z`}
-            />
-            <path className="timeline-line" d={path(0, split)} />
-          </>
-        )}
-        {hasFuture && (
-          <path className="timeline-line forecast" d={path(hasPast ? split : 0, points.length - 1)} />
-        )}
-        {hasPast && hasFuture && (
-          <line className="timeline-today" x1={x(split)} x2={x(split)} y1={PAD_Y / 2} y2={HEIGHT - PAD_Y / 2} />
-        )}
-      </svg>
-      {/* Dots in HTML: the chart stretches to the width and circles would not stay round. */}
-      {low.value < 0 && (
-        <i
-          className="timeline-dot low"
-          style={{ left: `${(x(lowIndex) / WIDTH) * 100}%`, top: `${(y(low.value) / HEIGHT) * 100}%` }}
-        />
-      )}
-      {shown && (
-        <i
-          className="timeline-dot cursor"
-          style={{ left: `${(x(active!) / WIDTH) * 100}%`, top: `${(y(shown.value) / HEIGHT) * 100}%` }}
-        />
-      )}
-      </div>
-      <div className="timeline-axis" aria-hidden="true">
-        <span>1</span>
-        {hasPast && hasFuture && (
-          <span
-            className="timeline-axis-today"
-            style={{ left: `${(x(split) / WIDTH) * 100}%` }}
+      <div className="timeline-chart">
+        <div
+          className="timeline-yaxis"
+          aria-hidden="true"
+          style={{ width: hidden ? 0 : `calc(${longest}ch + 8px)` }}
+        >
+          {!hidden &&
+            labels.map((label, i) => (
+              <span key={ticks[i]} style={{ top: `${(y(ticks[i]) / HEIGHT) * 100}%` }}>
+                {label}
+              </span>
+            ))}
+        </div>
+        <div className="timeline-plot">
+          <svg
+            viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+            preserveAspectRatio="none"
+            role="img"
+            aria-label={`Saldo do mês dia a dia. ${low.value < 0 ? `Dia mais apertado: ${dayMonth(low.date)}, ${brl(-low.value)} negativos.` : "O saldo do mês não fica negativo."} Fim do mês: ${brl(timeline.projected)}.`}
+            onPointerMove={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}
+            onPointerDown={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}
+            onPointerLeave={() => setActive(null)}
           >
-            Hoje
+            <defs>
+              <linearGradient id="timeline-fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" style={{ stopColor: "var(--timeline-line)" }} stopOpacity="0.22" />
+                <stop offset="100%" style={{ stopColor: "var(--timeline-line)" }} stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            {ticks
+              .filter((t) => t !== 0)
+              .map((t) => (
+                <line key={t} className="timeline-grid" x1={0} x2={WIDTH} y1={y(t)} y2={y(t)} />
+              ))}
+            <line className="timeline-zero" x1={0} x2={WIDTH} y1={y(0)} y2={y(0)} />
+            {hasPast && (
+              <>
+                <path
+                  className="timeline-area"
+                  d={`${path(0, split)} L${x(split)} ${y(0)} L${x(0)} ${y(0)} Z`}
+                />
+                <path className="timeline-line" d={path(0, split)} />
+              </>
+            )}
+            {hasFuture && (
+              <path className="timeline-line forecast" d={path(hasPast ? split : 0, points.length - 1)} />
+            )}
+            {hasPast && hasFuture && (
+              <line className="timeline-today" x1={x(split)} x2={x(split)} y1={PAD_Y / 2} y2={HEIGHT - PAD_Y / 2} />
+            )}
+          </svg>
+          {/* Dots in HTML: the chart stretches to the width and circles would not stay round. */}
+          {low.value < 0 && (
+            <i
+              className="timeline-dot low"
+              style={{ left: `${(x(lowIndex) / WIDTH) * 100}%`, top: `${(y(low.value) / HEIGHT) * 100}%` }}
+            />
+          )}
+          {shown && (
+            <i
+              className="timeline-dot cursor"
+              style={{ left: `${(x(active!) / WIDTH) * 100}%`, top: `${(y(shown.value) / HEIGHT) * 100}%` }}
+            />
+          )}
+          {/* Where the month ends, written next to the last point. */}
+          <i
+            className={`timeline-dot end ${end.value < 0 ? "neg" : "pos"}`}
+            style={{ left: `${(x(points.length - 1) / WIDTH) * 100}%`, top: `${endTop}%` }}
+          />
+          <span
+            className={`timeline-end ${end.value < 0 ? "neg" : "pos"} ${endTop < 30 ? "below" : ""}`}
+            style={{ top: `${endTop}%` }}
+            aria-hidden="true"
+          >
+            {end.forecast ? "Fim do mês" : "Fechou em"}{" "}
+            <b>{end.value < 0 ? "−" : ""}{brlCompact(Math.abs(end.value))}</b>
           </span>
-        )}
-        <span>{points.length}</span>
+        </div>
+        <span aria-hidden="true" />
+        <div className="timeline-axis" aria-hidden="true">
+          {/* The first and last day give way to "Hoje" when it is close. */}
+          <span style={{ visibility: todayAt < 0.08 ? "hidden" : undefined }}>1</span>
+          {hasPast && hasFuture && (
+            <span
+              className="timeline-axis-today"
+              style={{ left: `${(x(split) / WIDTH) * 100}%` }}
+            >
+              Hoje
+            </span>
+          )}
+          <span style={{ visibility: todayAt > 0.92 ? "hidden" : undefined }}>
+            {points.length}
+          </span>
+        </div>
       </div>
     </div>
   );

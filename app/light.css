@@ -58,3 +58,12 @@
 :root[data-theme="light"] .nav-heading {
   color: #64748b;
 }
+/* Small green amounts need a deeper green to read on white. */
+:root[data-theme="light"] .assumption-amount.pos,
+:root[data-theme="light"] .timeline-end.pos b {
+  color: #0b7a61;
+}
+/* Switches: a white knob on the teal track. */
+:root[data-theme="light"] input:checked + .cal-switch::after {
+  background: #ffffff;
+}

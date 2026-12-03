@@ -138,6 +138,20 @@ const guides = [
     action: { page: "calendar", label: "Abrir Calendário" },
   },
   {
+    title: "Previsão do mês e quanto dá para gastar",
+    category: "Planejar",
+    icon: Wallet,
+    summary:
+      "Veja quanto deve sobrar no fim do mês e quanto dá para gastar por dia até a próxima entrada.",
+    steps: [
+      "A previsão soma o que já entrou e saiu, as entradas e contas do Calendário e o gasto do dia a dia dos últimos meses.",
+      "O salário e as contas que se repetem todo mês no histórico entram sozinhos, no dia de costume, mesmo sem estar no Calendário.",
+      "Em Premissas da previsão, desligue o que não deve contar. A escolha fica guardada só para você.",
+      "“Dá para gastar hoje” mostra quanto cabe por dia até a próxima entrada sem o saldo do mês ficar negativo.",
+    ],
+    action: { page: "overview", label: "Abrir Visão geral" },
+  },
+  {
     title: "Planejar compras do casal",
     category: "Planejar",
     icon: ShoppingBag,

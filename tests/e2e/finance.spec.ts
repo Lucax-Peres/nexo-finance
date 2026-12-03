@@ -1380,3 +1380,132 @@ test("tema claro e escuro: botão no topo, escolha guardada no aparelho e sem pi
   await expect(html).toHaveAttribute("data-theme", "light");
   expect(errors).toEqual([]);
 });
+test("previsão: salário do histórico, sem contar o aluguel duas vezes, premissas e quanto dá por dia", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" });
+  const month = today.slice(0, 7);
+  const back = (k: number, day: string) => {
+    const d = new Date(`${month}-15T12:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() - k);
+    return `${d.toISOString().slice(0, 7)}-${day}`;
+  };
+  await page.addInitScript(
+    ({ month, months }) => {
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "1");
+      const row = (id: string, date: string, description: string, amount: number, category: string) => ({
+        id, date, description, amount, category, owner: "shared", account: "Conta principal",
+      });
+      localStorage.setItem(
+        "nexo-local-v1",
+        JSON.stringify({
+          transactions: [
+            ...months.flatMap(([salary, rent, m1, m2]: string[], i: number) => [
+              row(`sal${i}`, salary, "Salário", 650000, "income"),
+              // Rent paid by hand before; this month it is in the calendar.
+              row(`rent${i}`, rent, "Aluguel", -200000, "home"),
+              row(`m1-${i}`, m1, "Mercado", -40000, "food"),
+              row(`m2-${i}`, m2, "Mercado", -30000, "food"),
+            ]),
+            row("today", `${month}-01`, "Padaria", -2000, "food"),
+          ],
+          categories: [],
+          rules: [],
+          budgets: {},
+          planning: {
+            incomes: [0, 0],
+            goals: [],
+            bills: [],
+            cards: [],
+            payments: [{ id: "rent", name: "Aluguel", amount: 200000, date: `${month}-28`, paid: false }],
+            // A one-off income in the calendar must not hide the usual salary.
+            inflows: [{ id: "free", name: "Freela", amount: 30000, date: `${month}-27`, repeat: "once", received: [] }],
+          },
+        }),
+      );
+    },
+    {
+      month,
+      months: [1, 2, 3].map((k) => [back(k, "28"), back(k, "10"), back(k, "04"), back(k, "18")]),
+    },
+  );
+  await page.goto("/");
+  const forecast = page.locator(".forecast-card");
+  const salary = forecast.getByRole("switch", { name: /Salário/ });
+  await expect(salary).toBeChecked();
+  await expect(forecast.locator(".forecast-assumptions")).toContainText("Entra todo dia 28");
+  // Salary and Freela still to come; no question about the monthly income.
+  const pending = forecast.locator(".forecast-lines > div").nth(1);
+  await expect(pending.locator("dd")).toHaveText("+R$ 6.800,00");
+  await expect(forecast.getByLabel("Quanto a casa espera receber por mês?")).toHaveCount(0);
+  // The rent counts once: the calendar's, not as a detected bill nor in the daily pace.
+  await expect(forecast.getByRole("switch", { name: /Aluguel/ })).toHaveCount(0);
+  await expect(forecast.locator(".forecast-lines")).toContainText("Aluguel");
+  await expect(forecast.locator(".forecast-lines")).toContainText("sem as contas");
+  await expect(forecast.locator(".forecast-result")).toContainText("Deve sobrar");
+  await expect(forecast.getByRole("group", { name: "Dá para gastar hoje" })).toBeVisible();
+  await expect(forecast.locator(".timeline-end")).toContainText("Fim do mês");
+
+  // Switching the salary off takes it out, and the choice stays.
+  await forecast.locator("label.assumption", { hasText: "Salário" }).click();
+  await expect(salary).not.toBeChecked();
+  await expect(pending.locator("dd")).toHaveText("+R$ 300,00");
+  await expect(forecast.locator(".forecast-result")).toContainText(/Atenção: pode faltar|Pode faltar/);
+  await page.reload();
+  await expect(forecast.getByRole("switch", { name: /Salário/ })).not.toBeChecked();
+  await forecast.locator("label.assumption", { hasText: "Salário" }).click();
+  await expect(forecast.getByRole("switch", { name: /Salário/ })).toBeChecked();
+
+  // The month still running is marked in the six-month chart.
+  await expect(page.locator(".evolution")).toContainText("até hoje");
+
+  // Year portrait: pointing at a month shows its values; a click opens it.
+  await page.getByRole("button", { name: "Relatórios", exact: true }).first().click();
+  const current = page.locator(".year-month.current");
+  await current.hover();
+  await expect(page.locator(".year-readout")).toContainText("até hoje");
+  await expect(page.locator(".year-readout")).toContainText("Saiu R$ 20,00");
+  await current.click();
+  await expect(page.locator(".forecast-card")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+test("retrato do ano no celular: o primeiro toque mostra os valores, o segundo abre o mês", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    baseURL: "http://127.0.0.1:3001",
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  });
+  const page = await context.newPage();
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" });
+  await page.addInitScript((today) => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem(
+      "nexo-local-v1",
+      JSON.stringify({
+        transactions: [
+          { id: "a", date: today, description: "Mercado", amount: -4500, category: "food", owner: "shared", account: "Conta principal" },
+        ],
+        categories: [],
+        rules: [],
+        budgets: {},
+      }),
+    );
+  }, today);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Abrir menu" }).tap();
+  await page.locator(".sidebar").getByRole("button", { name: "Relatórios", exact: true }).tap();
+  const current = page.locator(".year-month.current");
+  await current.tap();
+  await expect(page.locator(".year-readout")).toContainText("Saiu R$ 45,00");
+  await expect(page.locator(".year-panel")).toBeVisible();
+  await current.tap();
+  await expect(page.locator(".forecast-card")).toBeVisible();
+  await context.close();
+});
