@@ -22,8 +22,6 @@ import {
   YAxis,
 } from "recharts";
 import {
-  ArrowDownLeft,
-  ArrowUpRight,
   ArrowRight,
   ArrowLeft,
   ChevronDown,
@@ -32,7 +30,6 @@ import {
   ArrowLeftRight,
   Upload,
   ChartNoAxesCombined,
-  Wallet,
   Tags,
   Sparkles,
   Settings,
@@ -76,7 +73,6 @@ import {
   ArrowUpDown,
   ChevronUp,
   BookOpen,
-  CalendarClock,
   CircleHelp,
   BarChart3,
   Bookmark,
@@ -111,7 +107,6 @@ import { authClient } from "@/lib/auth-client";
 import { financialAlerts } from "@/lib/alerts";
 import { upcomingDues } from "@/lib/reminders";
 import {
-  calendarMonthHorizon,
   scheduleFutureEntry,
   setScheduledPaid,
   type MarkableKind,
@@ -143,7 +138,13 @@ import AdvancedTools from "./advanced-tools";
 import CouplePage from "./couple-page";
 import MonthForecast from "./month-forecast";
 import InvestPage from "./invest-page";
-import { memberLabel, withPayer, type Slot } from "@/lib/couple";
+import {
+  memberLabel,
+  sharedExpenses,
+  withPayer,
+  type Slot,
+} from "@/lib/couple";
+import EmptyState from "./empty-state";
 import { emptyPlanning } from "@/lib/planning";
 import MobileTools from "./mobile-tools";
 import { categorySuggestion } from "@/lib/analysis";
@@ -169,13 +170,22 @@ import {
   clearOfflineMutation,
 } from "@/lib/offline-sync";
 import { brl, setMoneyHidden } from "@/lib/money";
+import OverviewHero, { type Kpi } from "./overview-hero";
+import FirstSteps from "./first-steps";
+import PeriodPicker from "./period-picker";
+import { firstSteps, hasFinanceData } from "@/lib/onboarding";
+import { monthEndForecast } from "@/lib/month-end";
+import { periodMonths, shiftMonth } from "@/lib/period";
+import { ownerFilters, ownerLabel } from "@/lib/glossary";
+import SummaryLine from "./summary-line";
+import type { DueItem } from "@/lib/reminders";
 import {
   devicePrefs,
   useDevicePref,
   writeDevicePref,
 } from "@/lib/device-prefs";
 import AppGuard from "./app-guard";
-import SpendingRing, { BalanceTrend } from "./spending-ring";
+import SpendingRing from "./spending-ring";
 import DeviceSettings from "./device-settings";
 import EntryHelpers, { ReceiptButton } from "./entry-helpers";
 import { frequentEntries } from "@/lib/quick-entry";
@@ -191,7 +201,7 @@ import {
 } from "@/lib/categories";
 import { CategoryAverage, TagReport, YearPortrait } from "./reports";
 import { BRAND, BrandMark } from "./brand";
-import { monthDues } from "@/lib/dues";
+import { monthDues, openBills } from "@/lib/dues";
 import { useTheme } from "@/lib/theme";
 import { chartColors } from "@/lib/chart-colors";
 import ThemeToggle from "./theme-toggle";
@@ -225,6 +235,17 @@ const hiddenPages = [
   { id: "help", label: "Ajuda", icon: BookOpen },
 ];
 const navGroups = [...new Set(nav.map((n) => n.group))];
+// Pages that show one month: the period goes next to their title.
+const monthPages = [
+  "overview",
+  "transactions",
+  "calendar",
+  "reports",
+  "planning",
+  "budgets",
+  "workspace",
+  "couple",
+];
 // Phone bottom bar: the most used tabs; everything else stays in the menu.
 // Everything "Limpar filtros" resets besides the search box and the category.
 const { query: _query, category: _category, ...emptyExtra } = emptyFilters;
@@ -402,6 +423,9 @@ export default function FinanceApp({
   privateOnly?: boolean;
 } = {}) {
   const [state, setState] = useState<State>(initialState ?? emptyState);
+  // The latest state, for actions that run later (an undo in a toast).
+  const stateRef = useRef(state);
+  stateRef.current = state;
   // Discreet mode (this device): every amount below renders as "R$ •••".
   const discreet = useDevicePref(devicePrefs.discreet) === "1";
   setMoneyHidden(discreet);
@@ -457,7 +481,7 @@ export default function FinanceApp({
     unpaid: false,
   });
   const [quickText, setQuickText] = useState("");
-  // What "Nova transação" opens with: empty, a frequent entry, a repeated one
+  // What "Novo lançamento" opens with: empty, a frequent entry, a repeated one
   // or a scanned receipt. A new key remounts the form with these defaults.
   const [entry, setEntry] = useState<EntryPrefill>({ key: "new" });
   const categoryTouched = useRef(false);
@@ -479,8 +503,18 @@ export default function FinanceApp({
     horizontal?: boolean;
   } | null>(null);
   const suppressClick = useRef(false);
-  const [toast, setToast] = useState("");
-  const [undo, setUndo] = useState<Transaction | null>(null);
+  // A short message at the bottom; with `undo`, it also offers "Desfazer".
+  const [toast, setToastState] = useState<{
+    text: string;
+    undo?: () => Promise<unknown>;
+    /** Stays until closed (a deletion), instead of fading after a while. */
+    sticky?: boolean;
+  } | null>(null);
+  const setToast = useCallback(
+    (text: string, undo?: () => Promise<unknown>, sticky = false) =>
+      setToastState(text ? { text, undo, sticky } : null),
+    [],
+  );
   // id or externalId of the entry just added or edited, so its row can glow once in the list.
   const [fresh, setFresh] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -555,14 +589,15 @@ export default function FinanceApp({
       return next;
     });
   };
-  const toastTimed =
-    Boolean(toast) && !(undo && toast === "Lançamento excluído.");
+  const toastTimed = Boolean(toast) && !toast?.sticky,
+    // Long enough to reach "Desfazer".
+    toastTime = toast?.undo ? 8000 : 5000;
   useEffect(() => {
     if (toastTimed) {
-      const timer = setTimeout(() => setToast(""), 5000);
+      const timer = setTimeout(() => setToastState(null), toastTime);
       return () => clearTimeout(timer);
     }
-  }, [toast, toastTimed]);
+  }, [toast, toastTimed, toastTime]);
   useEffect(() => {
     if (!fresh) return;
     const timer = setTimeout(() => setFresh(""), 2600);
@@ -605,7 +640,7 @@ export default function FinanceApp({
       const focus = () =>
         document
           .querySelector<HTMLInputElement>(
-            'input[aria-label="Buscar transações"]',
+            'input[aria-label="Buscar lançamentos"]',
           )
           ?.focus();
       requestAnimationFrame(() => requestAnimationFrame(focus));
@@ -719,20 +754,10 @@ export default function FinanceApp({
       window.removeEventListener("offline", disconnected);
     };
   }, []);
-  const months = useMemo(
-    () =>
-      [
-        ...new Set([
-          ...state.transactions.map((t) => t.date.slice(0, 7)),
-          ...calendarMonthHorizon(currentMonth()),
-          month,
-          // Always reachable, even before anything is recorded in it.
-          currentMonth(),
-        ]),
-      ]
-        .sort()
-        .reverse(),
-    [state.transactions, month],
+  // Months with entries: the period list reaches back to the first of them.
+  const dataMonths = useMemo(
+    () => [...new Set(state.transactions.map((t) => t.date.slice(0, 7)))],
+    [state.transactions],
   );
   /**
    * Moving to another month slides the page's content in from the side of the
@@ -754,15 +779,15 @@ export default function FinanceApp({
     ).startViewTransition(() => flushSync(() => setMonth(next)));
     void transition.finished.finally(() => delete root.dataset.monthStep);
   }
-  // Swiping sideways on the phone moves between months (newest first in `months`).
+  // Swiping sideways on the phone moves one month, like the ‹ › arrows.
   const mainArea = useRef<HTMLElement>(null);
   const stepMonth = useCallback(
     (direction: 1 | -1) => {
-      const index = months.indexOf(month),
-        next = months[index - direction];
-      if (index >= 0 && next) changeMonth(next);
+      const { first, last } = periodMonths(dataMonths, currentMonth(), month),
+        next = shiftMonth(month, direction);
+      if (next >= first && next <= last) changeMonth(next);
     },
-    [months, month],
+    [dataMonths, month],
   );
   const pullIndicator = useRef<HTMLDivElement>(null);
   // Points to the latest refreshState (declared further down).
@@ -890,15 +915,19 @@ export default function FinanceApp({
       setHiddenBanner(localStorage.getItem("nexo-due-banner"));
     } catch {}
   }, []);
+  const showLocalBanner = mode === "local" && !localBannerOff,
+    showDueBanner =
+      page === "overview" && dueSoon.length > 0 && hiddenBanner !== bannerKey;
   const dismissBanner = () => {
     setHiddenBanner(bannerKey);
     try {
       localStorage.setItem("nexo-due-banner", bannerKey);
     } catch {}
   };
+  // Names only: the amounts are right below, in the overview's next bills.
   const names = (items: typeof dueSoon) =>
     items.length === 1
-      ? `${items[0].name} (${money(items[0].amount)})`
+      ? items[0].name
       : `${items[0].name} e mais ${items.length - 1}`;
   const bannerText = [
     dueToday.length &&
@@ -927,17 +956,116 @@ export default function FinanceApp({
       ),
     [state, month, owner],
   );
-  // Balance accumulated day by day in the month, for the line under "Saldo".
-  const balanceTrend = useMemo(() => {
-    const byDay = new Map<string, number>();
-    for (const t of happened)
-      if (isEconomic(t)) byDay.set(t.date, (byDay.get(t.date) ?? 0) + t.amount);
-    let running = 0;
-    return [
-      0,
-      ...[...byDay.keys()].sort().map((d) => (running += byDay.get(d)!)),
-    ];
-  }, [happened]);
+  // The top of Visão geral: the forecast and the bills of the whole household.
+  const forecast = useMemo(
+    () => monthEndForecast(state, state.transactions, month, currentDate()),
+    [state, month],
+  );
+  const bills = useMemo(
+    () => openBills(state, month, currentDate()),
+    [state, month],
+  );
+  // The steps follow the month running today, whatever month is on screen.
+  const incomeKnown = useMemo(
+    () =>
+      month === currentMonth()
+        ? forecast.incomeKnown
+        : monthEndForecast(state, state.transactions, currentMonth(), currentDate())
+            .incomeKnown,
+    [state, month, forecast],
+  );
+  const hasData = hasFinanceData(state),
+    steps = firstSteps(state, incomeKnown);
+  // Acerto do casal with nothing to split this month: a short explanation first.
+  const coupleEmpty =
+    !sharedExpenses(state, month).length &&
+    !(state.settlements ?? []).some((s) => s.date.startsWith(month));
+  const [coupleOpen, setCoupleOpen] = useState(false);
+  // "Comece em 3 passos" can be put away on this device once there is data.
+  const [stepsOff, setStepsOff] = useState(false);
+  useEffect(() => {
+    try {
+      setStepsOff(localStorage.getItem("nexo-first-steps") === "off");
+    } catch {}
+  }, []);
+  // "Comece em 3 passos": alone while there is nothing, under the top card after.
+  const firstStepsCard = ready && steps.show && (!hasData || !stepsOff) && (
+    <FirstSteps
+      done={steps.done}
+      count={steps.count}
+      busy={busy}
+      onSaveIncome={saveExpectedIncome}
+      onNewEntry={() => showModal("transaction")}
+      onBills={() => go("planning")}
+      onImport={() => go("import")}
+      onDismiss={
+        hasData
+          ? () => {
+              setStepsOff(true);
+              try {
+                localStorage.setItem("nexo-first-steps", "off");
+              } catch {}
+            }
+          : undefined
+      }
+    />
+  );
+  const count = (n: number, one: string, many: string) =>
+    `${n} ${n === 1 ? one : many}`;
+  // The month in numbers, under the hero; none while nothing was recorded.
+  const kpis: Kpi[] =
+    state.transactions.length || dues.toPayCount || dues.toReceiveCount
+      ? [
+          {
+            id: "balance",
+            label: "Saldo",
+            value: totals.balance,
+            hint: "Entrou menos saiu",
+          },
+          {
+            id: "in",
+            label: "Entrou",
+            value: totals.income,
+            hint: count(
+              happened.filter((t) => t.amount > 0).length,
+              "entrada",
+              "entradas",
+            ),
+          },
+          {
+            id: "out",
+            label: "Saiu",
+            value: totals.expenses,
+            hint: count(
+              happened.filter((t) => t.amount < 0).length,
+              "saída",
+              "saídas",
+            ),
+          },
+          {
+            id: "due",
+            label: "A pagar no mês",
+            value: dues.toPay,
+            hint: dues.overdue
+              ? `${count(dues.overdue, "vencida", "vencidas")} · ${dues.toPayCount} em aberto`
+              : dues.toPayCount
+                ? `${dues.toPayCount} em aberto · ${dues.paidShare}% pago`
+                : dues.paidTotal
+                  ? "Tudo pago"
+                  : "Nada a pagar",
+            onOpen: () => go("calendar"),
+          },
+          {
+            id: "receivable",
+            label: "A receber no mês",
+            value: dues.toReceive,
+            hint: dues.toReceiveCount
+              ? count(dues.toReceiveCount, "entrada prevista", "entradas previstas")
+              : "Nada a receber",
+            onOpen: () => go("calendar"),
+          },
+        ]
+      : [];
   const hasSubcategories = state.categories.some((c) => c.parent);
   const expenses = state.categories
     .filter((c) => ringDetail || groupOf(c.id, state.categories) === c.id)
@@ -999,7 +1127,7 @@ export default function FinanceApp({
     setError("");
     setModal(value);
   };
-  /** Opens "Nova transação", optionally filled in. */
+  /** Opens "Novo lançamento", optionally filled in. */
   function openEntry(prefill: Omit<EntryPrefill, "key"> = {}) {
     setError("");
     setDraft({
@@ -1193,8 +1321,19 @@ export default function FinanceApp({
         transactions: s.transactions.filter((x) => x.id !== t.id),
       }))
     ) {
-      setUndo(t);
-      setToast("Lançamento excluído.");
+      setToast(
+        "Lançamento excluído.",
+        async () => {
+          if (
+            await mutate({ action: "restore", id: t.id }, (s) => ({
+              ...s,
+              transactions: [...s.transactions, t],
+            }))
+          )
+            setToast("Exclusão desfeita.");
+        },
+        true,
+      );
       return true;
     }
     return false;
@@ -1256,6 +1395,37 @@ export default function FinanceApp({
         };
       },
     );
+  };
+  /** "Pagar" on the overview: the calendar's "Pagar e lançar", with undo. */
+  async function payBill(b: DueItem) {
+    const entry = {
+      kind: b.kind,
+      sourceId: b.sourceId,
+      date: b.date,
+      personal: b.personal,
+    };
+    if (await markCalendarPaid(entry, true, true))
+      setToast(`${b.name}: pago e lançado em Transações.`, async () => {
+        if (await markCalendarPaid(entry, false, true))
+          setToast("Pagamento desfeito.");
+      });
+  }
+  async function saveExpectedIncome(expectedIncome: number) {
+    const planning = { ...(state.planning ?? emptyPlanning()), expectedIncome };
+    const saved = await mutate({ action: "planning", planning }, (s) => ({
+      ...s,
+      planning,
+    }));
+    if (saved) setToast("Renda prevista salva.");
+    return saved;
+  }
+  /** Takes the viewer to the forecast's income field. */
+  const askIncome = () => {
+    const input = document.querySelector<HTMLInputElement>(
+      ".forecast-income-form input",
+    );
+    input?.scrollIntoView({ behavior: "smooth", block: "center" });
+    input?.focus({ preventScroll: true });
   };
   const openEdit = (t: Transaction) => {
     if (suppressClick.current) return;
@@ -1513,8 +1683,8 @@ export default function FinanceApp({
       mode !== "local" &&
       !window.confirm(
         owner === "shared"
-          ? `Compartilhar "${t.description}"? O outro membro da casa passará a ver este lançamento.`
-          : `Tornar "${t.description}" pessoal? O outro membro da casa deixará de ver este lançamento.`,
+          ? `Passar "${t.description}" para Da casa? O outro membro da casa passará a ver este lançamento.`
+          : `Passar "${t.description}" para Só meu? O outro membro da casa deixará de ver este lançamento.`,
       )
     )
       return;
@@ -1528,8 +1698,8 @@ export default function FinanceApp({
     )
       setToast(
         owner === "shared"
-          ? "Lançamento agora é compartilhado."
-          : "Lançamento agora é pessoal.",
+          ? "Lançamento agora é da casa."
+          : "Lançamento agora é só seu.",
       );
   }
   async function enterPrivate() {
@@ -1946,8 +2116,22 @@ export default function FinanceApp({
         if (hidden) setOwner("all");
         setToast(
           hidden
-            ? "Lançamento adicionado. O filtro voltou para “Todos visíveis” para ele entrar no saldo."
+            ? "Lançamento adicionado. O filtro voltou para “Tudo” para ele entrar no saldo."
             : "Lançamento adicionado.",
+          // The server gives saved entries their own id: find it by the typed one.
+          async () => {
+            const added = stateRef.current.transactions.find(
+              (t) => t.externalId === tx.externalId,
+            );
+            if (
+              added &&
+              (await mutate({ action: "delete", id: added.id }, (s) => ({
+                ...s,
+                transactions: s.transactions.filter((t) => t.id !== added.id),
+              })))
+            )
+              setToast("Lançamento desfeito.");
+          },
         );
         setFresh(tx.externalId ?? "");
       }
@@ -2241,7 +2425,7 @@ export default function FinanceApp({
                             )}
                             {[
                               manyAccounts && t.account,
-                              !isEconomic(t) && "Fora de receitas e despesas",
+                              !isEconomic(t) && "Não conta no saldo",
                             ]
                               .filter(Boolean)
                               .join(" · ")}
@@ -2265,11 +2449,11 @@ export default function FinanceApp({
                         )}
                       >
                         {t.owner === "shared" ? (
-                          <Users size={12} />
+                          <House size={12} />
                         ) : (
-                          <span className="tiny-avatar">V</span>
+                          <LockKeyhole size={12} />
                         )}
-                        {t.owner === "shared" ? "Compartilhado" : "Pessoal"}
+                        {t.owner === "shared" ? ownerLabel.shared : ownerLabel.me}
                       </span>
                     ) : (
                       <button
@@ -2280,19 +2464,19 @@ export default function FinanceApp({
                         )}
                         title={
                           t.owner === "shared"
-                            ? "Tornar pessoal"
-                            : "Tornar compartilhado"
+                            ? "Passar para Só meu"
+                            : "Passar para Da casa"
                         }
-                        aria-label={`${t.description}: ${t.owner === "shared" ? "compartilhado. Tornar pessoal" : "pessoal. Tornar compartilhado"}`}
+                        aria-label={`${t.description}: ${t.owner === "shared" ? "da casa. Passar para só meu" : "só meu. Passar para da casa"}`}
                         disabled={busy}
                         onClick={() => changeVisibility(t)}
                       >
                         {t.owner === "shared" ? (
-                          <Users size={12} />
+                          <House size={12} />
                         ) : (
-                          <span className="tiny-avatar">V</span>
+                          <LockKeyhole size={12} />
                         )}
-                        {t.owner === "shared" ? "Compartilhado" : "Pessoal"}
+                        {t.owner === "shared" ? ownerLabel.shared : ownerLabel.me}
                         <ArrowLeftRight size={10} aria-hidden="true" />
                       </button>
                     )}
@@ -2342,7 +2526,7 @@ export default function FinanceApp({
             <div className="empty">
               <Search size={28} />
               <h3>Nenhum lançamento por aqui</h3>
-              <p>Experimente outro período ou adicione uma transação.</p>
+              <p>Experimente outro período ou adicione um lançamento.</p>
               <Button
                 variant="outline"
                 onClick={() => showModal("transaction")}
@@ -2355,24 +2539,14 @@ export default function FinanceApp({
       </div>
     );
   }
-  // The month in view: beside the visibility filter, or in the title row.
-  const monthPicker = (
-    <label className="month-select">
-      <CalendarDays size={14} />
-      <span className="sr-only">Período</span>
-      <select
-        aria-label="Período"
-        value={month}
-        onChange={(e) => changeMonth(e.target.value)}
-      >
-        {months.map((m) => (
-          <option key={m} value={m}>
-            {monthLabel(m)}
-          </option>
-        ))}
-      </select>
-      <ChevronDown size={13} />
-    </label>
+  // The month in view, next to the title of every page that shows one month.
+  const monthPicker = monthPages.includes(page) && (
+    <PeriodPicker
+      month={month}
+      current={currentMonth()}
+      dataMonths={dataMonths}
+      onChange={changeMonth}
+    />
   );
   return (
     <div className="app-shell">
@@ -2588,7 +2762,7 @@ export default function FinanceApp({
               <RefreshCw size={18} />
             </div>
           )}
-          {mode === "local" && !localBannerOff && (
+          {showLocalBanner && !showDueBanner && (
             <div className="demo-banner">
               <span>
                 <span className="status-dot" />
@@ -2617,8 +2791,9 @@ export default function FinanceApp({
               </button>
             </div>
           )}
-          {page === "overview" && dueSoon.length > 0 && hiddenBanner !== bannerKey && (
-            <div className="due-banner">
+          {showDueBanner && (
+            // One banner on top: what is due, and the local space note under it.
+            <div className={cn("due-banner", showLocalBanner && "with-local")}>
               <span className="due-banner-icon">
                 <BellRing size={17} />
               </span>
@@ -2636,15 +2811,29 @@ export default function FinanceApp({
               >
                 <X size={15} />
               </button>
+              {showLocalBanner && (
+                <p className="due-banner-local">
+                  <span className="status-dot" />
+                  <strong>Espaço local</strong>
+                  <span className="banner-detail">
+                    {" "}
+                    · Seus dados ficam neste navegador.
+                  </span>
+                  <button type="button" onClick={() => showModal("login")}>
+                    Acessar minha conta <ArrowRight size={14} />
+                  </button>
+                </p>
+              )}
             </div>
           )}
           <div key={page} className="page-view">
             <div className="page-heading">
-              <div>
+              <div className="page-title">
                 <h1>
                   {[...nav, ...hiddenPages].find((n) => n.id === page)?.label ??
                     "Configurações"}
                 </h1>
+                {monthPicker}
               </div>
               <div
                 className={cn(
@@ -2661,13 +2850,10 @@ export default function FinanceApp({
                     </Button>
                     <Button onClick={() => showModal("transaction")}>
                       <Plus size={17} />
-                      Nova transação
+                      Novo lançamento
                     </Button>
                   </>
                 )}
-                {["budgets", "planning", "calendar", "workspace", "couple"].includes(
-                  page,
-                ) && monthPicker}
                 {page === "categories" && (
                   <Button onClick={() => showModal("category")}>
                     <Plus size={16} />
@@ -2676,27 +2862,28 @@ export default function FinanceApp({
                 )}
               </div>
             </div>
-            {["overview", "transactions", "reports"].includes(page) && (
-              <div className="filter-bar">
-                <div className="segmented" aria-label="Visibilidade">
-                  {[
-                    { id: "all", name: "Todos visíveis", icon: Users },
-                    { id: "shared", name: "Compartilhados", icon: Users },
-                    { id: "me", name: "Pessoais", icon: LockKeyhole },
-                  ].map((o) => (
-                    <button
-                      className={owner === o.id ? "selected" : ""}
-                      key={o.id}
-                      onClick={() => setOwner(o.id)}
-                    >
-                      <o.icon size={14} />
-                      {o.name}
-                    </button>
-                  ))}
+            {["overview", "transactions", "reports"].includes(page) &&
+              (page !== "overview" || hasData) && (
+                <div className="filter-bar">
+                  <div className="segmented" role="group" aria-label="Visibilidade">
+                    {ownerFilters.map((o) => {
+                      const Icon =
+                        o.id === "all" ? Users : o.id === "shared" ? House : LockKeyhole;
+                      return (
+                        <button
+                          className={owner === o.id ? "selected" : ""}
+                          key={o.id}
+                          aria-pressed={owner === o.id}
+                          onClick={() => setOwner(o.id)}
+                        >
+                          <Icon size={14} aria-hidden="true" />
+                          {o.name}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-                {monthPicker}
-              </div>
-            )}
+              )}
             {error && (
               <div className="error-message" role="alert">
                 <Info size={16} />
@@ -2705,69 +2892,28 @@ export default function FinanceApp({
             )}
             {page === "overview" && (
               <>
-                <section className="stats-grid" aria-label="Resumo financeiro">
-                  <Stat
-                    label="Saldo do período"
-                    value={totals.balance}
-                    format={money}
-                    loading={!ready}
-                    hint="Receitas menos despesas"
-                    icon={<Wallet size={18} />}
-                    accent
-                    trend={balanceTrend}
-                  />
-                  <Stat
-                    label="Receitas"
-                    value={totals.income}
-                    format={money}
-                    loading={!ready}
-                    hint={`${happened.filter((t) => t.amount > 0).length} entradas no período`}
-                    icon={<ArrowDownLeft size={18} />}
-                    tone="green"
-                  />
-                  <Stat
-                    label="Despesas"
-                    value={totals.expenses}
-                    format={money}
-                    loading={!ready}
-                    hint={`${happened.filter((t) => t.amount < 0).length} saídas no período`}
-                    icon={<ArrowUpRight size={18} />}
-                    tone="rose"
-                  />
-                  <Stat
-                    label="A pagar no mês"
-                    value={dues.toPay}
-                    format={money}
-                    loading={!ready}
-                    hint={
-                      dues.overdue
-                        ? `${dues.overdue} ${dues.overdue === 1 ? "vencida" : "vencidas"} · ${dues.toPayCount} em aberto`
-                        : dues.toPayCount
-                          ? `${dues.toPayCount} em aberto · ${dues.paidShare}% pago`
-                          : dues.paidTotal
-                            ? "Todas as contas do mês pagas"
-                            : "Nada a pagar"
-                    }
-                    icon={<CalendarClock size={18} />}
-                    tone="amber"
-                    onOpen={() => go("calendar")}
-                  />
-                  <Stat
-                    label="A receber no mês"
-                    value={dues.toReceive}
-                    format={money}
-                    loading={!ready}
-                    hint={
-                      dues.toReceiveCount
-                        ? `${dues.toReceiveCount} ${dues.toReceiveCount === 1 ? "entrada prevista" : "entradas previstas"}`
-                        : "Nenhuma entrada prevista"
-                    }
-                    icon={<CheckCircle2 size={18} />}
-                    tone="blue"
-                    onOpen={() => go("calendar")}
-                  />
-                </section>
-                {ready && (
+                {!hasData && firstStepsCard}
+                {!ready ? (
+                  <div className="panel hero hero-loading" aria-hidden="true">
+                    <span className="skeleton skeleton-value" />
+                  </div>
+                ) : (
+                  hasData && (
+                    <OverviewHero
+                      forecast={forecast}
+                      today={currentDate()}
+                      monthName={monthLabel(month).split(" de ")[0].toLowerCase()}
+                      bills={bills}
+                      busy={busy}
+                      kpis={kpis}
+                      onPay={payBill}
+                      onOpenCalendar={() => go("calendar")}
+                      onAskIncome={askIncome}
+                    />
+                  )
+                )}
+                {hasData && firstStepsCard}
+                {ready && hasData && (
                   <MonthForecast
                     state={state}
                     rows={state.transactions}
@@ -2775,18 +2921,7 @@ export default function FinanceApp({
                     today={currentDate()}
                     busy={busy}
                     onOpenCalendar={() => go("calendar")}
-                    onSaveIncome={async (expectedIncome) => {
-                      const planning = {
-                        ...(state.planning ?? emptyPlanning()),
-                        expectedIncome,
-                      };
-                      const saved = await mutate(
-                        { action: "planning", planning },
-                        (s) => ({ ...s, planning }),
-                      );
-                      if (saved) setToast("Renda prevista salva.");
-                      return saved;
-                    }}
+                    onSaveIncome={saveExpectedIncome}
                     onSaveAssumptions={(off) =>
                       mutate(
                         {
@@ -2798,6 +2933,8 @@ export default function FinanceApp({
                     }
                   />
                 )}
+                {state.transactions.length > 0 && (
+                <>
                 <div className="chart-grid">
                   <section className="panel evolution">
                     <div className="panel-heading">
@@ -2808,11 +2945,11 @@ export default function FinanceApp({
                     <div className="chart-legend">
                       <span>
                         <i className="cyan-dot" />
-                        Receitas
+                        Entrou
                       </span>
                       <span>
                         <i className="purple-dot" />
-                        Despesas
+                        Saiu
                       </span>
                       {chartPartial && (
                         <span>
@@ -2941,11 +3078,11 @@ export default function FinanceApp({
                                     </b>
                                     <span>
                                       <i style={{ background: palette.income }} />
-                                      Receitas {money(row.income)}
+                                      Entrou {money(row.income)}
                                     </span>
                                     <span>
                                       <i style={{ background: palette.expense }} />
-                                      Despesas {money(row.expenses)}
+                                      Saiu {money(row.expenses)}
                                     </span>
                                   </div>
                                 );
@@ -3047,7 +3184,7 @@ export default function FinanceApp({
                   <section className="panel recent">
                     <div className="panel-heading">
                       <div>
-                        <h2>Últimas transações</h2>
+                        <h2>Últimos lançamentos</h2>
                       </div>
                       <button
                         className="text-button"
@@ -3062,18 +3199,39 @@ export default function FinanceApp({
                     )}
                   </section>
                 </div>
+                </>
+                )}
               </>
             )}
-            {page === "couple" && (
-              <CouplePage
-                state={state}
-                month={month}
-                today={currentDate()}
-                busy={busy}
-                mutate={mutate}
-                notify={setToast}
-              />
-            )}
+            {page === "couple" &&
+              (coupleEmpty && !coupleOpen ? (
+                <EmptyState
+                  icon={HeartHandshake}
+                  title={`Nenhuma despesa da casa em ${monthLabel(month).split(" de ")[0].toLowerCase()}`}
+                  actions={
+                    <>
+                      <Button onClick={() => openEntry({ owner: "shared" })}>
+                        <Plus size={16} /> Lançar despesa da casa
+                      </Button>
+                      <Button variant="outline" onClick={() => setCoupleOpen(true)}>
+                        Ver divisão e acertos
+                      </Button>
+                    </>
+                  }
+                >
+                  Quando vocês lançam gastos “Da casa” e dizem quem pagou, o
+                  Oika mostra aqui quem deve quanto para quem.
+                </EmptyState>
+              ) : (
+                <CouplePage
+                  state={state}
+                  month={month}
+                  today={currentDate()}
+                  busy={busy}
+                  mutate={mutate}
+                  notify={setToast}
+                />
+              ))}
             {page === "purchases" && (
               <PurchasesPage
                 state={state}
@@ -3132,57 +3290,9 @@ export default function FinanceApp({
                     </p>
                   </div>
                 </div>
-                {(() => {
-                  const totals = summarize(filtered),
-                    outside = filtered
-                      .filter((t) => entryType(t) === "internal")
-                      .reduce((sum, t) => sum + Math.abs(t.amount), 0);
-                  const tiles = [
-                    {
-                      id: "expense",
-                      label: "Despesas",
-                      icon: ArrowUpRight,
-                      value: money(totals.expenses),
-                    },
-                    {
-                      id: "income",
-                      label: "Receitas",
-                      icon: ArrowDownLeft,
-                      value: money(totals.income),
-                    },
-                    {
-                      id: totals.balance < 0 ? "result neg" : "result",
-                      label: "Resultado",
-                      icon: Wallet,
-                      value: money(totals.balance),
-                    },
-                    {
-                      id: "outside",
-                      label: "Fora do saldo",
-                      icon: ArrowLeftRight,
-                      value: money(outside),
-                      title:
-                        "Transferências entre suas contas e pagamentos de fatura: não contam como receita nem despesa.",
-                    },
-                  ];
-                  return (
-                    <dl className="tx-stats">
-                      {tiles.map((tile) => (
-                        <div
-                          key={tile.label}
-                          className={cn("tx-stat", tile.id)}
-                          title={tile.title}
-                        >
-                          <dt>
-                            <tile.icon size={13} aria-hidden="true" />
-                            {tile.label}
-                          </dt>
-                          <dd>{tile.value}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  );
-                })()}
+                {filtered.length > 0 && (
+                  <SummaryLine totals={summarize(filtered)} />
+                )}
                 {savedFilters.length > 0 && (
                   <div className="saved-filters" aria-label="Filtros salvos">
                     <span>
@@ -3228,7 +3338,7 @@ export default function FinanceApp({
                   <label className="search-box">
                     <Search size={16} />
                     <input
-                      aria-label="Buscar transações"
+                      aria-label="Buscar lançamentos"
                       placeholder="Buscar por nome, categoria, conta ou valor"
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
@@ -3719,12 +3829,8 @@ export default function FinanceApp({
                           setPendingSheet(null);
                         }}
                       >
-                        <option value="shared">
-                          Compartilhados · visíveis para o casal
-                        </option>
-                        <option value="me">
-                          Pessoais · visíveis só para mim
-                        </option>
+                        <option value="shared">Da casa · os dois veem</option>
+                        <option value="me">Só meu · só você vê</option>
                       </select>
                     </label>
                   </div>
@@ -4298,6 +4404,7 @@ export default function FinanceApp({
                   }))
                 }
                 markPaid={markCalendarPaid}
+                onOpenRecurring={() => go("planning")}
               />
             )}
             {page === "workspace" && (
@@ -4347,7 +4454,7 @@ export default function FinanceApp({
                   <p>
                     {mode === "local"
                       ? "Os dados ficam só neste navegador. Para usar com a outra pessoa da casa, entre no espaço privado."
-                      : "Cada pessoa tem sua conta. O que é pessoal só quem criou vê; o que é da casa, os dois veem."}
+                      : "Cada pessoa tem sua conta. O que é “Só meu” só quem criou vê; o que é “Da casa”, os dois veem."}
                   </p>
                   <div className="settings-row">
                     <span>Ambiente atual</span>
@@ -4397,7 +4504,7 @@ export default function FinanceApp({
             {i === 2 && (
               <button
                 className="bottom-nav-add"
-                aria-label="Nova transação"
+                aria-label="Novo lançamento"
                 onClick={() => showModal("transaction")}
               >
                 <Plus size={24} />
@@ -4426,34 +4533,29 @@ export default function FinanceApp({
       )}
       {toast && (
         <div
-          key={toast}
+          key={toast.text}
           role="status"
           className={cn("toast", toastTimed && "toast-timed")}
+          style={{ ["--toast-time" as string]: `${toastTime}ms` }}
         >
           <CheckCircle2 size={18} />
-          {toast}
-          {undo && toast === "Lançamento excluído." && (
+          <span className="toast-text">{toast.text}</span>
+          {toast.undo && (
             <Button
               variant="ghost"
               size="sm"
+              className="toast-undo"
               disabled={busy}
-              onClick={async () => {
-                const tx = undo;
-                if (
-                  await mutate({ action: "restore", id: tx.id }, (s) => ({
-                    ...s,
-                    transactions: [...s.transactions, tx],
-                  }))
-                ) {
-                  setUndo(null);
-                  setToast("Exclusão desfeita.");
-                }
+              onClick={() => {
+                const undo = toast.undo!;
+                setToastState(null);
+                void undo();
               }}
             >
               Desfazer
             </Button>
           )}
-          <button aria-label="Dispensar aviso" onClick={() => setToast("")}>
+          <button aria-label="Dispensar aviso" onClick={() => setToastState(null)}>
             <X size={15} />
           </button>
         </div>
@@ -4472,7 +4574,7 @@ export default function FinanceApp({
             modal === "command"
               ? "Busca rápida"
               : modal === "transaction"
-                ? "Nova transação"
+                ? "Novo lançamento"
                 : modal === "profile"
                   ? "Seu perfil"
                   : modal === "household"
@@ -4482,11 +4584,11 @@ export default function FinanceApp({
                       : modal === "edit"
                         ? "Editar lançamento"
                         : modal === "login"
-                          ? "Bem-vindo ao seu espaço."
+                          ? "Entrar"
                           : modal === "category"
                             ? "Nova categoria"
                             : modal === "rule"
-                              ? "Uma regra, menos trabalho."
+                              ? "Nova regra"
                               : "Limpar dados locais"
           }
           onClose={() => {
@@ -4521,7 +4623,7 @@ export default function FinanceApp({
               <div className="command-results" role="listbox">
                 {[
                   {
-                    label: "Nova transação",
+                    label: "Novo lançamento",
                     page: null,
                     action: "transaction",
                   },
@@ -4732,8 +4834,8 @@ export default function FinanceApp({
                       entry.owner ?? (owner === "me" ? "me" : "shared")
                     }
                   >
-                    <option value="shared">Compartilhado</option>
-                    <option value="me">Pessoal</option>
+                    <option value="shared">{ownerLabel.shared}</option>
+                    <option value="me">{ownerLabel.me}</option>
                   </select>
                 </label>
                 {payerField()}
@@ -4771,7 +4873,7 @@ export default function FinanceApp({
                     {draft.type === "income"
                       ? "entrada prevista"
                       : "pagamento agendado"}
-                    {draft.owner === "me" ? " pessoal" : " da casa"} e só entra
+                    {draft.owner === "me" ? " só seu" : " da casa"} e só entra
                     no saldo quando for marcado como{" "}
                     {draft.type === "income" ? "recebido" : "pago"}.
                   </span>
@@ -4878,7 +4980,7 @@ export default function FinanceApp({
                       ? draft.type === "income"
                         ? "Salvar em A receber"
                         : "Salvar em A pagar"
-                      : "Salvar transação"}{" "}
+                      : "Salvar lançamento"}{" "}
                   <Check size={16} />
                 </Button>
               </div>
@@ -5139,8 +5241,8 @@ export default function FinanceApp({
                     defaultValue={editing.owner === "shared" ? "shared" : "me"}
                     disabled={Boolean(editing.reconciliationId)}
                   >
-                    <option value="shared">Compartilhado</option>
-                    <option value="me">Pessoal</option>
+                    <option value="shared">{ownerLabel.shared}</option>
+                    <option value="me">{ownerLabel.me}</option>
                   </select>
                 </label>
                 {payerField(editing.paidBy ?? null)}
@@ -5240,94 +5342,5 @@ export default function FinanceApp({
         </Dialog>
       )}
     </div>
-  );
-}
-
-/** Eases a number toward its new value so totals visibly "count" when the month or filter changes. */
-function useCountUp(target: number, duration = 550) {
-  const [shown, setShown] = useState(target);
-  const current = useRef(target);
-  useEffect(() => {
-    const start = current.current;
-    if (start === target) return;
-    const instant = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    const began = performance.now();
-    let frame = 0;
-    const tick = (now: number) => {
-      const progress = instant ? 1 : Math.min(1, (now - began) / duration);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      current.current = Math.round(start + (target - start) * eased);
-      setShown(current.current);
-      if (progress < 1) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [target, duration]);
-  return shown;
-}
-
-function Stat({
-  label,
-  value,
-  format,
-  hint,
-  icon,
-  accent = false,
-  tone = "cyan",
-  loading = false,
-  trend,
-  onOpen,
-}: {
-  label: string;
-  value: number;
-  format: (value: number) => string;
-  loading?: boolean;
-  hint: string;
-  icon: ReactNode;
-  accent?: boolean;
-  tone?: string;
-  /** Running values drawn under the number (the month's balance by day). */
-  trend?: number[];
-  /** Makes the whole card open a page (the Calendário, for what is due). */
-  onOpen?: () => void;
-}) {
-  const shown = useCountUp(value);
-  return (
-    <section
-      className={cn(
-        "panel stat-card",
-        accent && "stat-accent",
-        accent && value < 0 && "negative",
-      )}
-    >
-      <div className="stat-top">
-        <span>{label}</span>
-        <span className={`stat-icon ${tone}`}>{icon}</span>
-      </div>
-      {loading ? (
-        <span className="skeleton skeleton-value" aria-hidden="true" />
-      ) : (
-        <strong className="stat-value">{format(shown)}</strong>
-      )}
-      <span className="stat-hint">
-        {accent ? (
-          <span className="status-dot" />
-        ) : (
-          <span className={`stat-tiny-dot ${tone}`} />
-        )}{" "}
-        {hint}
-      </span>
-      {trend && <BalanceTrend points={trend} />}
-      {onOpen && (
-        <button
-          type="button"
-          className="stat-link"
-          aria-label={`${label}: ver no Calendário`}
-          onClick={onOpen}
-        />
-      )}
-    </section>
   );
 }

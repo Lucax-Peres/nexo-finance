@@ -67,3 +67,14 @@
 :root[data-theme="light"] input:checked + .cal-switch::after {
   background: #ffffff;
 }
+/* Visão geral: small green and amber text gets a deeper shade to read on white. */
+:root[data-theme="light"] .forecast-lines .pos,
+:root[data-theme="light"] .forecast-total.pos dd,
+:root[data-theme="light"] .kpi.balance:not(.negative) .kpi-value,
+:root[data-theme="light"] .summary-line .result:not(.neg) {
+  color: #0b7a61;
+}
+:root[data-theme="light"] .hero-bill.today .hero-bill-text small,
+:root[data-theme="light"] .forecast-total.warn dd {
+  color: #85560c;
+}

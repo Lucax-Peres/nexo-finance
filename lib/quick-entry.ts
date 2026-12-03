@@ -12,7 +12,7 @@ export type FrequentEntry = {
 
 /**
  * The spending (and income) typed most often in the last `days`, for one-tap
- * shortcuts in "Nova transação". Imported statements count too, so the usual
+ * shortcuts in "Novo lançamento". Imported statements count too, so the usual
  * places show up from the start. Each keeps the last amount, category and
  * visibility used. At least two occurrences; most frequent, then most recent.
  */

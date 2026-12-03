@@ -55,7 +55,7 @@ export default function SpendingRing({
   return (
     <div className="spend-ring-block">
       <div className="spend-ring" onMouseLeave={() => setActive(null)}>
-        <svg viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={`Despesas por categoria: total ${brl(total)}`}>
+        <svg viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={`Saiu por categoria: total ${brl(total)}`}>
           <circle
             className="spend-ring-track"
             cx={SIZE / 2}
@@ -85,7 +85,7 @@ export default function SpendingRing({
           ))}
         </svg>
         <div className="spend-ring-center" aria-hidden="true">
-          <small>{focus ? focus.name : "Total de despesas"}</small>
+          <small>{focus ? focus.name : "Saiu no mês"}</small>
           <strong>{brl(focus ? focus.value : total)}</strong>
           <span>{focus ? `${focus.share}% do total` : caption}</span>
         </div>
@@ -126,34 +126,8 @@ export default function SpendingRing({
           )}
         </ul>
       ) : (
-        <p className="muted spend-ring-empty">Adicione despesas para ver o gráfico.</p>
+        <p className="muted spend-ring-empty">Quando algo sair no mês, o gráfico aparece aqui.</p>
       )}
     </div>
-  );
-}
-
-/** The month's running balance, day by day, as a thin line. */
-export function BalanceTrend({ points }: { points: number[] }) {
-  if (points.length < 2) return null;
-  const min = Math.min(0, ...points),
-    max = Math.max(...points, min + 1),
-    width = 150,
-    height = 40;
-  const xy = points.map((p, i) => [
-    (i / (points.length - 1)) * width,
-    height - 2 - ((p - min) / (max - min)) * (height - 4),
-  ]);
-  const line = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
-  return (
-    <svg className="stat-sparkline" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
-      <defs>
-        <linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" style={{ stopColor: "var(--cyan)" }} stopOpacity="0.28" />
-          <stop offset="100%" style={{ stopColor: "var(--cyan)" }} stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={`${line} L${width} ${height} L0 ${height} Z`} fill="url(#trend-fill)" />
-      <path d={line} fill="none" style={{ stroke: "var(--cyan)" }} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" />
-    </svg>
   );
 }

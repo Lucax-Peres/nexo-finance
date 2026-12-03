@@ -50,6 +50,8 @@ import {
   type CalendarStatus,
 } from "@/lib/calendar";
 import CalendarFeed from "./calendar-feed";
+import EmptyState from "./empty-state";
+import SummaryLine from "./summary-line";
 import { parseAmount } from "@/lib/import";
 import { brl } from "@/lib/money";
 
@@ -131,7 +133,7 @@ function StatusPill({ entry }: { entry: CalendarEntry }) {
   );
 }
 /** Day number and weekday stacked, used as the lead of dated rows. */
-function DateBadge({ date, today }: { date: string; today?: boolean }) {
+export function DateBadge({ date, today }: { date: string; today?: boolean }) {
   return (
     <span className={today ? "cal-date today" : "cal-date"} aria-hidden="true">
       <strong>{Number(date.slice(8))}</strong>
@@ -150,6 +152,7 @@ export default function CalendarTools({
   moveToSchedule,
   moveTransaction,
   markPaid,
+  onOpenRecurring,
 }: {
   state: State;
   month: string;
@@ -166,6 +169,8 @@ export default function CalendarTools({
     paid: boolean,
     record: boolean,
   ) => Promise<boolean>;
+  /** Opens Contas e assinaturas, from the empty month. */
+  onOpenRecurring?: () => void;
 }) {
   const planning = state.planning ?? emptyPlanning(),
     entries = calendarEntries(state, month, today),
@@ -245,6 +250,14 @@ export default function CalendarTools({
     if (i === 0 || (offset + i) % 7 === 0) weeks.push([]);
     weeks[weeks.length - 1].push(date);
   });
+  const openForm = () => {
+    setShowForm(true);
+    requestAnimationFrame(() =>
+      document
+        .querySelector(".calendar-form")
+        ?.scrollIntoView({ behavior: "smooth", block: "center" }),
+    );
+  };
   const pickDay = (date: string, reveal = false) => {
     setPicked(date);
     if (reveal)
@@ -602,7 +615,8 @@ export default function CalendarTools({
     plannedIn = plannedRows.filter((t) => t.amount > 0),
     plannedOutTotal = -plannedOut.reduce((s, t) => s + t.amount, 0),
     plannedInTotal = plannedIn.reduce((s, t) => s + t.amount, 0),
-    monthTotals = summarize(realized(monthRows, today)),
+    happened = realized(monthRows, today).filter(isEconomic),
+    monthTotals = summarize(happened),
     openTotal = open.reduce((s, e) => s + e.amount, 0) + plannedOutTotal,
     paidTotal = outgoing
       .filter((e) => e.status === "paid")
@@ -615,6 +629,8 @@ export default function CalendarTools({
       paidTotal + openTotal
         ? Math.round((paidTotal / (paidTotal + openTotal)) * 100)
         : 0,
+    // Nothing scheduled, launched or under warranty: a short explanation instead of zeros.
+    empty = !entries.length && !monthRows.length && !warranties.length,
     agenda = [...new Set(entries.map((e) => e.date))].map(
       (date) => [date, entries.filter((e) => e.date === date)] as const,
     ),
@@ -741,7 +757,7 @@ export default function CalendarTools({
           <span className="calendar-jump-text">
             <strong>
               {e.name}
-              {e.personal && <em className="calendar-mine">Pessoal</em>}
+              {e.personal && <em className="calendar-mine">Só meu</em>}
             </strong>
             <small>
               <StatusPill entry={e} />
@@ -867,31 +883,32 @@ export default function CalendarTools({
           }
         />
       )}
+      {empty ? (
+        <EmptyState
+          icon={CalendarCheck2}
+          title={`Nada agendado em ${monthTitle(month).split(" de ")[0]}`}
+          actions={
+            <>
+              <Button onClick={openForm}>
+                <Plus size={16} aria-hidden="true" /> Agendar agora
+              </Button>
+              {onOpenRecurring && (
+                <Button variant="outline" onClick={onOpenRecurring}>
+                  <Repeat size={15} aria-hidden="true" /> Cadastrar contas fixas
+                </Button>
+              )}
+            </>
+          }
+        >
+          Coloque aqui as contas, o salário e outras entradas: o Oika avisa
+          antes de vencer e já conta tudo na previsão do mês.
+        </EmptyState>
+      ) : (
+      <>
+      {happened.length > 0 && (
+        <SummaryLine totals={monthTotals} className="cal-summary-line" />
+      )}
       <section className="calendar-summary" aria-label="Resumo do mês">
-        <div className="cal-stat out">
-          <span className="cal-stat-icon" aria-hidden="true">
-            <ArrowUpRight size={17} />
-          </span>
-          <small>Saiu no mês</small>
-          <strong>{money(monthTotals.expenses)}</strong>
-          <span className="cal-stat-note">
-            {monthTotals.expenses ? "Pago até hoje" : "Nada pago ainda"}
-          </span>
-        </div>
-        <div className="cal-stat in">
-          <span className="cal-stat-icon" aria-hidden="true">
-            <ArrowDownLeft size={17} />
-          </span>
-          <small>Entrou no mês</small>
-          <strong className="received">{money(monthTotals.income)}</strong>
-          <span className="cal-stat-note">
-            Saldo do mês{" "}
-            <b className={monthTotals.balance < 0 ? "neg" : "pos"}>
-              {monthTotals.balance < 0 ? "−" : "+"}
-              {money(Math.abs(monthTotals.balance))}
-            </b>
-          </span>
-        </div>
         <div className={overdue.length ? "cal-stat late" : "cal-stat due"}>
           <span className="cal-stat-icon" aria-hidden="true">
             {overdue.length ? (
@@ -932,6 +949,8 @@ export default function CalendarTools({
           </span>
         </div>
       </section>
+      </>
+      )}
       {plannedRows.length > 0 && (
         <div className="cal-planned" role="note">
           <span className="cal-planned-icon" aria-hidden="true">
@@ -1289,7 +1308,7 @@ export default function CalendarTools({
                   <div className="calendar-entry-main">
                     <strong>
                       {e.name}
-                      {e.personal && <em className="calendar-mine">Pessoal</em>}
+                      {e.personal && <em className="calendar-mine">Só meu</em>}
                     </strong>
                     <small
                       className={`cal-status ${e.status}${e.kind === "inflow" ? " in" : ""}`}
@@ -1423,7 +1442,7 @@ export default function CalendarTools({
                       <strong>
                         {t.description}
                         {t.owner !== "shared" && (
-                          <em className="calendar-mine">Pessoal</em>
+                          <em className="calendar-mine">Só meu</em>
                         )}
                       </strong>
                       <small>
@@ -1549,8 +1568,8 @@ export default function CalendarTools({
             <label>
               Visibilidade
               <select name="visibility" defaultValue="shared">
-                <option value="shared">Da casa (os dois veem)</option>
-                <option value="me">Pessoal (só você vê)</option>
+                <option value="shared">Da casa</option>
+                <option value="me">Só meu</option>
               </select>
             </label>
             {scheduleKind === "inflow" && (
@@ -1565,7 +1584,7 @@ export default function CalendarTools({
                 : "Agendar pagamento"}
             </Button>
             <p className="muted calendar-note">
-              Da casa: os dois veem. Pessoal: só você. Ao pagar, use
+              Da casa: os dois veem. Só meu: só você vê. Ao pagar, use
               &ldquo;Pagar e lançar&rdquo; para registrar em Transações.
             </p>
           </form>

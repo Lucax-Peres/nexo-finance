@@ -1,6 +1,7 @@
 import { calendarEntries } from "./calendar";
 import { isEconomic, type State } from "./domain";
 import { isPlannedLaunch } from "./planned";
+import { upcomingDues, type DueItem } from "./reminders";
 
 /**
  * What the month still has to pay and to receive: unpaid calendar items
@@ -52,4 +53,21 @@ export function monthDues(
       paidTotal + toPay ? Math.round((paidTotal / (paidTotal + toPay)) * 100) : 0,
     overdue: open.filter((e) => e.status === "overdue").length,
   };
+}
+
+/**
+ * The bills still to pay in `month`, most urgent first, for the overview's
+ * "Próximas contas": late ones on top (in the current month, a one-off
+ * payment left unpaid in an earlier month too), then by due date. Card
+ * invoices come along; they are paid from the card, not from this list.
+ */
+export function openBills(state: State, month: string, today: string): DueItem[] {
+  if (month === today.slice(0, 7))
+    return upcomingDues(state, today, 62).filter(
+      (d) => d.date.slice(0, 7) <= month,
+    );
+  const day = (date: string) => Date.parse(`${date}T12:00:00Z`) / 86400000;
+  return calendarEntries(state, month, today)
+    .filter((e) => e.kind !== "inflow" && e.status !== "paid")
+    .map((e) => ({ ...e, daysLeft: Math.round(day(e.date) - day(today)) }));
 }

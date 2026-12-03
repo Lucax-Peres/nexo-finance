@@ -333,7 +333,7 @@ test("link da agenda traz os lançamentos do mês, sem alerta e sem o que veio d
   assert.ok(of("m")?.includes("DTSTART;VALUE=DATE:20261203"));
   assert.ok(!of("m")?.includes("BEGIN:VALARM"));
   assert.ok(of("s")?.includes("SUMMARY:Recebido: Salário (+R$"));
-  assert.ok(of("u")?.includes("· pessoal ·"));
+  assert.ok(of("u")?.includes("· só meu ·"));
   assert.equal(of("c"), undefined);
   assert.equal(of("t"), undefined);
 });

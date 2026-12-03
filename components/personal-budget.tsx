@@ -157,7 +157,7 @@ export default function PersonalBudgetView({
             <div>
               <h2>Sugestão inteligente dos últimos meses</h2>
               <p>
-                Média dos gastos pessoais e compartilhados incluídos no orçamento.
+                Média dos gastos “Só meu” e da casa incluídos no orçamento.
               </p>
             </div>
           </div>
@@ -258,7 +258,7 @@ export default function PersonalBudgetView({
           <small>Necessidade ou desejo por categoria</small>
         </summary>
         <p className="muted">
-          Contam os seus lançamentos pessoais do mês. Transferências e
+          Contam os seus lançamentos “Só meu” do mês. Transferências e
           pagamentos de fatura não contam como gasto.
         </p>
         <label className="checkbox-label">
@@ -269,7 +269,7 @@ export default function PersonalBudgetView({
               setDraft((d) => ({ ...d, includeShared: e.target.checked }))
             }
           />
-          Incluir também as despesas compartilhadas da casa
+          Incluir também as despesas da casa
         </label>
         <div className="pb-category-list">
           {categories.map((c) => (

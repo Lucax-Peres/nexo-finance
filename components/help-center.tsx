@@ -27,21 +27,22 @@ const guides = [
     summary:
       "Escolha o mês, registre algumas movimentações e explore os dados da casa.",
     steps: [
-      "Use o seletor de período no topo para escolher o mês que quer acompanhar.",
-      "Abra Transações e escolha Nova transação para registrar uma receita ou despesa.",
-      "Use os filtros de visibilidade para alternar entre todos os dados visíveis, compartilhados e pessoais.",
+      "Ao lado do título, use ‹ › ou a lista do mês para trocar o período. Os meses à frente ficam em “Planejar”.",
+      "Toque em Novo lançamento para registrar o que entrou ou saiu.",
+      "Use Tudo, Da casa e Só meu para ver tudo, só o que é da casa ou só o que é seu.",
     ],
     action: { page: "transactions", label: "Abrir Transações" },
   },
   {
-    title: "Registrar receitas e despesas",
+    title: "Lançar o que entra e o que sai",
     category: "Lançamentos",
     icon: Wallet,
     summary:
       "Mantenha os movimentos atualizados e escolha como cada lançamento será organizado.",
     steps: [
-      "Em Nova transação, informe descrição, valor, data, conta e categoria.",
-      "Escolha se o lançamento é pessoal ou compartilhado.",
+      "Em Novo lançamento, informe valor, descrição, data e categoria.",
+      "Escolha se o lançamento é “Da casa”, que os dois veem, ou “Só meu”, que só você vê.",
+      "Lançou errado? Toque em “Desfazer” no aviso que aparece logo depois de salvar.",
       "Para agilizar, use a captura rápida com frases como “gastei 32,50 no mercado”.",
       "Os gastos que se repetem aparecem em Frequentes, no topo: um toque preenche valor, categoria e visibilidade.",
       "Em uma loja, toque em “Ler QR da nota” e fotografe o QR code da nota fiscal: loja, valor e data são preenchidos. “Foto do comprovante” guarda a imagem junto do lançamento.",
@@ -87,7 +88,7 @@ const guides = [
     category: "Importar",
     icon: BookOpen,
     summary:
-      "Baixe uma cópia em CSV ou Excel do que está visível na lista de transações.",
+      "Baixe uma cópia em CSV ou Excel do que está visível na lista de lançamentos.",
     steps: [
       "Em Transações, selecione o mês e aplique os filtros desejados.",
       "Escolha CSV ou Excel. A exportação inclui somente os lançamentos exibidos.",
@@ -133,7 +134,7 @@ const guides = [
       "Ao marcar uma conta como paga pelo calendário, o Oika registra a despesa correspondente.",
       "Para mudar a data, arraste o item para outro dia (no computador) ou segure o item por um instante (no celular). Também dá pelo menu ⋯ do item. Contas mensais mudam só naquele mês; logo após mover, aparece “Desfazer”.",
       "Os lançamentos do mês aparecem no dia em que foram feitos; uma despesa ou receita com data futura vira um item agendado e entra no saldo quando for marcada como paga ou recebida.",
-      "Itens pessoais ficam só para você. Para ver tudo na agenda do celular, crie o link em “Ver no Google Agenda ou no iPhone”.",
+      "Itens “Só meu” ficam só para você. Para ver tudo na agenda do celular, crie o link em “Ver no Google Agenda ou no iPhone”.",
     ],
     action: { page: "calendar", label: "Abrir Calendário" },
   },
@@ -142,12 +143,13 @@ const guides = [
     category: "Planejar",
     icon: Wallet,
     summary:
-      "Veja quanto deve sobrar no fim do mês e quanto dá para gastar por dia até a próxima entrada.",
+      "Veja quanto deve sobrar no fim do mês e quanto dá para gastar por dia até lá.",
     steps: [
       "A previsão soma o que já entrou e saiu, as entradas e contas do Calendário e o gasto do dia a dia dos últimos meses.",
       "O salário e as contas que se repetem todo mês no histórico entram sozinhos, no dia de costume, mesmo sem estar no Calendário.",
       "Em Premissas da previsão, desligue o que não deve contar. A escolha fica guardada só para você.",
-      "“Dá para gastar hoje” mostra quanto cabe por dia até a próxima entrada sem o saldo do mês ficar negativo.",
+      "“Dá para gastar hoje” mostra quanto cabe por dia até o fim do mês, já contando as contas e o que ainda entra.",
+      "No topo da Visão geral ficam o resultado, o quanto dá por dia e as próximas contas: “Pagar” marca a conta como paga e já lança a despesa.",
     ],
     action: { page: "overview", label: "Abrir Visão geral" },
   },
@@ -182,9 +184,9 @@ const guides = [
     category: "Analisar",
     icon: HeartHandshake,
     summary:
-      "Entenda como as despesas compartilhadas se dividem entre os membros da casa.",
+      "Entenda como as despesas da casa se dividem entre vocês dois.",
     steps: [
-      "Registre despesas compartilhadas e informe quem pagou.",
+      "Lance as despesas “Da casa” e informe quem pagou.",
       "Em Acerto do casal, confira a divisão e o saldo entre vocês.",
       "Acertos registrados são anotações para controle: não movimentam dinheiro.",
       "O fechamento do mês resume quem pagou, o acerto, os maiores gastos, a meta e a próxima compra; use “Copiar resumo” para enviar na conversa.",
@@ -209,11 +211,11 @@ const guides = [
     category: "Privacidade",
     icon: LockKeyhole,
     summary:
-      "Saiba onde os dados ficam e como diferenciar lançamentos pessoais e compartilhados.",
+      "Saiba onde os dados ficam e a diferença entre “Da casa” e “Só meu”.",
     steps: [
       "No espaço local, os dados ficam neste navegador. Entre na sua conta para usar o espaço privado.",
-      "No espaço privado, cada membro vê seus lançamentos pessoais e os compartilhados, não os pessoais do outro membro.",
-      "Marque cada lançamento como pessoal ou compartilhado e use o filtro de visibilidade para revisar.",
+      "No espaço privado, cada um vê os lançamentos da casa e os seus “Só meu”, nunca os “Só meu” do outro.",
+      "Marque cada lançamento como “Da casa” ou “Só meu” e use Tudo, Da casa e Só meu para revisar.",
       "O Oika não conecta bancos automaticamente: importações e lançamentos são iniciados por você.",
     ],
     action: { page: "settings", label: "Abrir Configurações" },

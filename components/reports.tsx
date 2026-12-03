@@ -97,7 +97,7 @@ export function CategoryAverage({
                 >
                   <span className="compare-delta">
                     {c.change === null ? (
-                      c.months ? "nada antes" : "sem média"
+                      c.months ? "sem gasto até esta data" : "sem média"
                     ) : Math.abs(c.change) <= 10 ? (
                       "no normal"
                     ) : (

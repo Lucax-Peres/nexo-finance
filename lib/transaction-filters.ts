@@ -61,7 +61,7 @@ export const typeLabels: Record<TypeFilter, string> = {
   expense: "Despesas",
   income: "Receitas",
   transfer_out: "Transferências de saída",
-  internal: "Fora do saldo",
+  internal: "Não conta no saldo",
 };
 
 export const sortOptions: { value: string; label: string; sort: Sort }[] = [

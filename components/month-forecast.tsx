@@ -1,25 +1,17 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import {
-  AlertTriangle,
-  CalendarDays,
-  Pencil,
-  TrendingDown,
-  TrendingUp,
-} from "lucide-react";
+import { CalendarDays, Pencil } from "lucide-react";
 import { Button, cn } from "./ui/button";
 import type { State, Transaction } from "@/lib/domain";
 import {
-  dailyAllowance,
   forecastTone,
   monthEndForecast,
   type Assumption,
 } from "@/lib/month-end";
 import { parseReais } from "@/lib/transaction-filters";
-import { brl } from "@/lib/money";
+import { brl, brlSigned } from "@/lib/money";
 import { monthTimeline } from "@/lib/reports";
 import MonthTimeline from "./month-timeline";
-import DailyAllowance from "./daily-allowance";
 
 // Hidden as "R$ •••" in discreet mode.
 const money = (n: number) => brl(n || 0);
@@ -32,10 +24,11 @@ const names = (items: { name: string; date: string }[]) =>
     .join(" · ") + (items.length > 3 ? " …" : "");
 
 /**
- * Where the month is heading, for the whole household: income so far and still
- * expected, spending so far, open bills and the usual day-to-day pace, with
- * how much can be spent per day from today. What was guessed from the history
- * (a salary, a bill, the day-to-day pace) is listed and can be switched off.
+ * How the month-end forecast is made, for the whole household: income so far
+ * and still expected, spending so far, open bills and the usual day-to-day
+ * pace (the result itself leads the overview, in its top card). What was
+ * guessed from the history (a salary, a bill, the day-to-day pace) is listed
+ * and can be switched off.
  */
 export default function MonthForecast({
   state,
@@ -67,8 +60,7 @@ export default function MonthForecast({
   if (f.status === "past") return null;
   // A regular income (calendar, history or estimate) is enough to forecast.
   const askIncome = editing || !f.incomeKnown;
-  const tone = forecastTone(f),
-    allowance = dailyAllowance(f, today);
+  const tone = forecastTone(f);
 
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -95,42 +87,15 @@ export default function MonthForecast({
 
   return (
     <section className="panel forecast-card" aria-labelledby="forecast-title">
-      <div className="forecast-main">
-        <div className="panel-heading">
-          <div>
-            <h2 id="forecast-title">Previsão para o fim do mês</h2>
-            <p>
-              {f.status === "future"
-                ? "Estimativa · o mês ainda não começou"
-                : `Estimativa · faltam ${f.remainingDays} ${f.remainingDays === 1 ? "dia" : "dias"}`}
-            </p>
-          </div>
+      <div className="panel-heading forecast-heading">
+        <div>
+          <h2 id="forecast-title">Previsão para o fim do mês</h2>
+          <p>
+            {f.status === "future"
+              ? "Como a conta é feita · o mês ainda não começou"
+              : `Como a conta é feita · faltam ${f.remainingDays} ${f.remainingDays === 1 ? "dia" : "dias"}`}
+          </p>
         </div>
-        <div className={cn("forecast-result", tone)}>
-          <span>
-            {tone === "pos" ? (
-              <TrendingUp size={16} aria-hidden="true" />
-            ) : tone === "warn" ? (
-              <AlertTriangle size={16} aria-hidden="true" />
-            ) : (
-              <TrendingDown size={16} aria-hidden="true" />
-            )}
-            {tone === "pos"
-              ? "Deve sobrar"
-              : tone === "warn"
-                ? "Atenção: pode faltar"
-                : "Pode faltar"}
-          </span>
-          <strong>{money(Math.abs(f.projected))}</strong>
-          <small>
-            {tone !== "warn"
-              ? "se o mês seguir no ritmo de hoje"
-              : f.incomeKnown || f.incomePending
-                ? "a renda do mês ainda não entrou: a conta pode mudar"
-                : "falta dizer quanto a casa recebe por mês"}
-          </small>
-        </div>
-        {allowance && <DailyAllowance allowance={allowance} />}
       </div>
       <div className="forecast-side">
         {askIncome && (
@@ -169,7 +134,7 @@ export default function MonthForecast({
         <dl className="forecast-lines">
           <div>
             <dt>Já entrou</dt>
-            <dd className="pos">+{money(f.received)}</dd>
+            <dd className={cn(f.received > 0 && "pos")}>{brlSigned(f.received)}</dd>
           </div>
           <div>
             <dt>
@@ -195,11 +160,11 @@ export default function MonthForecast({
                 </small>
               )}
             </dt>
-            <dd className="pos">+{money(f.incomePending)}</dd>
+            <dd className={cn(f.incomePending > 0 && "pos")}>{brlSigned(f.incomePending)}</dd>
           </div>
           <div>
             <dt>Já saiu</dt>
-            <dd className="neg">−{money(f.spent)}</dd>
+            <dd className={cn(f.spent > 0 && "neg")}>{brlSigned(-f.spent)}</dd>
           </div>
           <div>
             <dt>
@@ -210,7 +175,7 @@ export default function MonthForecast({
                   : "Nenhuma conta aberta no Calendário"}
               </small>
             </dt>
-            <dd className="neg">−{money(f.billsPending)}</dd>
+            <dd className={cn(f.billsPending > 0 && "neg")}>{brlSigned(-f.billsPending)}</dd>
           </div>
           <div>
             <dt>
@@ -223,9 +188,15 @@ export default function MonthForecast({
                     : `${money(f.daily)}/dia × ${f.remainingDays} dias · ${f.basis === "history" ? "média dos últimos meses, sem as contas" : "ritmo deste mês"}`}
               </small>
             </dt>
-            <dd className="neg">−{money(f.variable)}</dd>
+            <dd className={cn(f.variable > 0 && "neg")}>{brlSigned(-f.variable)}</dd>
+          </div>
+          <div className={cn("forecast-total", tone)}>
+            <dt>{f.projected < 0 ? "Pode faltar" : "Deve sobrar"}</dt>
+            <dd>{money(Math.abs(f.projected))}</dd>
           </div>
         </dl>
+      </div>
+      <div className="forecast-more">
         {f.assumptions.length > 0 && (
           <fieldset className="forecast-assumptions">
             <legend>Premissas da previsão</legend>
@@ -245,11 +216,10 @@ export default function MonthForecast({
                     <span
                       className={cn(
                         "assumption-amount",
-                        a.kind === "income" ? "pos" : "neg",
+                        a.amount > 0 && (a.kind === "income" ? "pos" : "neg"),
                       )}
                     >
-                      {a.kind === "income" ? "+" : "−"}
-                      {money(a.amount)}
+                      {brlSigned(a.kind === "income" ? a.amount : -a.amount)}
                     </span>
                     <input
                       type="checkbox"

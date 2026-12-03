@@ -88,7 +88,7 @@ const slotTitle = (slot: number) =>
   slot === 0 ? "Vaga de convidado" : `Vaga de membro ${slot}`;
 const slotText = (slot: number) =>
   slot === 0
-    ? "Vê e lança despesas compartilhadas, sem entrar no acerto."
+    ? "Vê e lança despesas da casa, sem entrar no acerto."
     : "Divide a casa com você e participa do acerto do casal.";
 
 function entryHint(entry: NonNullable<HouseholdInfo["entry"]>) {
@@ -259,7 +259,7 @@ function InviteForm({
         >
           <p>
             Dar acesso a <strong>{address}</strong> como {role}? A pessoa verá
-            todos os lançamentos compartilhados da casa.
+            todos os lançamentos da casa.
           </p>
           <div className="house-actions">
             <Button
@@ -332,7 +332,7 @@ function RemoveGuest({
     >
       <p>
         Remover o acesso de <strong>{person.name}</strong>? A sessão termina em
-        todos os aparelhos. Os lançamentos pessoais ficam guardados e voltam se
+        todos os aparelhos. Os lançamentos “Só meu” dela ficam guardados e voltam se
         a pessoa for convidada de novo.
       </p>
       <div className="house-actions">
@@ -560,7 +560,7 @@ export default function HouseholdPanel({
       <section className="house-card" aria-labelledby="house-people-title">
         <header className="house-card-head">
           <strong id="house-people-title">Pessoas da casa</strong>
-          <small>Quem vê os lançamentos compartilhados</small>
+          <small>Quem vê os lançamentos da casa</small>
         </header>
         <ul className="house-people">
           {slots.map(({ slot, person }) =>
@@ -689,21 +689,21 @@ export default function HouseholdPanel({
           <li>
             <HeartHandshake size={16} />
             <span>
-              <strong>Membros</strong> veem os lançamentos compartilhados e
+              <strong>Membros</strong> veem os lançamentos da casa e
               participam do acerto do casal.
             </span>
           </li>
           <li>
             <UserPlus size={16} />
             <span>
-              <strong>O convidado</strong> vê e lança despesas compartilhadas,
+              <strong>O convidado</strong> vê e lança despesas da casa,
               sem entrar no acerto.
             </span>
           </li>
           <li>
             <LockKeyhole size={16} />
             <span>
-              <strong>Lançamentos pessoais</strong> aparecem só para quem os
+              <strong>Lançamentos “Só meu”</strong> aparecem só para quem os
               criou.
             </span>
           </li>
