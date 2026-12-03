@@ -12236,7 +12236,7 @@ html[data-month-step="prev"]::view-transition-new(page-content) {
   }
 }
 
-/* ===== Oikonomos: marca ===== */
+/* ===== Oika: marca ===== */
 .brand {
   gap: 10px;
   font-size: 20px;
@@ -13105,4 +13105,15 @@ details.pb-categories[open] > summary::after {
 }
 .footer:not(:has(*)) {
   display: none;
+}
+/* Oika: wordmark curto, mais presença. */
+.sidebar .brand,
+.brand {
+  font-size: 23px;
+  font-weight: 750;
+  letter-spacing: 0.01em;
+}
+.auth-logo {
+  font-size: 19px;
+  font-weight: 750;
 }

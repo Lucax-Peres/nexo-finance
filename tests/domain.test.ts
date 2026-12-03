@@ -135,3 +135,17 @@ test("demo reproduzível, seis meses e cálculos sem ponto flutuante monetário"
     1595000,
   );
 });
+test("importação lê os cabeçalhos de qualquer nome do app (Oika, Oikonomos, NEXO)", () => {
+  for (const name of ["Oika", "Oikonomos", "NEXO"]) {
+    const rows = parseRows(
+      [
+        ["Data", "Descrição", "Valor", `Tipo ${name}`, `Parcela ${name}`, `Parcelas ${name}`],
+        ["2026-10-23", "Geladeira", "-500,00", "expense", "2", "10"],
+      ],
+      opts,
+    );
+    assert.equal(rows[0].kind, "expense", name);
+    assert.equal(rows[0].installment, 2, name);
+    assert.equal(rows[0].installments, 10, name);
+  }
+});

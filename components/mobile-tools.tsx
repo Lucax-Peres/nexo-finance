@@ -7,7 +7,7 @@ interface InstallPrompt extends Event {
 }
 /**
  * Registers the service worker (offline page, notifications, shared files)
- * and, where the browser offers it, a discreet "Instalar Oikonomos" button. How to
+ * and, where the browser offers it, a discreet "Instalar Oika" button. How to
  * add it to the home screen on the iPhone is in Ajuda.
  */
 export default function MobileTools() {
@@ -34,7 +34,7 @@ export default function MobileTools() {
       }}
     >
       <Download size={13} aria-hidden="true" />
-      Instalar Oikonomos
+      Instalar Oika
     </button>
   );
 }

@@ -8,7 +8,7 @@ const inter = Inter({
   variable: "--font-inter",
 });
 export const metadata: Metadata = {
-  title: "Oikonomos · As finanças da casa, em ordem",
+  title: "Oika · A casa em ordem",
   description:
     "Finanças da casa, em sintonia. Aplicação com espaço privado e armazenamento local.",
 };

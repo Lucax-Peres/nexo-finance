@@ -264,7 +264,7 @@ function DeviceNotifications({
       return;
     }
     const registration = await navigator.serviceWorker.ready;
-    await registration.showNotification("Oikonomos · Teste de aviso", {
+    await registration.showNotification("Oika · Teste de aviso", {
       body: "É assim que chegam os lembretes de vencimento.",
       tag: "nexo-test",
       icon: "/icons/icon-192.png",
@@ -276,7 +276,7 @@ function DeviceNotifications({
     checking: "Verificando este aparelho…",
     unsupported: "Este navegador não permite notificações.",
     "home-screen":
-      "No iPhone, toque em Compartilhar → Adicionar à Tela de Início e abra o Oikonomos pelo ícone para ativar as notificações.",
+      "No iPhone, toque em Compartilhar → Adicionar à Tela de Início e abra o Oika pelo ícone para ativar as notificações.",
     blocked:
       "As notificações estão bloqueadas nas configurações do navegador para este site.",
     off: "Desativadas neste aparelho.",

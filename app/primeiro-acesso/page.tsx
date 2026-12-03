@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 export const dynamic = "force-dynamic";
 export const metadata = {
-  title: "Primeiro acesso · Oikonomos",
+  title: "Primeiro acesso · Oika",
   robots: { index: false, follow: false },
 };
 export default async function FirstAccess() {
@@ -24,15 +24,15 @@ export default async function FirstAccess() {
   return (
     <main className="access-screen">
       <section className="panel access-card">
-        <span className="eyebrow">OIKONOMOS</span>
+        <span className="eyebrow">OIKA</span>
         <h1>Crie sua senha em privado</h1>
         <p>
           Seu acesso foi reservado para contatoperes20@gmail.com. O botão abre o
-          Oikonomos online para você definir sua própria senha. O link é de uso único
+          Oika online para você definir sua própria senha. O link é de uso único
           e expira em uma hora.
         </p>
         <a className="primary-button" href={link.url} rel="noreferrer">
-          Definir minha senha no Oikonomos
+          Definir minha senha no Oika
         </a>
         <p className="muted">
           Esta página existe apenas neste computador. Depois de criar a senha,

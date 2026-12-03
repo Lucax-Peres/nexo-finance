@@ -1,9 +1,9 @@
 import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Oikonomos",
-    short_name: "Oikonomos",
-    description: "Finanças da casa, em sintonia.",
+    name: "Oika",
+    short_name: "Oika",
+    description: "A casa em ordem: as finanças do casal num só lugar.",
     start_url: "/",
     scope: "/",
     display: "standalone",

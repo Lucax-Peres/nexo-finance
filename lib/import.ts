@@ -182,9 +182,13 @@ export function parseMappedRows(
         ["parcelas nexo", "installments", true],
         ["ciclo nexo", "statementMonth", false],
       ] as const) {
-        // Files exported before the new name still say "nexo".
-        let index = headers.indexOf(header.replace(" nexo", " oikonomos"));
-        if (index < 0) index = headers.indexOf(header);
+        // Files exported under earlier names still say "nexo" or "oikonomos".
+        const names = [" oika", " oikonomos", " nexo"].map((n) =>
+          header.replace(" nexo", n),
+        );
+        const index = names
+          .map((h) => headers.indexOf(h))
+          .find((i) => i >= 0) ?? -1;
         if (
           index >= 0 &&
           row[index] !== undefined &&

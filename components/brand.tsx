@@ -1,9 +1,9 @@
 /** The app's name, everywhere a person reads it. */
-export const BRAND = "Oikonomos";
+export const BRAND = "Oika";
 
 /**
- * The mark: a Greek pediment over an "o", the oikos (the household) whose
- * management, oikonomia, gave "economia" its name.
+ * The mark: a roof over an "o". Oika comes from the Greek oikos, the house,
+ * whose management (oikonomia) gave "economia" its name.
  */
 export function BrandMark({ size = 32, className }: { size?: number; className?: string }) {
   return (

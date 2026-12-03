@@ -27,5 +27,5 @@ export function weeklySummary(state: State, today: string) {
       ? `Próximos 7 dias: ${dues.length} ${dues.length === 1 ? "conta" : "contas"} (${money(dueTotal)}), a primeira ${dues[0].name} em ${dues[0].date.slice(8)}/${dues[0].date.slice(5, 7)}.`
       : "Nada vence nos próximos 7 dias.",
   ];
-  return { title: "Oikonomos · Sua semana", body: lines.join("\n") };
+  return { title: "Oika · Sua semana", body: lines.join("\n") };
 }

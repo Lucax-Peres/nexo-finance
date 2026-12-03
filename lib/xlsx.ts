@@ -8,7 +8,7 @@ export async function createXLSX(
   categories: Category[],
 ) {
   const book = new ExcelJS.Workbook();
-  book.creator = "Oikonomos";
+  book.creator = "Oika";
   const sheet = book.addWorksheet("Lançamentos", {
     views: [{ state: "frozen", ySplit: 1 }],
   });

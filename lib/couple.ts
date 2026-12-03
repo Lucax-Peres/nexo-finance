@@ -228,7 +228,7 @@ export function coupleMonthSummary(state: State, month: string, today: string) {
     closed: month < today.slice(0, 7),
   };
   const lines = [
-    `Oikonomos · Fechamento do casal · ${monthTitle(month)}`,
+    `Oika · Fechamento do casal · ${monthTitle(month)}`,
     `Despesas compartilhadas: ${brl(summary.total)}${
       summary.previousTotal
         ? ` (${summary.change >= 0 ? "+" : "−"}${brl(Math.abs(summary.change))} em relação ao mês anterior)`

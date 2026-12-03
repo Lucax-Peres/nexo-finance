@@ -77,7 +77,7 @@ test("texto da notificação diz quando e lista nome e valor", () => {
     payment("Japa", "2026-11-11", false, 12000),
   ];
   const message = reminderMessage(dueReminders(s, "2026-11-10"));
-  assert.equal(message.title, "Oikonomos · 1 conta vence hoje");
+  assert.equal(message.title, "Oika · 1 conta vence hoje");
   assert.match(message.body, /^Hoje: Pagamento Luz · R\$\s?189,90/);
   assert.match(message.body, /\nAmanhã: Pagamento Japa · R\$\s?120,00$/);
   assert.equal(dueLabel(-1), "venceu ontem");
