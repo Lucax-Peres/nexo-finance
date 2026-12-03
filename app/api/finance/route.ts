@@ -29,6 +29,7 @@ import { transferCandidates } from "@/lib/analysis";
 import { withPayer } from "@/lib/couple";
 import { readSnapshot } from "@/lib/snapshots";
 import { receiptInHousehold } from "@/lib/receipts";
+import { moveToSchedule } from "@/lib/planned";
 export const dynamic = "force-dynamic";
 async function authorize(req: Request) {
   const session = await auth.api.getSession({ headers: req.headers });
@@ -180,6 +181,11 @@ const mutation = z.discriminatedUnion("action", [
       }),
   }),
   z.object({ action: z.literal("delete"), id: z.string().max(100) }),
+  // Planned launches (dated after today) become calendar items to pay or receive.
+  z.object({
+    action: z.literal("moveToSchedule"),
+    ids: z.array(z.string().max(100)).min(1).max(500),
+  }),
   z.object({ action: z.literal("restore"), id: z.string().max(100) }),
   z.object({
     action: z.literal("personalBudget"),
@@ -533,6 +539,30 @@ export async function POST(req: Request) {
               409,
             );
         }
+      } else if (body.action === "moveToSchedule") {
+        const result = moveToSchedule(
+          state,
+          body.ids,
+          new Date().toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" }),
+          () => crypto.randomUUID(),
+        );
+        if (!result.moved.length)
+          return json(
+            { error: "Nenhum lançamento com data futura para mover." },
+            400,
+          );
+        if (result.planning) {
+          state.planning = result.planning;
+          await saveSettings(member, state, connection);
+        }
+        if (result.personalSchedule)
+          await savePreferences(
+            member,
+            { personalSchedule: result.personalSchedule },
+            connection,
+          );
+        for (const t of result.moved)
+          await setDeleted(member, t.id, true, connection);
       } else if (body.action === "calendarPaid") {
         // Paying from the calendar also records the household expense, in the same transaction.
         const result = setScheduledPaid(

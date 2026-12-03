@@ -168,6 +168,8 @@ import SpendingRing, { BalanceTrend } from "./spending-ring";
 import DeviceSettings from "./device-settings";
 import EntryHelpers, { ReceiptButton } from "./entry-helpers";
 import { frequentEntries } from "@/lib/quick-entry";
+import { isPlannedLaunch, moveToSchedule, realized } from "@/lib/planned";
+import { monthEndForecast } from "@/lib/month-end";
 import { useMonthSwipe } from "@/lib/month-swipe";
 import { usePullToRefresh } from "@/lib/pull-refresh";
 
@@ -414,6 +416,8 @@ export default function FinanceApp({
     owner: "shared",
     type: "expense",
     date: "",
+    // "Ainda não paguei": a bill launched today (or earlier) still to pay.
+    unpaid: false,
   });
   const [quickText, setQuickText] = useState("");
   // What "Nova transação" opens with: empty, a frequent entry, a repeated one
@@ -591,6 +595,7 @@ export default function FinanceApp({
         owner: owner === "me" ? "me" : "shared",
         type: "expense",
         date: "",
+        unpaid: false,
       });
       setModal("transaction");
     }
@@ -854,22 +859,42 @@ export default function FinanceApp({
   ]
     .filter(Boolean)
     .join(" · ");
-  const totals = summarize(visible);
+  // What already happened in the month: entries dated after today are planned
+  // ("a pagar" / "a receber") and show up in the forecast instead.
+  const happened = useMemo(
+    () => realized(visible, currentDate()),
+    [visible],
+  );
+  const totals = summarize(happened);
+  const plannedRows = visible.filter((t) => isPlannedLaunch(t, currentDate())),
+    plannedOut = -plannedRows
+      .filter((t) => t.amount < 0)
+      .reduce((s, t) => s + t.amount, 0),
+    plannedIn = plannedRows
+      .filter((t) => t.amount > 0)
+      .reduce((s, t) => s + t.amount, 0),
+    // Where the month ends if what is still planned happens: the same forecast
+    // as "Previsão para o fim do mês" (launches ahead, calendar items, income).
+    projectedBalance =
+      month >= currentMonth()
+        ? monthEndForecast(state, state.transactions, month, currentDate())
+            .projected
+        : totals.balance;
   // Balance accumulated day by day in the month, for the line under "Saldo".
   const balanceTrend = useMemo(() => {
     const byDay = new Map<string, number>();
-    for (const t of visible)
+    for (const t of happened)
       if (isEconomic(t)) byDay.set(t.date, (byDay.get(t.date) ?? 0) + t.amount);
     let running = 0;
     return [
       0,
       ...[...byDay.keys()].sort().map((d) => (running += byDay.get(d)!)),
     ];
-  }, [visible]);
+  }, [happened]);
   const expenses = state.categories
     .map((c) => ({
       ...c,
-      value: -visible
+      value: -happened
         .filter((t) => t.category === c.id && t.amount < 0 && isEconomic(t))
         .reduce((a, t) => a + t.amount, 0),
     }))
@@ -880,8 +905,11 @@ export default function FinanceApp({
     d.setMonth(d.getMonth() - 5 + i);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     const s = summarize(
-      state.transactions.filter(
-        (t) => t.date.startsWith(key) && (owner === "all" || t.owner === owner),
+      realized(
+        state.transactions.filter(
+          (t) => t.date.startsWith(key) && (owner === "all" || t.owner === owner),
+        ),
+        currentDate(),
       ),
     );
     return {
@@ -911,6 +939,7 @@ export default function FinanceApp({
       owner: prefill.owner ?? (owner === "me" ? "me" : "shared"),
       type: prefill.type ?? "expense",
       date: prefill.date ?? "",
+      unpaid: false,
     });
     categoryTouched.current = Boolean(prefill.category);
     setEntry({ key: crypto.randomUUID(), ...prefill });
@@ -929,11 +958,21 @@ export default function FinanceApp({
       field.name === "date"
     )
       setDraft((d) => ({ ...d, [field.name]: field.value }));
+    if (field.name === "unpaid")
+      setDraft((d) => ({
+        ...d,
+        unpaid: (field as unknown as HTMLInputElement).checked,
+      }));
   };
   const futureLaunch =
     (draft.type === "expense" || draft.type === "income") &&
     Boolean(draft.date) &&
     draft.date > currentDate();
+  // Not paid yet (today or earlier): it goes to the calendar, like a future one.
+  const unpaidLaunch =
+    !futureLaunch &&
+    draft.unpaid &&
+    (draft.type === "expense" || draft.type === "income");
   const viewer = (state.viewerSlot === 2 ? 2 : 1) as Slot;
   // New entries default to the viewer; an edited one keeps its payer, or none.
   const payerField = (editingPayer?: Slot | null) =>
@@ -1084,9 +1123,30 @@ export default function FinanceApp({
       owner: t.owner === "shared" ? "shared" : "me",
       type: typeOf(t),
       date: t.date,
+      unpaid: false,
     });
     showModal("edit");
   };
+  /**
+   * Launches dated after today that were not paid yet become calendar items
+   * (to pay or to receive), in the household or the owner's own calendar.
+   */
+  function moveLaunchedToSchedule(ids: string[]) {
+    return mutate({ action: "moveToSchedule", ids }, (s) => {
+      const result = moveToSchedule(s, ids, currentDate(), () =>
+        crypto.randomUUID(),
+      );
+      const moved = new Set(result.moved.map((t) => t.id));
+      return {
+        ...s,
+        ...(result.planning ? { planning: result.planning } : {}),
+        ...(result.personalSchedule
+          ? { personalSchedule: result.personalSchedule }
+          : {}),
+        transactions: s.transactions.filter((t) => !moved.has(t.id)),
+      };
+    });
+  }
   /** Attaches (or detaches, with null) a receipt photo to a saved entry. */
   async function setReceipt(tx: Transaction, receiptId: string | null) {
     const changes = {
@@ -1159,12 +1219,6 @@ export default function FinanceApp({
               }
             : {}),
         };
-      if (type === "income" && changes.date > currentDate()) {
-        setError(
-          "Agende receitas futuras no Calendário; elas só entram no saldo quando marcadas como recebidas.",
-        );
-        return;
-      }
       if (!changes.description || !/^\d{4}-\d{2}-\d{2}$/.test(changes.date))
         throw Error();
       const saved = await mutate(
@@ -1186,7 +1240,17 @@ export default function FinanceApp({
         setFresh(tx.id);
         setMonth(changes.date.slice(0, 7));
         if (owner !== "all" && owner !== changes.owner) setOwner("all");
-        setToast("Lançamento atualizado.");
+        // Moved to a date ahead: it has not been paid yet, so it becomes an
+        // item to pay (or receive) in the calendar.
+        const planned = isPlannedLaunch(
+          { ...tx, ...changes, kind: kind ?? tx.kind } as Transaction,
+          currentDate(),
+        );
+        if (planned && (await moveLaunchedToSchedule([tx.id])))
+          setToast(
+            `Data futura: foi para ${changes.amount > 0 ? "A receber" : "A pagar"} no Calendário. Entra no saldo quando você marcar como ${changes.amount > 0 ? "recebido" : "pago"}.`,
+          );
+        else setToast("Lançamento atualizado.");
       }
     } catch {
       setError("Revise o valor, a descrição e a data.");
@@ -1636,7 +1700,7 @@ export default function FinanceApp({
       // A future expense or income waits in the calendar until it is paid or received.
       if (
         (tx.kind === "expense" || tx.kind === "income") &&
-        tx.date > currentDate()
+        (tx.date > currentDate() || f.get("unpaid") === "on")
       ) {
         const plan = scheduleFutureEntry(
           state,
@@ -1667,7 +1731,9 @@ export default function FinanceApp({
         if (scheduled) {
           setModal(null);
           setToast(
-            `${tx.amount > 0 ? "Entrada prevista" : "Pagamento agendado"} para ${tx.date.split("-").reverse().join("/")} no Calendário. Entra no saldo quando for marcado como ${tx.amount > 0 ? "recebido" : "pago"}.`,
+            tx.date > currentDate()
+              ? `${tx.amount > 0 ? "Entrada prevista" : "Pagamento agendado"} para ${tx.date.split("-").reverse().join("/")} no Calendário. Entra no saldo quando for marcado como ${tx.amount > 0 ? "recebido" : "pago"}.`
+              : `Anotado em ${tx.amount > 0 ? "A receber" : "A pagar"} no Calendário. Entra no saldo quando você marcar como ${tx.amount > 0 ? "recebido" : "pago"}.`,
           );
         }
         return;
@@ -1938,8 +2004,15 @@ export default function FinanceApp({
                         <strong>
                           {limit ? t.description : highlight(t.description)}
                         </strong>
-                        {(manyAccounts || !isEconomic(t)) && (
+                        {(manyAccounts ||
+                          !isEconomic(t) ||
+                          isPlannedLaunch(t, today)) && (
                           <small>
+                            {isPlannedLaunch(t, today) && (
+                              <span className="planned-tag">
+                                {t.amount > 0 ? "A receber" : "A pagar"}
+                              </span>
+                            )}
                             {[
                               manyAccounts && t.account,
                               !isEconomic(t) && "Fora de receitas e despesas",
@@ -2515,14 +2588,18 @@ export default function FinanceApp({
                       {state.transactions.length
                         ? totals.balance >= 0
                           ? "Seu mês está equilibrado."
-                          : "Hora de ajustar o ritmo do mês."
+                          : projectedBalance >= 0
+                            ? "Seu mês fecha no azul."
+                            : "Hora de ajustar o ritmo do mês."
                         : "Organize o dinheiro da casa."}
                     </h2>
                     <p>
                       {state.transactions.length
                         ? totals.balance >= 0
                           ? `${money(totals.balance)} de resultado no período. Use a previsão abaixo para planejar os próximos dias.`
-                          : `${money(Math.abs(totals.balance))} acima do orçamento econômico do período. Revise vencimentos e despesas.`
+                          : projectedBalance >= 0
+                            ? `Até agora saiu ${money(Math.abs(totals.balance))} a mais do que entrou, mas com o que ainda vai entrar e sair, sobram ${money(projectedBalance)}.`
+                            : `Contando o que ainda vai entrar e sair, faltam ${money(Math.abs(projectedBalance))} no mês. Revise vencimentos e despesas.`
                         : "Importe um extrato ou registre o primeiro movimento para receber uma visão completa."}
                     </p>
                   </div>
@@ -2568,7 +2645,11 @@ export default function FinanceApp({
                     value={totals.income}
                     format={money}
                     loading={!ready}
-                    hint={`${visible.filter((t) => t.amount > 0).length} entradas no período`}
+                    hint={
+                      plannedIn
+                        ? `${happened.filter((t) => t.amount > 0).length} entradas · ${money(plannedIn)} a receber`
+                        : `${happened.filter((t) => t.amount > 0).length} entradas no período`
+                    }
                     icon={<ArrowDownLeft size={18} />}
                     tone="green"
                   />
@@ -2577,7 +2658,11 @@ export default function FinanceApp({
                     value={totals.expenses}
                     format={money}
                     loading={!ready}
-                    hint={`${visible.filter((t) => t.amount < 0).length} saídas no período`}
+                    hint={
+                      plannedOut
+                        ? `${happened.filter((t) => t.amount < 0).length} saídas · ${money(plannedOut)} a pagar`
+                        : `${happened.filter((t) => t.amount < 0).length} saídas no período`
+                    }
                     icon={<ArrowUpRight size={18} />}
                     tone="rose"
                   />
@@ -2779,7 +2864,7 @@ export default function FinanceApp({
                       </button>
                     </div>
                     {transactionsTable(
-                      [...visible].sort((a, b) => b.date.localeCompare(a.date)),
+                      [...happened].sort((a, b) => b.date.localeCompare(a.date)),
                       5,
                     )}
                   </section>
@@ -3980,6 +4065,7 @@ export default function FinanceApp({
                     planning,
                   }))
                 }
+                moveToSchedule={moveLaunchedToSchedule}
                 savePersonal={(schedule) =>
                   mutate({ action: "personalSchedule", schedule }, (s) => ({
                     ...s,
@@ -4468,6 +4554,31 @@ export default function FinanceApp({
                 </label>
                 {payerField()}
               </div>
+              {(draft.type === "expense" || draft.type === "income") &&
+                !futureLaunch && (
+                  <label className="entry-unpaid">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      name="unpaid"
+                      checked={draft.unpaid}
+                      onChange={() => {}}
+                    />
+                    <span className="cal-switch" aria-hidden="true" />
+                    <span>
+                      <strong>
+                        {draft.type === "income"
+                          ? "Ainda não recebi"
+                          : "Ainda não paguei"}
+                      </strong>
+                      <small>
+                        Vai para{" "}
+                        {draft.type === "income" ? "A receber" : "A pagar"} no
+                        Calendário e só entra no saldo quando você marcar.
+                      </small>
+                    </span>
+                  </label>
+                )}
               {futureLaunch && (
                 <p className="future-launch-note" role="status">
                   <CalendarDays size={15} />
@@ -4516,6 +4627,45 @@ export default function FinanceApp({
                         owner: draft.owner === "me" ? "me" : "shared",
                         account,
                       };
+                      // A date ahead ("dia 20") is still to pay: it goes to the calendar.
+                      if (capture.date > currentDate()) {
+                        const plan = scheduleFutureEntry(
+                          state,
+                          {
+                            description: tx.description,
+                            amount: tx.amount,
+                            date: tx.date,
+                            category: tx.category,
+                            account: tx.account,
+                            owner: tx.owner === "me" ? "me" : "shared",
+                          },
+                          crypto.randomUUID(),
+                        );
+                        const scheduled =
+                          plan.target === "household"
+                            ? await mutate(
+                                { action: "planning", planning: plan.planning },
+                                (s) => ({ ...s, planning: plan.planning }),
+                              )
+                            : await mutate(
+                                {
+                                  action: "personalSchedule",
+                                  schedule: plan.personalSchedule,
+                                },
+                                (s) => ({
+                                  ...s,
+                                  personalSchedule: plan.personalSchedule,
+                                }),
+                              );
+                        if (scheduled) {
+                          setQuickText("");
+                          setModal(null);
+                          setToast(
+                            `${tx.amount > 0 ? "Entrada prevista" : "Pagamento agendado"} para ${tx.date.split("-").reverse().join("/")} no Calendário.`,
+                          );
+                        }
+                        return;
+                      }
                       if (
                         await mutate(
                           { action: "transactions", transactions: [tx] },
@@ -4537,7 +4687,13 @@ export default function FinanceApp({
               </details>
               <div className="entry-submit">
                 <Button className="form-submit" disabled={busy}>
-                  {futureLaunch ? "Agendar no calendário" : "Salvar transação"}{" "}
+                  {futureLaunch
+                    ? "Agendar no calendário"
+                    : unpaidLaunch
+                      ? draft.type === "income"
+                        ? "Salvar em A receber"
+                        : "Salvar em A pagar"
+                      : "Salvar transação"}{" "}
                   <Check size={16} />
                 </Button>
               </div>

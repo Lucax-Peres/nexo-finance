@@ -1,6 +1,7 @@
 import { isEconomic, type State, type Transaction } from "./domain";
 import { addMonths, emptyPlanning } from "./planning";
 import { inflowsOfMonth } from "./calendar";
+import { isPlannedLaunch } from "./planned";
 
 export const daysInMonth = (month: string) => {
   const [year, m] = month.split("-").map(Number);
@@ -44,7 +45,11 @@ export function monthEndForecast(
 
   const ofMonth = (m: string) =>
     rows.filter((t) => t.date.startsWith(m) && isEconomic(t));
-  const monthRows = ofMonth(month);
+  const allMonthRows = ofMonth(month);
+  // Entries dated after today have not happened yet: they are still to pay or
+  // to receive, next to the calendar's items.
+  const planned = allMonthRows.filter((t) => isPlannedLaunch(t, today)),
+    monthRows = allMonthRows.filter((t) => !isPlannedLaunch(t, today));
   const received = monthRows.reduce(
     (sum, t) => sum + (t.amount > 0 ? t.amount : 0),
     0,
@@ -55,7 +60,11 @@ export function monthEndForecast(
   const inflows =
     status === "past"
       ? []
-      : inflowsOfMonth(planning, month)
+      : [
+          ...inflowsOfMonth(planning, month),
+          // The viewer's own expected income counts too (only they see it).
+          ...inflowsOfMonth(state.personalSchedule ?? { inflows: [] }, month),
+        ]
           .filter((i) => !i.received)
           .map((i) => ({
             id: i.sourceId,
@@ -63,6 +72,16 @@ export function monthEndForecast(
             amount: i.amount,
             date: i.date,
           }))
+          .concat(
+            planned
+              .filter((t) => t.amount > 0)
+              .map((t) => ({
+                id: t.id,
+                name: t.description,
+                amount: t.amount,
+                date: t.date,
+              })),
+          )
           .sort((a, b) => a.date.localeCompare(b.date));
   const inflowsPending = inflows.reduce((sum, i) => sum + i.amount, 0);
   // The monthly estimate and the scheduled entries usually describe the same
@@ -89,13 +108,24 @@ export function monthEndForecast(
               amount: b.amount,
               date: `${month}-${String(Math.min(b.day, days)).padStart(2, "0")}`,
             })),
-          ...(planning.payments ?? [])
+          ...[
+            ...(planning.payments ?? []),
+            ...(state.personalSchedule?.payments ?? []),
+          ]
             .filter((p) => !p.paid && p.date.startsWith(month))
             .map((p) => ({
               id: p.id,
               name: p.name,
               amount: p.amount,
               date: p.date,
+            })),
+          ...planned
+            .filter((t) => t.amount < 0)
+            .map((t) => ({
+              id: t.id,
+              name: t.description,
+              amount: -t.amount,
+              date: t.date,
             })),
         ].sort((a, b) => a.date.localeCompare(b.date));
   const billsPending = bills.reduce((sum, b) => sum + b.amount, 0);

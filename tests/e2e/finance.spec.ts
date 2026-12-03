@@ -1117,3 +1117,55 @@ test("celular: frequentes preenchem o lançamento, lançar de novo e modo discre
   await expect(page.getByText(/R\$\s?13,50/).first()).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("previstos: data futura conta em A pagar, move para o calendário e 'Ainda não paguei'", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("dialog", (dialog) => dialog.accept());
+  const ahead = new Date(Date.now() + 3 * 86400000).toLocaleDateString("sv-SE", {
+    timeZone: "America/Cuiaba",
+  });
+  // An entry launched before the calendar existed: dated ahead, never paid.
+  await page.addInitScript((date) => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem(
+      "nexo-local-v1",
+      JSON.stringify({
+        transactions: [
+          { id: "prev-1", date, description: "Aluguel previsto", amount: -150000, category: "home", owner: "shared", account: "Conta principal", kind: "expense" },
+        ],
+        categories: [],
+        rules: [],
+        budgets: {},
+      }),
+    );
+  }, ahead);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Calendário", exact: true }).first().click();
+  await page.getByLabel("Período").selectOption(ahead.slice(0, 7));
+  const summary = page.locator(".calendar-summary");
+  await expect(summary.locator(".cal-stat.out strong")).toHaveText(/^R\$\s?0,00$/);
+  await expect(summary.locator(".cal-stat.due strong")).toHaveText(/1\.500,00/);
+  const banner = page.locator(".cal-planned");
+  await expect(banner).toContainText("1 lançamento com data futura ainda não foi pago");
+  await banner.getByRole("button", { name: "Mover para A pagar" }).click();
+  await expect(page.locator(".calendar-page .inline-note")).toContainText("Movido para A pagar");
+  await expect(banner).toHaveCount(0);
+  await expect(summary.locator(".cal-stat.due strong")).toHaveText(/1\.500,00/);
+  await expect(page.locator(".calendar-month-list")).toContainText("Aluguel previsto");
+
+  // A bill of today not paid yet goes to the calendar too.
+  await page.getByRole("button", { name: "Visão geral", exact: true }).first().click();
+  await page.getByRole("button", { name: "Nova transação", exact: true }).first().click();
+  const d = page.getByRole("dialog", { name: "Nova transação" });
+  await d.getByLabel("Valor (R$)").fill("45,00");
+  await d.getByLabel("Descrição", { exact: true }).fill("Conta de água");
+  await d.getByText("Ainda não paguei").click();
+  await d.getByRole("button", { name: "Salvar em A pagar" }).click();
+  await expect(d).toBeHidden();
+  await expect(page.getByText(/Anotado em A pagar no Calendário/)).toBeVisible();
+  expect(errors).toEqual([]);
+});

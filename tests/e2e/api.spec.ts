@@ -1258,3 +1258,91 @@ test("API: comprovante segue a visibilidade do lançamento; nota fiscal só .gov
   ).toBe(400);
   expect((await (await requestFactory.newContext({ baseURL: origin })).get("/api/version")).ok()).toBe(true);
 });
+
+test("API: lançamentos com data futura vão para A pagar e A receber, respeitando quem vê", async () => {
+  const client = (ip: string) =>
+    requestFactory.newContext({
+      baseURL: origin,
+      extraHTTPHeaders: { Origin: origin, "x-forwarded-for": ip },
+    });
+  const a = await client("203.0.113.83"),
+    b = await client("203.0.113.84");
+  for (const [c, email] of [
+    [a, "test-a@example.test"],
+    [b, "test-b@example.test"],
+  ] as const)
+    expect(
+      (
+        await c.post("/api/auth/sign-in/email", {
+          data: { email, password: "TestOnly-Long-Password-2026" },
+        })
+      ).status(),
+    ).toBe(200);
+  const day = (offset: number) =>
+    new Date(Date.now() + offset * 86400000).toLocaleDateString("sv-SE", {
+      timeZone: "America/Cuiaba",
+    });
+  const entry = (key: string, extra: Record<string, unknown>) => ({
+    id: key,
+    description: `Previsto ${key}`,
+    category: "home",
+    account: "Conta principal",
+    externalId: `planned-test:${key}`,
+    owner: "shared",
+    ...extra,
+  });
+  expect(
+    (
+      await a.post("/api/finance", {
+        data: {
+          action: "transactions",
+          transactions: [
+            entry("aluguel", { date: day(5), amount: -150000, paidBy: 2 }),
+            entry("freela", { date: day(6), amount: 50000, kind: "income", category: "income", owner: "me" }),
+            entry("passado", { date: day(-1), amount: -2000 }),
+          ],
+        },
+      })
+    ).status(),
+  ).toBe(200);
+  type Snapshot = {
+    transactions: { id: string; externalId?: string }[];
+    planning?: { payments?: { name: string; paidBy?: number }[] };
+    personalSchedule?: { inflows: { name: string }[] };
+  };
+  const read = async (c: typeof a) => (await (await c.get("/api/finance")).json()) as Snapshot;
+  const idOf = (s: Snapshot, key: string) =>
+    s.transactions.find((t) => t.externalId === `planned-test:${key}`)?.id;
+  let mine = await read(a);
+  const ids = ["aluguel", "freela", "passado"].map((k) => idOf(mine, k)!);
+  // B cannot move A's personal entry: it does not exist for B.
+  expect(
+    (await b.post("/api/finance", { data: { action: "moveToSchedule", ids: [ids[1]] } })).status(),
+  ).toBe(400);
+  const moved = await a.post("/api/finance", { data: { action: "moveToSchedule", ids } });
+  expect(moved.status(), await moved.text()).toBe(200);
+  mine = await read(a);
+  // The past entry happened already: it stays a launch.
+  expect(idOf(mine, "aluguel")).toBeUndefined();
+  expect(idOf(mine, "freela")).toBeUndefined();
+  expect(idOf(mine, "passado")).toBeDefined();
+  expect(mine.planning?.payments?.find((p) => p.name === "Previsto aluguel")?.paidBy).toBe(2);
+  expect(mine.personalSchedule?.inflows.some((i) => i.name === "Previsto freela")).toBe(true);
+  const partner = await read(b);
+  expect(partner.planning?.payments?.some((p) => p.name === "Previsto aluguel")).toBe(true);
+  expect(JSON.stringify(partner)).not.toContain("Previsto freela");
+  // Clean up for the other tests.
+  await a.post("/api/finance", { data: { action: "delete", id: idOf(mine, "passado") } });
+  const planning = (await read(a)).planning as Record<string, unknown> & {
+    payments?: { name: string }[];
+  };
+  await a.post("/api/finance", {
+    data: {
+      action: "planning",
+      planning: { ...planning, payments: (planning.payments ?? []).filter((p) => p.name !== "Previsto aluguel") },
+    },
+  });
+  await a.post("/api/finance", {
+    data: { action: "personalSchedule", schedule: { payments: [], inflows: [] } },
+  });
+});

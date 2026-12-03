@@ -11158,3 +11158,134 @@ html[data-month-step="prev"]::view-transition-new(page-content) {
 .settings-card > .panel-heading .heading-actions {
   padding-top: 0;
 }
+
+/* =====================================================================
+   Previstos: lançamentos com data futura ainda não pagos (ou recebidos).
+   ===================================================================== */
+.cal-planned {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid rgb(248 184 108 / 0.28);
+  border-radius: 14px;
+  background:
+    radial-gradient(120% 120% at 0% 0%, rgb(248 184 108 / 0.1), transparent 60%),
+    #111b2a;
+}
+.cal-planned-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: rgb(248 184 108 / 0.15);
+  color: #ffc98a;
+}
+.cal-planned > div {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+.cal-planned strong {
+  color: #f3e3cd;
+  font-size: 13px;
+}
+.cal-planned small {
+  color: #a9b4c4;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.cal-planned .btn {
+  flex-shrink: 0;
+}
+@media (max-width: 760px) {
+  .cal-planned {
+    flex-wrap: wrap;
+  }
+  .cal-planned .btn {
+    width: 100%;
+  }
+}
+/* Na grade: o que ainda não foi pago tem borda tracejada. */
+.calendar-chip.launched.planned {
+  box-shadow: none;
+  border: 1px dashed rgb(248 184 108 / 0.55);
+  background: rgb(248 184 108 / 0.06);
+  color: #e9d6bd;
+}
+.calendar-chip.launched.planned.in {
+  border-color: rgb(71 217 163 / 0.55);
+  background: rgb(71 217 163 / 0.06);
+  color: #bdeedc;
+}
+.calendar-planned-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  grid-column: 1 / -1;
+  padding-top: 8px;
+  border-top: 1px dashed #24344a;
+}
+.planned-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 7px;
+  border-radius: 99px;
+  background: rgb(248 184 108 / 0.15);
+  color: #ffc98a;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+}
+/* Nova transação: "Ainda não paguei". */
+.entry-unpaid {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.02);
+  cursor: pointer;
+}
+.entry-unpaid input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.entry-unpaid .cal-switch {
+  margin-top: 1px;
+}
+.entry-unpaid input:checked + .cal-switch {
+  background: #c98a3e;
+}
+.entry-unpaid input:checked + .cal-switch::after {
+  background: #fff7ec;
+  transform: translateX(14px);
+}
+.entry-unpaid input:focus-visible + .cal-switch {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+.entry-unpaid span:last-child {
+  display: grid;
+  gap: 2px;
+}
+.entry-unpaid strong {
+  color: #e3ecf8;
+  font-size: 13px;
+}
+.entry-unpaid small {
+  color: #8191a9;
+  font-size: 11.5px;
+  line-height: 1.45;
+}

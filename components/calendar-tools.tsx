@@ -20,7 +20,13 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "./ui/button";
-import { summarize, type State, type Transaction } from "@/lib/domain";
+import {
+  isEconomic,
+  summarize,
+  type State,
+  type Transaction,
+} from "@/lib/domain";
+import { isPlannedLaunch, realized } from "@/lib/planned";
 import {
   emptyPersonalSchedule,
   emptyPlanning,
@@ -132,6 +138,7 @@ export default function CalendarTools({
   privateMode,
   save,
   savePersonal,
+  moveToSchedule,
   markPaid,
 }: {
   state: State;
@@ -140,6 +147,8 @@ export default function CalendarTools({
   privateMode: boolean;
   save: (planning: Planning) => Promise<boolean>;
   savePersonal: (schedule: PersonalSchedule) => Promise<boolean>;
+  /** Turns planned launches (dated after today) into items to pay or receive. */
+  moveToSchedule: (ids: string[]) => Promise<boolean>;
   markPaid: (
     entry: CalendarEntry,
     paid: boolean,
@@ -332,6 +341,35 @@ export default function CalendarTools({
       setBusy(false);
     }
   }
+  /** Planned launches become calendar items; they leave Transações until paid. */
+  async function movePlanned(ids: string[], ask: boolean) {
+    if (
+      ask &&
+      !window.confirm(
+        ids.length === 1
+          ? "Mover este lançamento para A pagar? Ele sai de Transações e volta como lançamento quando você marcar como pago."
+          : `Mover ${ids.length} lançamentos para A pagar? Eles saem de Transações e voltam como lançamentos quando você marcar como pagos.`,
+      )
+    )
+      return;
+    setBusy(true);
+    setMessage("");
+    try {
+      if (await moveToSchedule(ids))
+        setMessage(
+          ids.length === 1
+            ? "Movido para A pagar. Use “Pagar e lançar” quando pagar."
+            : `${ids.length} lançamentos movidos para A pagar. Use “Pagar e lançar” em cada um quando pagar.`,
+        );
+    } finally {
+      setBusy(false);
+    }
+  }
+  const moveAll = () =>
+    movePlanned(
+      plannedRows.map((t) => t.id),
+      true,
+    );
   function remove(entry: CalendarEntry) {
     const monthly =
       entry.kind === "inflow" &&
@@ -382,16 +420,25 @@ export default function CalendarTools({
     );
   }
 
-  // Same totals as the overview: everything launched in the month, scheduled items
-  // included once they were paid and recorded.
-  const monthTotals = summarize(
-      state.transactions.filter((t) => t.date.startsWith(month)),
+  // What already left or came in this month (same totals as the overview).
+  // Entries dated after today have not happened yet: they join what is still
+  // to pay or to receive.
+  const monthRows = state.transactions.filter((t) => t.date.startsWith(month)),
+    plannedRows = monthRows.filter(
+      (t) => isPlannedLaunch(t, today) && isEconomic(t),
     ),
-    openTotal = open.reduce((s, e) => s + e.amount, 0),
+    plannedOut = plannedRows.filter((t) => t.amount < 0),
+    plannedIn = plannedRows.filter((t) => t.amount > 0),
+    plannedOutTotal = -plannedOut.reduce((s, t) => s + t.amount, 0),
+    plannedInTotal = plannedIn.reduce((s, t) => s + t.amount, 0),
+    monthTotals = summarize(realized(monthRows, today)),
+    openTotal = open.reduce((s, e) => s + e.amount, 0) + plannedOutTotal,
     paidTotal = outgoing
       .filter((e) => e.status === "paid")
       .reduce((s, e) => s + e.amount, 0),
     incomingOpen = incoming.filter((e) => e.status !== "paid"),
+    receivableTotal =
+      incomingOpen.reduce((s, e) => s + e.amount, 0) + plannedInTotal,
     overdue = outgoing.filter((e) => e.status === "overdue"),
     paidShare =
       paidTotal + openTotal
@@ -537,9 +584,7 @@ export default function CalendarTools({
           <small>Saiu no mês</small>
           <strong>{money(monthTotals.expenses)}</strong>
           <span className="cal-stat-note">
-            {monthTotals.expenses
-              ? "Gastos lançados e contas pagas"
-              : "Nenhum gasto lançado"}
+            {monthTotals.expenses ? "Pago até hoje" : "Nada pago ainda"}
           </span>
         </div>
         <div className="cal-stat in">
@@ -576,11 +621,11 @@ export default function CalendarTools({
           <span className="cal-stat-note">
             {overdue.length
               ? `${overdue.length} ${overdue.length === 1 ? "vencida" : "vencidas"} · ${money(overdue.reduce((s, e) => s + e.amount, 0))}`
-              : open.length
-                ? `${open.length} em aberto · ${paidShare}% das contas pagas`
+              : open.length + plannedOut.length
+                ? `${open.length + plannedOut.length} em aberto · ${paidShare}% pago`
                 : paidTotal
                   ? "Todas as contas do mês pagas"
-                  : "Nenhuma conta agendada"}
+                  : "Nada a pagar"}
           </span>
         </div>
         <div className="cal-stat expected">
@@ -588,16 +633,36 @@ export default function CalendarTools({
             <CheckCircle2 size={17} />
           </span>
           <small>A receber no mês</small>
-          <strong className="inflow">
-            {money(incomingOpen.reduce((s, e) => s + e.amount, 0))}
-          </strong>
+          <strong className="inflow">{money(receivableTotal)}</strong>
           <span className="cal-stat-note">
-            {incomingOpen.length
-              ? `${incomingOpen.length} ${incomingOpen.length === 1 ? "entrada prevista" : "entradas previstas"}`
+            {incomingOpen.length + plannedIn.length
+              ? `${incomingOpen.length + plannedIn.length} ${incomingOpen.length + plannedIn.length === 1 ? "entrada prevista" : "entradas previstas"}`
               : "Nenhuma entrada prevista"}
           </span>
         </div>
       </section>
+      {plannedRows.length > 0 && (
+        <div className="cal-planned" role="note">
+          <span className="cal-planned-icon" aria-hidden="true">
+            <CalendarClock size={18} />
+          </span>
+          <div>
+            <strong>
+              {plannedRows.length === 1
+                ? "1 lançamento com data futura ainda não foi pago"
+                : `${plannedRows.length} lançamentos com data futura ainda não foram pagos`}
+            </strong>
+            <small>
+              Eles já contam em “A pagar” e “A receber”. Mova para o calendário
+              para receber lembrete e marcar quando pagar; só entram no saldo
+              nessa hora.
+            </small>
+          </div>
+          <Button size="sm" disabled={busy} onClick={() => moveAll()}>
+            Mover para A pagar
+          </Button>
+        </div>
+      )}
       <div className="cal-toolbar">
         <label className="calendar-toggle">
           <input
@@ -763,7 +828,7 @@ export default function CalendarTools({
                     })),
                     ...dayRows.map((r) => ({
                       key: r.id,
-                      tone: `launched${r.amount > 0 ? " in" : ""}`,
+                      tone: `launched${r.amount > 0 ? " in" : ""}${isPlannedLaunch(r, today) ? " planned" : ""}`,
                       name: r.description,
                     })),
                   ];
@@ -1030,6 +1095,25 @@ export default function CalendarTools({
                     >
                       {launchedAmount(t)}
                     </span>
+                    {isPlannedLaunch(t, today) && (
+                      <div className="calendar-planned-row">
+                        <span className="cal-pill today">
+                          {t.amount > 0
+                            ? "Ainda não recebido"
+                            : "Ainda não pago"}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => movePlanned([t.id], false)}
+                        >
+                          {t.amount > 0
+                            ? "Mover para A receber"
+                            : "Mover para A pagar"}
+                        </Button>
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>
