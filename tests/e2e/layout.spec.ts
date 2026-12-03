@@ -1,0 +1,115 @@
+import { test, expect, type Page } from "@playwright/test";
+
+/**
+ * Framing check: on every page, with and without data, on a computer and a
+ * phone, no text may touch the edge of the card (panel, chip, badge) it sits
+ * in, nor spill out of it. Measures the real text boxes in the browser.
+ */
+const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" });
+const month = today.slice(0, 7);
+const back = (k: number, day: string) => {
+  const d = new Date(`${month}-15T12:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() - k);
+  return `${d.toISOString().slice(0, 7)}-${day}`;
+};
+const row = (id: string, date: string, description: string, amount: number, category: string, extra = {}) => ({
+  id, date, description, amount, category, owner: "shared", account: "Conta principal", ...extra,
+});
+const seeded = {
+  transactions: [
+    ...[1, 2, 3].flatMap((k) => [
+      row(`s${k}`, back(k, "05"), "Salário", 650000, "income"),
+      row(`m${k}`, back(k, "09"), "Mercado", -60000, "food"),
+    ]),
+    row("p", `${month}-01`, "Padaria", -2400, "food", { tags: ["festa"], note: "pão" }),
+  ],
+  categories: [],
+  rules: [{ id: "r", keyword: "uber", category: "transport" }],
+  budgets: {},
+  planning: {
+    incomes: [0, 0],
+    goals: [],
+    cards: [],
+    bills: [{ id: "b1", name: "Internet", amount: 12990, day: 10, paidMonths: [], type: "bill" }],
+    payments: [{ id: "p1", name: "Aluguel", amount: 100000, date: `${month}-20`, paid: false }],
+    inflows: [],
+  },
+};
+const empty = { transactions: [], categories: [], rules: [], budgets: {} };
+const pages = [
+  "Visão geral", "Transações", "Calendário", "Relatórios", "Contas e assinaturas",
+  "Orçamento pessoal", "Investimentos", "Acerto do casal", "Compras do casal",
+  "Categorias e regras", "Ferramentas", "Configurações",
+];
+
+async function framingProblems(page: Page) {
+  return page.evaluate(() => {
+    const out: string[] = [];
+    const isFrame = (el: Element) => {
+      const cs = getComputedStyle(el);
+      const border = ["Top", "Right", "Bottom", "Left"].some(
+        (s) =>
+          parseFloat(cs.getPropertyValue(`border-${s.toLowerCase()}-width`)) > 0 &&
+          cs.getPropertyValue(`border-${s.toLowerCase()}-style`) !== "none",
+      );
+      const fill = cs.backgroundColor !== "rgba(0, 0, 0, 0)" || cs.backgroundImage !== "none";
+      return (
+        (border || fill) &&
+        parseFloat(cs.borderTopLeftRadius) >= 8 &&
+        !["BUTTON", "INPUT", "SELECT", "TEXTAREA", "LABEL", "A"].includes(el.tagName)
+      );
+    };
+    const main = document.querySelector("main")!;
+    const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+    let node: Node | null;
+    while ((node = walker.nextNode())) {
+      const text = node.textContent?.trim();
+      const el = node.parentElement;
+      if (!text || !el) continue;
+      if (el.closest("[aria-hidden=true], .sr-only, svg, table, .sim-tabs, .calendar-chip")) continue;
+      if (el.closest("details:not([open])") && !el.closest("summary")) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === "hidden" || cs.display === "none") continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const r = range.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      let frame: Element | null = isFrame(el) ? el : el.parentElement;
+      while (frame && frame !== main && !isFrame(frame)) frame = frame.parentElement;
+      if (!frame || frame === main) continue;
+      const f = frame.getBoundingClientRect();
+      const min = f.height < 48 ? 2 : 10;
+      const gaps = [r.left - f.left, f.right - r.right, r.top - f.top, f.bottom - r.bottom];
+      if (gaps.some((g) => g < min - 0.5))
+        out.push(`"${text.slice(0, 40)}" em .${String(frame.className).split(" ")[0]} (${gaps.map(Math.round).join("/")})`);
+    }
+    return [...new Set(out)];
+  });
+}
+
+for (const [label, data] of [["vazio", empty], ["com dados", seeded]] as const)
+  for (const [device, viewport] of [
+    ["computador", { width: 1440, height: 900 }],
+    ["celular", { width: 390, height: 844 }],
+  ] as const)
+    test(`enquadramento: nada encosta na borda (${device}, ${label})`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.addInitScript((d) => {
+        if (sessionStorage.getItem("seeded")) return;
+        sessionStorage.setItem("seeded", "1");
+        localStorage.setItem("nexo-local-v1", JSON.stringify(d));
+      }, data);
+      await page.goto("/");
+      const problems: string[] = [];
+      for (const name of pages) {
+        if (device === "celular") await page.getByRole("button", { name: "Abrir menu" }).click();
+        const sidebar = page.locator(".sidebar");
+        await (name === "Configurações"
+          ? sidebar.getByRole("button", { name: "Configurações" })
+          : sidebar.getByRole("button", { name, exact: true })
+        ).click();
+        await page.waitForTimeout(350);
+        for (const p of await framingProblems(page)) problems.push(`${name}: ${p}`);
+      }
+      expect(problems).toEqual([]);
+    });

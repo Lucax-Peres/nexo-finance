@@ -13568,3 +13568,42 @@ input[type="number"] {
     flex-wrap: wrap;
   }
 }
+
+/* ===== Enquadramento: nada encosta na borda do quadro ===== */
+/* Quadros que terminam no cabeçalho (listas vazias) ganham o respiro de baixo. */
+.panel > .panel-heading:last-child {
+  padding-bottom: 22px;
+}
+/* Avisos de "vazio" soltos dentro de um quadro. */
+.panel > p.muted,
+.panel > .muted:last-child {
+  margin: 0;
+  padding: 14px 22px 22px;
+}
+/* Contadores das abas e títulos: número centrado no selo. */
+.purchases-tabs button span,
+.count-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  line-height: 1;
+}
+/* Abas que rolam: um esmaecido na borda mostra que há mais. */
+@media (max-width: 760px) {
+  .sim-tabs {
+    -webkit-mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
+  }
+}
+.tx-head .count-badge,
+.recurring-list .count-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 6px;
+  line-height: 1;
+  vertical-align: middle;
+}
