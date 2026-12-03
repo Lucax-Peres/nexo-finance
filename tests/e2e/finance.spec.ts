@@ -1169,3 +1169,101 @@ test("previstos: data futura conta em A pagar, move para o calendário e 'Ainda 
   await expect(page.getByText(/Anotado em A pagar no Calendário/)).toBeVisible();
   expect(errors).toEqual([]);
 });
+test("visualização: comparação, linha do mês, toque no gráfico, filtro salvo, subcategoria, etiquetas e mapa", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("dialog", (dialog) => dialog.accept());
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" });
+  const back = (k: number) => {
+    const d = new Date(`${today.slice(0, 7)}-15T12:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() - k);
+    // Day 1: the comparison stops at the same day of the month as today.
+    return `${d.toISOString().slice(0, 7)}-01`;
+  };
+  await page.addInitScript(
+    ({ today, months }) => {
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "1");
+      const row = (id: string, date: string, description: string, amount: number, extra = {}) => ({
+        id, date, description, amount, category: "food", owner: "shared", account: "Conta principal", ...extra,
+      });
+      localStorage.setItem(
+        "nexo-local-v1",
+        JSON.stringify({
+          transactions: [
+            ...months.map((m: string, i: number) => row(`old-${i}`, m, "Mercado antigo", -20000)),
+            row("trip", months[0], "Pousada", -90000, { category: "leisure", tags: ["viagem"], note: "2 diárias" }),
+            row("now", today, "Mercado do mês", -40000),
+          ],
+          categories: [],
+          rules: [],
+          budgets: {},
+        }),
+      );
+    },
+    { today, months: [back(1), back(2), back(3)] },
+  );
+  await page.goto("/");
+
+  // Next to the usual: food doubled compared with the three months before.
+  const compare = page.locator(".compare-panel");
+  await expect(compare).toContainText("Alimentação");
+  await expect(compare).toContainText("100% acima");
+  await expect(page.locator(".timeline svg")).toBeVisible();
+
+  // Tapping a category of the ring opens its entries.
+  await page
+    .locator(".spend-ring-legend")
+    .getByRole("button", { name: /^Alimentação/ })
+    .click();
+  await expect(page.locator(".filter-chips")).toContainText("Categoria: Alimentação");
+  await expect(page.locator(".tx-table")).toContainText("Mercado do mês");
+
+  // Saving the filters keeps them on top of Transações.
+  await page.getByRole("button", { name: "Salvar filtro" }).click();
+  await page.getByLabel("Nome do filtro").fill("Mercado");
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  const saved = page.locator(".saved-filters");
+  await expect(saved.getByRole("button", { name: "Mercado", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Limpar filtros" }).click();
+  await saved.getByRole("button", { name: "Mercado", exact: true }).click();
+  await expect(page.locator(".filter-chips")).toContainText("Categoria: Alimentação");
+
+  // A subcategory inside Alimentação.
+  await page.getByRole("button", { name: "Categorias e regras", exact: true }).first().click();
+  await page.getByRole("button", { name: "Nova categoria" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Nome da categoria").fill("Delivery");
+  await dialog.getByLabel("Fica dentro de").selectOption({ label: "Alimentação" });
+  await dialog.getByRole("button", { name: "Criar categoria" }).click();
+  await expect(page.locator(".category-list .subcategory")).toContainText("Delivery");
+
+  // A new entry with tags shows them in the list.
+  await page.getByRole("button", { name: "Transações", exact: true }).first().click();
+  await page.getByRole("button", { name: "Nova transação", exact: true }).first().click();
+  const entry = page.getByRole("dialog", { name: "Nova transação" });
+  await entry.getByLabel("Valor (R$)").fill("120,00");
+  await entry.getByLabel("Descrição", { exact: true }).fill("iFood sexta");
+  await entry.locator("select[name=category]").selectOption({ label: "Alimentação › Delivery" });
+  await entry.getByText("Etiquetas e observação").click();
+  await entry.locator("input[name=tags]").fill("Praia, #viagem");
+  await entry.getByRole("button", { name: "Salvar transação" }).click();
+  await expect(entry).toBeHidden();
+  await expect(page.locator(".tx-table")).toContainText("#praia");
+
+  // Relatórios: the tag adds up across months; the year portrait is there.
+  await page.getByRole("button", { name: "Relatórios", exact: true }).first().click();
+  const tags = page.locator(".tag-panel");
+  await expect(tags).toContainText("#viagem");
+  await tags.getByRole("button", { name: /#viagem/ }).click();
+  await expect(tags).toContainText("Pousada");
+  await expect(tags).toContainText("iFood sexta");
+  await expect(page.locator(".year-panel")).toContainText(`Retrato de ${today.slice(0, 4)}`);
+
+  // Calendar: the days with spending are tinted.
+  await page.getByRole("button", { name: "Calendário", exact: true }).first().click();
+  await expect(page.locator(".calendar-day.heat").first()).toBeVisible();
+  expect(errors).toEqual([]);
+});

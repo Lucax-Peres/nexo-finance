@@ -8,6 +8,7 @@ import {
 } from "./domain";
 import { personalBudgetSchema } from "./personal-budget";
 import { personalScheduleSchema } from "./planning";
+import { savedFiltersSchema } from "./transaction-filters";
 export type Membership = {
   user_id: string;
   household_id: string;
@@ -61,6 +62,9 @@ export async function readStateWithIds(
   const personalSchedule = personalScheduleSchema.safeParse(
     preferences ? JSON.parse(preferences.payload).personalSchedule : undefined,
   );
+  const savedFilters = savedFiltersSchema.safeParse(
+    preferences ? JSON.parse(preferences.payload).savedFilters : undefined,
+  );
   // Names only: the couple sees each other's name in the settlement screen.
   const members = await query<{ slot: number | string; name: string | null }>(
     'SELECT m.slot AS slot, u.name AS name FROM member m JOIN "user" u ON u.id=m.user_id WHERE m.household_id=? ORDER BY m.slot',
@@ -88,6 +92,7 @@ export async function readStateWithIds(
     ...(personalSchedule.success
       ? { personalSchedule: personalSchedule.data }
       : {}),
+    savedFilters: savedFilters.success ? savedFilters.data : [],
     transactions: rows.map((r) => ({
       ...JSON.parse(r.payload),
       id: r.id,
@@ -177,6 +182,7 @@ export async function saveSettings(
     notificationSettings: _notifications,
     personalBudget: _personalBudget,
     personalSchedule: _personalSchedule,
+    savedFilters: _savedFilters,
     ...settings
   } = state;
   await execute(

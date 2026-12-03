@@ -74,6 +74,10 @@ import {
   ArrowUpDown,
   ChevronUp,
   BookOpen,
+  BarChart3,
+  Bookmark,
+  Hash,
+  StickyNote,
 } from "lucide-react";
 import { flushSync } from "react-dom";
 import { Button, cn } from "./ui/button";
@@ -86,6 +90,7 @@ import {
   summarize,
   normalize,
   transactionSchema,
+  parseTags,
   type Transaction,
   type State,
 } from "@/lib/domain";
@@ -119,6 +124,8 @@ import {
   sortEntries,
   sortOptions,
   typeLabels,
+  type SavedFilter,
+  type TxFilters,
   type Sort,
   type SortKey,
   type TypeFilter,
@@ -172,6 +179,14 @@ import { isPlannedLaunch, moveToSchedule, realized } from "@/lib/planned";
 import { monthEndForecast } from "@/lib/month-end";
 import { useMonthSwipe } from "@/lib/month-swipe";
 import { usePullToRefresh } from "@/lib/pull-refresh";
+import {
+  categoryLabel,
+  childrenOf,
+  groupOf,
+  orderedCategories,
+  parentProblem,
+} from "@/lib/categories";
+import { CategoryAverage, TagReport, YearPortrait } from "./reports";
 
 // Hidden as "R$ •••" in discreet mode.
 const money = (n: number) => brl(n || 0);
@@ -182,21 +197,24 @@ const monthLabel = (m: string) => {
   });
   return label.charAt(0).toUpperCase() + label.slice(1);
 };
+// The menu in groups, in the order of a normal month: the day to day first.
 const nav = [
-  { id: "overview", label: "Visão geral", icon: LayoutDashboard },
-  { id: "transactions", label: "Transações", icon: ArrowLeftRight },
-  { id: "import", label: "Importar extrato", icon: Upload },
-  { id: "planning", label: "Contas e assinaturas", icon: Repeat },
-  { id: "calendar", label: "Calendário", icon: CalendarDays },
-  { id: "budgets", label: "Orçamento pessoal", icon: PiggyBank },
-  { id: "couple", label: "Acerto do casal", icon: HeartHandshake },
-  { id: "purchases", label: "Compras do casal", icon: ShoppingBag },
-  { id: "invest", label: "Investimentos", icon: Landmark },
-  { id: "categories", label: "Categorias e regras", icon: Tags },
-  { id: "insights", label: "Insights", icon: Sparkles },
-  { id: "workspace", label: "Central NEXO", icon: ChartNoAxesCombined },
-  { id: "help", label: "Ajuda e documentação", icon: BookOpen },
+  { id: "overview", label: "Visão geral", icon: LayoutDashboard, group: "Dia a dia" },
+  { id: "transactions", label: "Transações", icon: ArrowLeftRight, group: "Dia a dia" },
+  { id: "calendar", label: "Calendário", icon: CalendarDays, group: "Dia a dia" },
+  { id: "planning", label: "Contas e assinaturas", icon: Repeat, group: "Planejamento" },
+  { id: "budgets", label: "Orçamento pessoal", icon: PiggyBank, group: "Planejamento" },
+  { id: "invest", label: "Investimentos", icon: Landmark, group: "Planejamento" },
+  { id: "couple", label: "Acerto do casal", icon: HeartHandshake, group: "Casal" },
+  { id: "purchases", label: "Compras do casal", icon: ShoppingBag, group: "Casal" },
+  { id: "reports", label: "Relatórios", icon: BarChart3, group: "Relatórios" },
+  { id: "insights", label: "Insights", icon: Sparkles, group: "Relatórios" },
+  { id: "workspace", label: "Central NEXO", icon: ChartNoAxesCombined, group: "Relatórios" },
+  { id: "categories", label: "Categorias e regras", icon: Tags, group: "Ajustes" },
+  { id: "import", label: "Importar extrato", icon: Upload, group: "Ajustes" },
+  { id: "help", label: "Ajuda e documentação", icon: BookOpen, group: "Ajustes" },
 ];
+const navGroups = [...new Set(nav.map((n) => n.group))];
 // Phone bottom bar: the most used tabs; everything else stays in the menu.
 // Everything "Limpar filtros" resets besides the search box and the category.
 const { query: _query, category: _category, ...emptyExtra } = emptyFilters;
@@ -386,6 +404,10 @@ export default function FinanceApp({
   const [owner, setOwner] = useState("all");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
+  // "Para onde vai seu dinheiro": subcategories added to their group, or apart.
+  const [ringDetail, setRingDetail] = useState(false);
+  // Naming the current filters to keep them ("Salvar filtro").
+  const [filterName, setFilterName] = useState<string | null>(null);
   // Filters beyond the search box and category, opened from "Filtros".
   const [extra, setExtra] = useState({ ...emptyExtra });
   const [showFilters, setShowFilters] = useState(false);
@@ -743,6 +765,12 @@ export default function FinanceApp({
       ),
     [state.transactions, month, owner],
   );
+  // Every month, with the visibility filter (Relatórios and the comparison).
+  const ownerRows = useMemo(
+    () =>
+      state.transactions.filter((t) => owner === "all" || t.owner === owner),
+    [state.transactions, owner],
+  );
   const filters = useMemo(
     () => ({ query, category, ...extra }),
     [query, category, extra],
@@ -891,11 +919,21 @@ export default function FinanceApp({
       ...[...byDay.keys()].sort().map((d) => (running += byDay.get(d)!)),
     ];
   }, [happened]);
+  const hasSubcategories = state.categories.some((c) => c.parent);
   const expenses = state.categories
+    .filter((c) => ringDetail || groupOf(c.id, state.categories) === c.id)
     .map((c) => ({
       ...c,
+      name: ringDetail ? categoryLabel(c, state.categories) : c.name,
       value: -happened
-        .filter((t) => t.category === c.id && t.amount < 0 && isEconomic(t))
+        .filter(
+          (t) =>
+            (ringDetail
+              ? t.category === c.id
+              : groupOf(t.category, state.categories) === c.id) &&
+            t.amount < 0 &&
+            isEconomic(t),
+        )
         .reduce((a, t) => a + t.amount, 0),
     }))
     .filter((c) => c.value > 0)
@@ -975,6 +1013,51 @@ export default function FinanceApp({
     (draft.type === "expense" || draft.type === "income");
   const viewer = (state.viewerSlot === 2 ? 2 : 1) as Slot;
   // New entries default to the viewer; an edited one keeps its payer, or none.
+  // Tags already used, offered while typing.
+  const knownTags = useMemo(
+    () =>
+      [...new Set(state.transactions.flatMap((t) => t.tags ?? []))].sort(),
+    [state.transactions],
+  );
+  /** "Etiquetas e observação": closed unless the entry already has them. */
+  const extrasField = (t?: Transaction) => (
+    <details className="entry-more" open={Boolean(t?.tags?.length || t?.note)}>
+      <summary>
+        <Hash size={14} aria-hidden="true" /> Etiquetas e observação
+        <small>opcional</small>
+      </summary>
+      <label>
+        Etiquetas
+        <input
+          name="tags"
+          list="known-tags"
+          maxLength={200}
+          autoComplete="off"
+          placeholder="Ex.: viagem-floripa, reforma"
+          defaultValue={t?.tags?.join(", ")}
+        />
+        <small>
+          Separe com vírgula. Juntam gastos de categorias e meses diferentes
+          em Relatórios.
+        </small>
+      </label>
+      <datalist id="known-tags">
+        {knownTags.map((tag) => (
+          <option key={tag} value={tag} />
+        ))}
+      </datalist>
+      <label>
+        Observação
+        <textarea
+          name="note"
+          maxLength={500}
+          rows={2}
+          placeholder="Ex.: dividido em 3x, presente da Ana"
+          defaultValue={t?.note}
+        />
+      </label>
+    </details>
+  );
   const payerField = (editingPayer?: Slot | null) =>
     state.viewerSlot !== 0 &&
     draft.owner === "shared" &&
@@ -1006,6 +1089,35 @@ export default function FinanceApp({
     setExtra({ ...emptyExtra });
     setError("");
     window.scrollTo(0, 0);
+  };
+  /** Opens Transações showing one category (and its subcategories) of the month. */
+  const pickCategory = (id: string) => {
+    go("transactions");
+    setCategory(id);
+    setExtra({ ...emptyExtra, type: "expense" });
+  };
+  const savedFilters = state.savedFilters ?? [];
+  const sameFilters = (a: TxFilters, b: TxFilters) =>
+    (Object.keys(emptyFilters) as (keyof TxFilters)[]).every(
+      (k) => a[k].trim() === b[k].trim(),
+    );
+  async function storeFilters(list: SavedFilter[], message: string) {
+    if (
+      await mutate({ action: "savedFilters", filters: list }, (s) => ({
+        ...s,
+        savedFilters: list,
+      }))
+    )
+      setToast(message);
+  }
+  /** Opens Transações with a saved or given set of filters. */
+  const applyFilters = (f: TxFilters) => {
+    const { query: q, category: c, ...rest } = f;
+    setQuery(q);
+    setCategory(
+      c === "all" || state.categories.some((x) => x.id === c) ? c : "all",
+    );
+    setExtra({ ...emptyExtra, ...rest });
   };
   async function mutate(
     action: Record<string, unknown>,
@@ -1210,6 +1322,8 @@ export default function FinanceApp({
               : "me"
             : String(f.get("owner"))) as "me" | "shared",
           ...(kind ? { kind } : {}),
+          tags: parseTags(String(f.get("tags") ?? "")),
+          note: String(f.get("note") ?? "").trim() || null,
           // Present only when the form shows "Quem pagou"; empty clears it.
           ...(f.has("paidBy")
             ? {
@@ -1227,9 +1341,13 @@ export default function FinanceApp({
           ...s,
           transactions: s.transactions.map((t) => {
             if (t.id !== tx.id) return t;
-            const { paidBy, ...rest } = changes;
+            const { paidBy, tags, note, ...rest } = changes;
             const next: Transaction = { ...t, ...rest };
             if (!kind) delete next.kind;
+            if (tags.length) next.tags = tags;
+            else delete next.tags;
+            if (note) next.note = note;
+            else delete next.note;
             return withPayer(next, paidBy === undefined ? t.paidBy : paidBy);
           }),
         }),
@@ -1675,6 +1793,15 @@ export default function FinanceApp({
       inputRef.current.click();
     }
   }
+  /** Tags and note typed in "Etiquetas e observação", only when filled. */
+  function extrasFrom(f: FormData) {
+    const tags = parseTags(String(f.get("tags") ?? "")),
+      note = String(f.get("note") ?? "").trim();
+    return {
+      ...(tags.length ? { tags } : {}),
+      ...(note ? { note } : {}),
+    };
+  }
   async function addTransaction(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -1694,6 +1821,7 @@ export default function FinanceApp({
           // Typed on purpose: identical or previously deleted entries must not make the save a no-op.
           externalId: `manual:${crypto.randomUUID()}`,
           ...(entry.receiptId ? { receiptId: entry.receiptId } : {}),
+          ...extrasFrom(f),
         }),
         f.get("paidBy") ? (Number(f.get("paidBy")) as Slot) : null,
       );
@@ -1773,10 +1901,12 @@ export default function FinanceApp({
   async function saveCategory(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    const parent = String(f.get("parent") ?? "");
     const category = {
       id: crypto.randomUUID(),
       name: String(f.get("name")).trim(),
       color: String(f.get("color")),
+      ...(parent ? { parent } : {}),
     };
     if (
       state.categories.some(
@@ -1795,6 +1925,28 @@ export default function FinanceApp({
       setModal(null);
       setToast("Categoria criada.");
     }
+  }
+  /** Puts a category inside a group, or back at the top level. */
+  async function moveCategory(id: string, parent: string | null) {
+    const problem = parentProblem(id, parent, state.categories);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    const update = (s: State) => ({
+      ...s,
+      categories: s.categories.map((c) => {
+        if (c.id !== id) return c;
+        const { parent: _old, ...rest } = c;
+        return parent ? { ...rest, parent } : rest;
+      }),
+    });
+    if (await mutate({ action: "categoryParent", id, parent }, update))
+      setToast(
+        parent
+          ? `Agora é subcategoria de ${state.categories.find((c) => c.id === parent)?.name}.`
+          : "Agora é uma categoria principal.",
+      );
   }
   async function saveRule(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -1818,9 +1970,9 @@ export default function FinanceApp({
     <label>
       Categoria
       <select name={name} required defaultValue={value}>
-        {state.categories.map((c) => (
+        {orderedCategories(state.categories).map((c) => (
           <option value={c.id} key={c.id}>
-            {c.name}
+            {categoryLabel(c, state.categories)}
           </option>
         ))}
       </select>
@@ -1941,7 +2093,10 @@ export default function FinanceApp({
                   </tr>
                 );
               const c = state.categories.find((c) => c.id === t.category);
-              const Icon = categoryIcons[t.category] ?? Tags;
+              const Icon =
+                categoryIcons[t.category] ??
+                categoryIcons[groupOf(t.category, state.categories)] ??
+                Tags;
               return (
                 <tr
                   key={t.id}
@@ -2006,11 +2161,25 @@ export default function FinanceApp({
                         </strong>
                         {(manyAccounts ||
                           !isEconomic(t) ||
-                          isPlannedLaunch(t, today)) && (
+                          isPlannedLaunch(t, today) ||
+                          t.tags?.length ||
+                          t.note) && (
                           <small>
                             {isPlannedLaunch(t, today) && (
                               <span className="planned-tag">
                                 {t.amount > 0 ? "A receber" : "A pagar"}
+                              </span>
+                            )}
+                            {t.tags?.map((tag) => (
+                              <span key={tag} className="tx-tag">
+                                #{tag}
+                              </span>
+                            ))}
+                            {t.note && (
+                              <span className="tx-note" title={t.note}>
+                                <StickyNote size={11} aria-hidden="true" />
+                                <span className="sr-only">Observação: </span>
+                                {t.note}
                               </span>
                             )}
                             {[
@@ -2234,20 +2403,29 @@ export default function FinanceApp({
           </div>
           <ChevronRight size={14} />
         </button>
-        <span className="nav-heading">PRINCIPAL</span>
-        <nav aria-label="Navegação principal">
-          {nav.map((n) => (
-            <button
-              key={n.id}
-              onClick={() => go(n.id)}
-              className={cn("nav-item", page === n.id && "active")}
-              title={n.label}
-              aria-label={n.label}
-            >
-              <n.icon size={19} />
-              <span>{n.label}</span>
-              {n.id === "insights" && <span className="new-dot" />}
-            </button>
+        <nav aria-label="Navegação principal" className="nav-groups">
+          {navGroups.map((group) => (
+            <div className="nav-group" key={group} role="group" aria-label={group}>
+              <span className="nav-heading" aria-hidden="true">
+                {group.toUpperCase()}
+              </span>
+              {nav
+                .filter((n) => n.group === group)
+                .map((n) => (
+                  <button
+                    key={n.id}
+                    onClick={() => go(n.id)}
+                    className={cn("nav-item", page === n.id && "active")}
+                    title={n.label}
+                    aria-label={n.label}
+                    aria-current={page === n.id ? "page" : undefined}
+                  >
+                    <n.icon size={18} />
+                    <span>{n.label}</span>
+                    {n.id === "reports" && <span className="new-dot" />}
+                  </button>
+                ))}
+            </div>
           ))}
         </nav>
         <div className="sidebar-bottom">
@@ -2436,6 +2614,8 @@ export default function FinanceApp({
                     "Entenda o NEXO, passo a passo."
                   ) : page === "insights" ? (
                     "Pequenas escolhas. Novas possibilidades."
+                  ) : page === "reports" ? (
+                    "O mês, o ano e o que se repete."
                   ) : page === "couple" ? (
                     "Cada um com a sua parte."
                   ) : page === "purchases" ? (
@@ -2459,6 +2639,8 @@ export default function FinanceApp({
                             ? "Menos trabalho manual, mais tempo para o que importa."
                             : page === "insights"
                               ? "Sugestões calculadas a partir dos lançamentos visíveis no período."
+                              : page === "reports"
+                                ? "Compare cada categoria com o normal, veja o ano inteiro e quanto custou cada etiqueta."
                               : page === "calendar"
                                 ? "Marque pagamentos e entradas futuras e acompanhe as contas e faturas da casa."
                                 : page === "couple"
@@ -2508,6 +2690,7 @@ export default function FinanceApp({
               "transactions",
               "budgets",
               "insights",
+              "reports",
               "planning",
               "calendar",
               "workspace",
@@ -2820,21 +3003,33 @@ export default function FinanceApp({
                     <div className="panel-heading">
                       <div>
                         <h2>Para onde vai seu dinheiro</h2>
-                        <p>Despesas por categoria</p>
+                        <p>Toque numa categoria para ver os lançamentos</p>
                       </div>
-                      <button
-                        className="icon-plain"
-                        aria-label="Ver categorias"
-                        onClick={() => go("categories")}
-                      >
-                        <Ellipsis size={20} />
-                      </button>
+                      {hasSubcategories ? (
+                        <button
+                          type="button"
+                          className="subtle-chip ring-detail"
+                          aria-pressed={ringDetail}
+                          onClick={() => setRingDetail((v) => !v)}
+                        >
+                          {ringDetail ? "Agrupar" : "Detalhar subcategorias"}
+                        </button>
+                      ) : (
+                        <button
+                          className="icon-plain"
+                          aria-label="Ver categorias"
+                          onClick={() => go("categories")}
+                        >
+                          <Ellipsis size={20} />
+                        </button>
+                      )}
                     </div>
                     {ready ? (
                       <SpendingRing
                         slices={expenses}
                         total={totals.expenses}
                         caption={monthLabel(month).split(" de ")[0]}
+                        onPick={pickCategory}
                       />
                     ) : (
                       <div className="spend-ring-block">
@@ -2849,6 +3044,17 @@ export default function FinanceApp({
                     </button>
                   </section>
                 </div>
+                {ready && state.transactions.length > 0 && (
+                  <CategoryAverage
+                    rows={ownerRows}
+                    categories={state.categories}
+                    month={month}
+                    today={currentDate()}
+                    limit={5}
+                    onPick={pickCategory}
+                    onMore={() => go("reports")}
+                  />
+                )}
                 <div className="bottom-grid">
                   <section className="panel recent">
                     <div className="panel-heading">
@@ -3013,6 +3219,47 @@ export default function FinanceApp({
                     </dl>
                   );
                 })()}
+                {savedFilters.length > 0 && (
+                  <div className="saved-filters" aria-label="Filtros salvos">
+                    <span>
+                      <Bookmark size={13} aria-hidden="true" /> Salvos
+                    </span>
+                    {savedFilters.map((sf) => {
+                      const on = sameFilters(sf.filters, filters);
+                      return (
+                        <span
+                          key={sf.id}
+                          className={cn("saved-filter", on && "on")}
+                        >
+                          <button
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() =>
+                              on ? clearFilters() : applyFilters(sf.filters)
+                            }
+                          >
+                            {sf.name}
+                          </button>
+                          <button
+                            type="button"
+                            className="saved-filter-remove"
+                            aria-label={`Apagar o filtro salvo ${sf.name}`}
+                            disabled={busy}
+                            onClick={() => {
+                              if (window.confirm(`Apagar o filtro “${sf.name}”?`))
+                                void storeFilters(
+                                  savedFilters.filter((x) => x.id !== sf.id),
+                                  "Filtro apagado.",
+                                );
+                            }}
+                          >
+                            <X size={11} />
+                          </button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
                 <div className="table-filters tx-toolbar">
                   <label className="search-box">
                     <Search size={16} />
@@ -3046,9 +3293,9 @@ export default function FinanceApp({
                       onChange={(e) => setCategory(e.target.value)}
                     >
                       <option value="all">Todas as categorias</option>
-                      {state.categories.map((c) => (
+                      {orderedCategories(state.categories).map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.name}
+                          {categoryLabel(c, state.categories)}
                         </option>
                       ))}
                     </select>
@@ -3280,6 +3527,66 @@ export default function FinanceApp({
                     >
                       Limpar filtros
                     </button>
+                    {!savedFilters.some((sf) => sameFilters(sf.filters, filters)) &&
+                      (filterName === null ? (
+                        <button
+                          type="button"
+                          className="text-button save-filter"
+                          disabled={savedFilters.length >= 12}
+                          title={
+                            savedFilters.length >= 12
+                              ? "Apague um filtro salvo para guardar outro."
+                              : undefined
+                          }
+                          onClick={() => setFilterName("")}
+                        >
+                          <Bookmark size={13} /> Salvar filtro
+                        </button>
+                      ) : (
+                        <form
+                          className="save-filter-form"
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            const name = filterName.trim();
+                            if (!name) return;
+                            await storeFilters(
+                              [
+                                ...savedFilters,
+                                {
+                                  id: crypto.randomUUID(),
+                                  name: name.slice(0, 40),
+                                  filters: { ...filters, query: filters.query.trim() },
+                                },
+                              ],
+                              `Filtro “${name}” salvo. Ele fica no topo de Transações.`,
+                            );
+                            setFilterName(null);
+                          }}
+                        >
+                          <input
+                            aria-label="Nome do filtro"
+                            placeholder="Nome, ex.: Delivery"
+                            maxLength={40}
+                            autoFocus
+                            value={filterName}
+                            onChange={(e) => setFilterName(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Escape") setFilterName(null);
+                            }}
+                          />
+                          <Button size="sm" disabled={busy || !filterName.trim()}>
+                            Salvar
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setFilterName(null)}
+                          >
+                            Cancelar
+                          </Button>
+                        </form>
+                      ))}
                   </div>
                 )}
                 {selectedCount > 0 && (
@@ -3350,9 +3657,9 @@ export default function FinanceApp({
                     <label>
                       Categoria
                       <select name="bulkCategory">
-                        {state.categories.map((c) => (
+                        {orderedCategories(state.categories).map((c) => (
                           <option key={c.id} value={c.id}>
-                            {c.name}
+                            {categoryLabel(c, state.categories)}
                           </option>
                         ))}
                       </select>
@@ -3817,9 +4124,9 @@ export default function FinanceApp({
                                     )
                                   }
                                 >
-                                  {state.categories.map((c) => (
+                                  {orderedCategories(state.categories).map((c) => (
                                     <option key={c.id} value={c.id}>
-                                      {c.name}
+                                      {categoryLabel(c, state.categories)}
                                     </option>
                                   ))}
                                 </select>
@@ -3904,10 +4211,21 @@ export default function FinanceApp({
                     <Tags size={19} />
                   </div>
                   <div className="category-list">
-                    {state.categories.map((c) => {
-                      const Icon = categoryIcons[c.id] ?? Tags;
+                    {orderedCategories(state.categories).map((c) => {
+                      const Icon =
+                        categoryIcons[c.id] ??
+                        (c.parent ? categoryIcons[c.parent] : undefined) ??
+                        Tags;
+                      const count = state.transactions.filter(
+                          (t) => t.category === c.id,
+                        ).length,
+                        hasChildren =
+                          childrenOf(c.id, state.categories).length > 0;
                       return (
-                        <div key={c.id}>
+                        <div
+                          key={c.id}
+                          className={c.parent ? "subcategory" : undefined}
+                        >
                           <span
                             className="transaction-icon"
                             style={{
@@ -3917,15 +4235,39 @@ export default function FinanceApp({
                           >
                             <Icon size={18} />
                           </span>
-                          <strong>{c.name}</strong>
-                          <span className="muted">
-                            {
-                              state.transactions.filter(
-                                (t) => t.category === c.id,
-                              ).length
-                            }{" "}
-                            lançamentos
+                          <span className="category-name">
+                            <strong>{c.name}</strong>
+                            <small className="muted">
+                              {count} {count === 1 ? "lançamento" : "lançamentos"}
+                              {hasChildren &&
+                                ` · ${childrenOf(c.id, state.categories).length} ${childrenOf(c.id, state.categories).length === 1 ? "subcategoria" : "subcategorias"}`}
+                            </small>
                           </span>
+                          {!hasChildren && c.id !== "income" && (
+                            <select
+                              className="category-parent"
+                              aria-label={`Grupo de ${c.name}`}
+                              value={c.parent ?? ""}
+                              disabled={busy}
+                              onChange={(e) =>
+                                moveCategory(c.id, e.target.value || null)
+                              }
+                            >
+                              <option value="">Categoria principal</option>
+                              {state.categories
+                                .filter(
+                                  (p) =>
+                                    p.id !== c.id &&
+                                    !p.parent &&
+                                    p.id !== "income",
+                                )
+                                .map((p) => (
+                                  <option key={p.id} value={p.id}>
+                                    Dentro de {p.name}
+                                  </option>
+                                ))}
+                            </select>
+                          )}
                         </div>
                       );
                     })}
@@ -3975,6 +4317,32 @@ export default function FinanceApp({
                     ajustar a categoria na prévia.
                   </div>
                 </section>
+              </div>
+            )}
+            {page === "reports" && (
+              <div className="reports-page">
+                <CategoryAverage
+                  rows={ownerRows}
+                  categories={state.categories}
+                  month={month}
+                  today={currentDate()}
+                  onPick={pickCategory}
+                />
+                <YearPortrait
+                  rows={ownerRows}
+                  year={Number(month.slice(0, 4))}
+                  today={currentDate()}
+                  onPickMonth={(m) => {
+                    setMonth(m);
+                    go("overview");
+                  }}
+                />
+                <TagReport
+                  rows={ownerRows}
+                  categories={state.categories}
+                  today={currentDate()}
+                  onOpen={openEdit}
+                />
               </div>
             )}
             {page === "insights" && (
@@ -4533,9 +4901,9 @@ export default function FinanceApp({
                       categoryTouched.current = true;
                     }}
                   >
-                    {state.categories.map((c) => (
+                    {orderedCategories(state.categories).map((c) => (
                       <option value={c.id} key={c.id}>
-                        {c.name}
+                        {categoryLabel(c, state.categories)}
                       </option>
                     ))}
                   </select>
@@ -4593,6 +4961,7 @@ export default function FinanceApp({
                   </span>
                 </p>
               )}
+              {extrasField()}
               <details className="entry-quick">
                 <summary>Escrever em uma frase</summary>
                 <div className="entry-quick-row">
@@ -4765,6 +5134,23 @@ export default function FinanceApp({
                   placeholder="Ex.: Educação"
                 />
               </label>
+              <label>
+                Fica dentro de
+                <select name="parent" defaultValue="">
+                  <option value="">Nenhuma: é uma categoria principal</option>
+                  {state.categories
+                    .filter((p) => !p.parent && p.id !== "income")
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <p className="modal-description">
+                Ex.: “Delivery” dentro de Alimentação. Nos gráficos, a
+                subcategoria soma no grupo e pode ser vista em detalhe.
+              </p>
               <label>
                 Cor
                 <input type="color" name="color" defaultValue="#22d3c5" />
@@ -4943,6 +5329,7 @@ export default function FinanceApp({
                 </label>
                 {payerField(editing.paidBy ?? null)}
               </div>
+              {extrasField(editing)}
               <p className="muted edit-account">Conta: {editing.account}</p>
               <div className="edit-extras">
                 {(editing.kind ?? "expense") === "expense" ||

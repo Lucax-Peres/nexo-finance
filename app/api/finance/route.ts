@@ -30,6 +30,8 @@ import { withPayer } from "@/lib/couple";
 import { readSnapshot } from "@/lib/snapshots";
 import { receiptInHousehold } from "@/lib/receipts";
 import { moveToSchedule } from "@/lib/planned";
+import { parentProblem } from "@/lib/categories";
+import { savedFiltersSchema } from "@/lib/transaction-filters";
 export const dynamic = "force-dynamic";
 async function authorize(req: Request) {
   const session = await auth.api.getSession({ headers: req.headers });
@@ -178,6 +180,9 @@ const mutation = z.discriminatedUnion("action", [
           .optional(),
         // Omitted keeps the receipt photo; null detaches it.
         receiptId: z.string().max(100).nullable().optional(),
+        // Omitted keeps them; an empty list or null clears them.
+        tags: transactionSchema.shape.tags.unwrap().nullable().optional(),
+        note: z.string().trim().max(500).nullable().optional(),
       }),
   }),
   z.object({ action: z.literal("delete"), id: z.string().max(100) }),
@@ -198,6 +203,13 @@ const mutation = z.discriminatedUnion("action", [
     amount: z.number().int().min(0).max(100000000000),
   }),
   z.object({ action: z.literal("category"), category: categorySchema }),
+  // Puts a category inside another one, or back at the top level (null).
+  z.object({
+    action: z.literal("categoryParent"),
+    id: z.string().max(80),
+    parent: z.string().max(80).nullable(),
+  }),
+  z.object({ action: z.literal("savedFilters"), filters: savedFiltersSchema }),
   z.object({
     action: z.literal("rule"),
     rule: z.object({
@@ -509,6 +521,20 @@ export async function POST(req: Request) {
           { personalSchedule: body.schedule },
           connection,
         );
+      } else if (body.action === "savedFilters") {
+        await savePreferences(
+          member,
+          { savedFilters: body.filters },
+          connection,
+        );
+      } else if (body.action === "categoryParent") {
+        const category = state.categories.find((c) => c.id === body.id);
+        if (!category) return json({ error: "Categoria inválida." }, 400);
+        const problem = parentProblem(body.id, body.parent, state.categories);
+        if (problem) return json({ error: problem }, 400);
+        if (body.parent) category.parent = body.parent;
+        else delete category.parent;
+        await saveSettings(member, state, connection);
       } else if (body.action === "personalBudget") {
         await savePreferences(
           member,
@@ -637,11 +663,15 @@ export async function POST(req: Request) {
           !(await receiptInHousehold(member, changes.receiptId))
         )
           return json({ error: "Comprovante não encontrado." }, 400);
-        const { kind, paidBy, receiptId, ...rest } = changes,
+        const { kind, paidBy, receiptId, tags, note, ...rest } = changes,
           merged = { ...tx, ...rest, ...(kind ? { kind } : {}) };
         if (!kind) delete merged.kind;
         if (receiptId) merged.receiptId = receiptId;
         else if (receiptId === null) delete merged.receiptId;
+        if (tags?.length) merged.tags = [...new Set(tags)];
+        else if (tags !== undefined) delete merged.tags;
+        if (note) merged.note = note;
+        else if (note !== undefined) delete merged.note;
         const updated = withPayer(
           merged,
           paidBy === undefined ? tx.paidBy : paidBy,
@@ -668,6 +698,12 @@ export async function POST(req: Request) {
             )
           )
             return json({ error: "Categoria já existe." }, 400);
+          const problem = parentProblem(
+            body.category.id,
+            body.category.parent ?? null,
+            state.categories,
+          );
+          if (problem) return json({ error: problem }, 400);
           state.categories.push(body.category);
         } else {
           const category =

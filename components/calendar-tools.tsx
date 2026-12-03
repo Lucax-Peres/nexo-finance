@@ -1,5 +1,7 @@
 "use client";
 import {
+  useEffect,
+  type CSSProperties,
   Fragment,
   useRef,
   useState,
@@ -161,7 +163,20 @@ export default function CalendarTools({
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [scheduleKind, setScheduleKind] = useState<"payment" | "inflow">("payment"),
-    [showLaunched, setShowLaunched] = useState(true);
+    [showLaunched, setShowLaunched] = useState(true),
+    // "Mapa de gastos": days tinted by how much went out (a per-device choice).
+    [heatOn, setHeatOn] = useState(true);
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("nexo-cal-heat") === "0") setHeatOn(false);
+    } catch {}
+  }, []);
+  const toggleHeat = (on: boolean) => {
+    setHeatOn(on);
+    try {
+      localStorage.setItem("nexo-cal-heat", on ? "1" : "0");
+    } catch {}
+  };
   const personalSchedule = state.personalSchedule ?? emptyPersonalSchedule(),
     launched = showLaunched ? launchedOfMonth(state, month) : [],
     warranties = warrantiesOfMonth(state, month),
@@ -171,6 +186,21 @@ export default function CalendarTools({
     netOf = (rows: Transaction[]) => rows.reduce((sum, t) => sum + t.amount, 0),
     signedNet = (value: number) =>
       value > 0 ? `+${money(value)}` : money(-value);
+  // What went out each day (already happened), for the heat map.
+  const spentByDay = new Map<string, number>();
+  for (const t of state.transactions)
+    if (
+      t.date.startsWith(month) &&
+      t.date <= today &&
+      isEconomic(t) &&
+      t.amount < 0
+    )
+      spentByDay.set(t.date, (spentByDay.get(t.date) ?? 0) - t.amount);
+  const heatMax = Math.max(0, ...spentByDay.values()),
+    // Square root: one big day (the rent) does not wash out all the others.
+    heatOf = (date: string) =>
+      heatMax ? Math.sqrt((spentByDay.get(date) ?? 0) / heatMax) : 0,
+    topDay = [...spentByDay].sort((a, b) => b[1] - a[1])[0];
   // Keep the selection inside the month being shown.
   const selected = picked?.startsWith(month)
     ? picked
@@ -679,6 +709,25 @@ export default function CalendarTools({
             </small>
           )}
         </label>
+        <label className="calendar-toggle">
+          <input
+            type="checkbox"
+            role="switch"
+            checked={heatOn}
+            onChange={(e) => toggleHeat(e.target.checked)}
+          />
+          <span className="cal-switch" aria-hidden="true" />
+          Mapa de gastos
+          {heatOn && heatMax > 0 && (
+            <span className="heat-scale" aria-hidden="true">
+              <small>menos</small>
+              {[0.15, 0.4, 0.7, 1].map((v) => (
+                <i key={v} style={{ "--heat": v } as CSSProperties} />
+              ))}
+              <small>mais</small>
+            </span>
+          )}
+        </label>
         <p className="calendar-legend">
           <span className="payment">Agendado</span>
           <span className="bill">Conta recorrente</span>
@@ -688,6 +737,47 @@ export default function CalendarTools({
           <span className="warranty">Garantia</span>
         </p>
       </div>
+      {heatOn && heatMax > 0 && (
+        <section className="panel cal-heat" aria-labelledby="cal-heat-title">
+          <header>
+            <h2 id="cal-heat-title">Mapa de gastos</h2>
+            {topDay && (
+              <span>
+                Dia que mais saiu: <b>{topDay[0].slice(8)}/{topDay[0].slice(5, 7)}</b> ·{" "}
+                {money(topDay[1])}
+              </span>
+            )}
+          </header>
+          <div className="cal-heat-grid">
+            {weekdays.map((d, i) => (
+              <span key={`w-${i}`} className="cal-heat-weekday" aria-hidden="true">
+                {d.slice(0, 1)}
+              </span>
+            ))}
+            {Array.from({ length: offset }, (_, i) => (
+              <span key={`b-${i}`} aria-hidden="true" />
+            ))}
+            {days.map((date) => (
+              <button
+                key={date}
+                type="button"
+                className={[
+                  "cal-heat-day",
+                  date === today && "today",
+                  date > today && "future",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                style={{ "--heat": heatOf(date) } as CSSProperties}
+                aria-label={`${longDate(date)}: ${spentByDay.get(date) ? `saiu ${money(spentByDay.get(date)!)}` : "nada saiu"}`}
+                onClick={() => pickDay(date, true)}
+              >
+                {Number(date.slice(8))}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       <section className="panel calendar-weeks" aria-label="Semanas do mês">
         {weeks.map((week) => {
           const items = entries.filter((e) => week.includes(e.date)),
@@ -842,13 +932,19 @@ export default function CalendarTools({
                       date === today && "today",
                       date < today && "past",
                       (weekday === 0 || weekday === 6) && "weekend",
+                      heatOn && heatOf(date) > 0 && "heat",
                     ]
                       .filter(Boolean)
                       .join(" ")}
+                    style={
+                      heatOn && heatOf(date) > 0
+                        ? ({ "--heat": heatOf(date) } as CSSProperties)
+                        : undefined
+                    }
                     aria-pressed={date === selected}
                     aria-label={`${longDate(date)}${itemsLabel(
                       items.length + dayRows.length + dayWarranty.length,
-                    )}`}
+                    )}${heatOn && spentByDay.get(date) ? `, saiu ${money(spentByDay.get(date)!)}` : ""}`}
                     onClick={() => setPicked(date)}
                   >
                     <span className="calendar-number">

@@ -1,0 +1,308 @@
+"use client";
+import { useState } from "react";
+import { ArrowRight, Hash, TrendingDown, TrendingUp } from "lucide-react";
+import type { Category, Transaction } from "@/lib/domain";
+import { brl } from "@/lib/money";
+import { categoryVsAverage, tagTotals, yearPortrait } from "@/lib/reports";
+
+const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const monthName = (month: string) => monthNames[Number(month.slice(5, 7)) - 1] ?? month;
+const shortDate = (date: string) =>
+  `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(2, 4)}`;
+
+/**
+ * Each category group this month next to its usual (average of the three
+ * months before). Tapping a row opens its entries.
+ */
+export function CategoryAverage({
+  rows,
+  categories,
+  month,
+  today,
+  limit,
+  onPick,
+  onMore,
+}: {
+  rows: Transaction[];
+  categories: Category[];
+  month: string;
+  today: string;
+  limit?: number;
+  onPick: (category: string) => void;
+  onMore?: () => void;
+}) {
+  const all = categoryVsAverage(rows, categories, month, today),
+    items = limit ? all.slice(0, limit) : all,
+    scale = Math.max(1, ...items.map((c) => Math.max(c.current, c.average))),
+    current = month === today.slice(0, 7);
+  return (
+    <section className="panel compare-panel" aria-labelledby="compare-title">
+      <div className="panel-heading">
+        <div>
+          <h2 id="compare-title">Comparado com o normal</h2>
+          <p>
+            {all[0]?.months
+              ? `${current && all[0].upTo ? `Até o dia ${all[0].upTo}, ao lado da média ${all[0].months === 1 ? "do mês anterior" : `dos ${all[0].months} meses anteriores`} no mesmo período` : `O mês ao lado da média ${all[0].months === 1 ? "do mês anterior" : `dos ${all[0].months} meses anteriores`}`}`
+              : "A média aparece quando houver meses anteriores com lançamentos"}
+          </p>
+        </div>
+        <span className="compare-key" aria-hidden="true">
+          <span><i className="now" />Mês</span>
+          <span><i className="avg" />Média</span>
+        </span>
+      </div>
+      {items.length ? (
+        <ul className="compare-list">
+          {items.map((c) => (
+            <li key={c.id}>
+              <button
+                type="button"
+                onClick={() => onPick(c.id)}
+                aria-label={`${c.name}: ${brl(c.current)} no mês${c.change === null ? (c.months ? ", nada no mesmo período dos meses anteriores" : "") : `, ${Math.abs(c.change)}% ${c.change >= 0 ? "acima" : "abaixo"} da média de ${brl(c.average)}`}. Ver lançamentos`}
+              >
+                <span className="compare-name">
+                  <i style={{ background: c.color }} />
+                  {c.name}
+                </span>
+                <span className="compare-value">{brl(c.current)}</span>
+                <span className="compare-bars" aria-hidden="true">
+                  <i
+                    className="now"
+                    style={{
+                      width: `${(c.current / scale) * 100}%`,
+                      background: c.color,
+                    }}
+                  />
+                  {c.average > 0 && (
+                    <i
+                      className="avg"
+                      style={{ left: `${(c.average / scale) * 100}%` }}
+                    />
+                  )}
+                </span>
+                <span
+                  className={
+                    c.change === null
+                      ? "compare-change"
+                      : c.change > 10
+                        ? "compare-change up"
+                        : c.change < -10
+                          ? "compare-change down"
+                          : "compare-change even"
+                  }
+                >
+                  <span className="compare-delta">
+                    {c.change === null ? (
+                      c.months ? "nada antes" : "sem média"
+                    ) : Math.abs(c.change) <= 10 ? (
+                      "no normal"
+                    ) : (
+                      <>
+                        {c.change > 0 ? (
+                          <TrendingUp size={13} aria-hidden="true" />
+                        ) : (
+                          <TrendingDown size={13} aria-hidden="true" />
+                        )}
+                        {Math.abs(c.change)}% {c.change > 0 ? "acima" : "abaixo"}
+                      </>
+                    )}
+                  </span>
+                  {c.average > 0 && <small>média {brl(c.average)}</small>}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">Sem despesas para comparar ainda.</p>
+      )}
+      {onMore && all.length > items.length && (
+        <button type="button" className="panel-link" onClick={onMore}>
+          Ver todas as categorias <ArrowRight size={14} />
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** The year in twelve pairs of bars, with the best and the worst month. */
+export function YearPortrait({
+  rows,
+  year,
+  today,
+  onPickMonth,
+}: {
+  rows: Transaction[];
+  year: number;
+  today: string;
+  onPickMonth: (month: string) => void;
+}) {
+  const y = yearPortrait(rows, year, today),
+    scale = Math.max(1, ...y.months.map((m) => Math.max(m.income, m.expenses)));
+  return (
+    <section className="panel year-panel" aria-labelledby="year-title">
+      <div className="panel-heading">
+        <div>
+          <h2 id="year-title">Retrato de {year}</h2>
+          <p>O que entrou e saiu em cada mês. Toque num mês para abri-lo.</p>
+        </div>
+        <span className="compare-key" aria-hidden="true">
+          <span><i className="in" />Entradas</span>
+          <span><i className="out" />Saídas</span>
+        </span>
+      </div>
+      <div className="year-stats">
+        <div>
+          <span>Entrou</span>
+          <strong className="pos">{brl(y.income)}</strong>
+        </div>
+        <div>
+          <span>Saiu</span>
+          <strong className="neg">{brl(y.expenses)}</strong>
+        </div>
+        <div>
+          <span>Sobrou</span>
+          <strong className={y.balance >= 0 ? "pos" : "neg"}>{brl(y.balance)}</strong>
+          <small>{brl(y.averageLeft)} por mês, em média</small>
+        </div>
+      </div>
+      <ul className="year-chart">
+        {y.months.map((m) => (
+          <li key={m.month}>
+          <button
+            type="button"
+            className={[
+              "year-month",
+              m.empty && "empty",
+              y.best?.month === m.month && "best",
+              y.worst?.month === m.month && "worst",
+              m.month === today.slice(0, 7) && "current",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            disabled={m.empty}
+            onClick={() => onPickMonth(m.month)}
+            aria-label={
+              m.empty
+                ? `${monthName(m.month)}: sem lançamentos`
+                : `${monthName(m.month)}: entrou ${brl(m.income)}, saiu ${brl(m.expenses)}, ${m.balance >= 0 ? "sobrou" : "faltou"} ${brl(Math.abs(m.balance))}`
+            }
+          >
+            <span className="year-bars" aria-hidden="true">
+              <i className="in" style={{ height: `${(m.income / scale) * 100}%` }} />
+              <i className="out" style={{ height: `${(m.expenses / scale) * 100}%` }} />
+            </span>
+            <span className="year-label">
+              {monthName(m.month)}
+              {m.month === today.slice(0, 7) && <em> até hoje</em>}
+            </span>
+            {!m.empty && (
+              <small className={m.balance >= 0 ? "pos" : "neg"}>
+                {m.balance >= 0 ? "+" : ""}
+                {brl(m.balance)}
+              </small>
+            )}
+          </button>
+          </li>
+        ))}
+      </ul>
+      {(y.best || y.worst) && (
+        <p className="year-notes">
+          {y.best && (
+            <span>
+              <b className="pos">Melhor mês:</b> {monthName(y.best.month)}, sobraram{" "}
+              {brl(y.best.balance)}
+            </span>
+          )}
+          {y.worst && (
+            <span>
+              <b className="neg">Mês mais pesado:</b> {monthName(y.worst.month)},{" "}
+              {y.worst.balance >= 0 ? "sobraram só" : "faltaram"}{" "}
+              {brl(Math.abs(y.worst.balance))}
+            </span>
+          )}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** Totals per tag across all months; a tag opens its entries. */
+export function TagReport({
+  rows,
+  categories,
+  today,
+  onOpen,
+}: {
+  rows: Transaction[];
+  categories: Category[];
+  today: string;
+  onOpen: (t: Transaction) => void;
+}) {
+  const tags = tagTotals(rows, today),
+    [open, setOpen] = useState<string | null>(null),
+    names = new Map(categories.map((c) => [c.id, c.name]));
+  return (
+    <section className="panel tag-panel" aria-labelledby="tags-title">
+      <div className="panel-heading">
+        <div>
+          <h2 id="tags-title">Etiquetas</h2>
+          <p>Quanto custou cada viagem, obra ou projeto, somando todos os meses</p>
+        </div>
+        <Hash size={18} aria-hidden="true" />
+      </div>
+      {tags.length ? (
+        <ul className="tag-list">
+          {tags.map((t) => (
+            <li key={t.tag} className={open === t.tag ? "open" : undefined}>
+              <button
+                type="button"
+                className="tag-row"
+                aria-expanded={open === t.tag}
+                onClick={() => setOpen(open === t.tag ? null : t.tag)}
+              >
+                <span className="tag-chip">#{t.tag}</span>
+                <span className="tag-meta">
+                  {t.rows.length} {t.rows.length === 1 ? "lançamento" : "lançamentos"} ·{" "}
+                  {t.first === t.last
+                    ? shortDate(t.first)
+                    : `${shortDate(t.first)} a ${shortDate(t.last)}`}
+                </span>
+                <strong>{brl(t.spent)}</strong>
+                {t.received > 0 && <small className="pos">+{brl(t.received)}</small>}
+              </button>
+              {open === t.tag && (
+                <ul className="tag-rows">
+                  {t.rows.map((r) => (
+                    <li key={r.id}>
+                      <button type="button" onClick={() => onOpen(r)}>
+                        <span>
+                          <strong>{r.description}</strong>
+                          <small>
+                            {shortDate(r.date)} · {names.get(r.category) ?? "Outros"}
+                          </small>
+                        </span>
+                        <b className={r.amount > 0 ? "pos" : undefined}>
+                          {r.amount > 0 ? "+" : ""}
+                          {brl(r.amount)}
+                        </b>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="tag-empty">
+          <p>
+            Ainda não há etiquetas. Ao lançar ou editar, abra <b>Etiquetas e
+            observação</b> e escreva, por exemplo, <b>viagem-floripa</b>. Os
+            lançamentos de vários meses e categorias se somam aqui.
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}

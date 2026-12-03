@@ -1346,3 +1346,121 @@ test("API: lançamentos com data futura vão para A pagar e A receber, respeitan
     data: { action: "personalSchedule", schedule: { payments: [], inflows: [] } },
   });
 });
+test("API: etiquetas, observação, subcategorias e filtros salvos (só de quem salvou)", async () => {
+  const client = (ip: string) =>
+    requestFactory.newContext({
+      baseURL: origin,
+      extraHTTPHeaders: { Origin: origin, "x-forwarded-for": ip },
+    });
+  const a = await client("203.0.113.85"),
+    b = await client("203.0.113.86");
+  for (const [c, email] of [
+    [a, "test-a@example.test"],
+    [b, "test-b@example.test"],
+  ] as const)
+    expect(
+      (
+        await c.post("/api/auth/sign-in/email", {
+          data: { email, password: "TestOnly-Long-Password-2026" },
+        })
+      ).status(),
+    ).toBe(200);
+  type Tx = { id: string; externalId?: string; tags?: string[]; note?: string; description: string };
+  type Snapshot = {
+    transactions: Tx[];
+    categories: { id: string; name: string; parent?: string }[];
+    savedFilters?: { name: string }[];
+  };
+  const read = async (c: typeof a) => (await (await c.get("/api/finance")).json()) as Snapshot;
+  const post = (c: typeof a, data: Record<string, unknown>) => c.post("/api/finance", { data });
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" });
+  expect(
+    (
+      await post(a, {
+        action: "transactions",
+        transactions: [
+          {
+            id: "tags-1",
+            date: today,
+            description: "Pousada Floripa",
+            amount: -80000,
+            category: "leisure",
+            owner: "shared",
+            account: "Conta principal",
+            externalId: "tags-test:1",
+            tags: ["viagem-floripa"],
+            note: "2 diárias",
+          },
+        ],
+      })
+    ).status(),
+  ).toBe(200);
+  const find = (s: Snapshot) => s.transactions.find((t) => t.externalId === "tags-test:1")!;
+  const saved = find(await read(a));
+  expect(saved.tags).toEqual(["viagem-floripa"]);
+  expect(saved.note).toBe("2 diárias");
+  // Shared entry: the partner sees the tags too.
+  expect(find(await read(b)).tags).toEqual(["viagem-floripa"]);
+  const base = {
+    description: saved.description,
+    amount: -80000,
+    date: today,
+    category: "leisure",
+    owner: "shared",
+  };
+  let res = await post(a, {
+    action: "edit",
+    id: saved.id,
+    changes: { ...base, tags: ["viagem-floripa", "praia"], note: null },
+  });
+  expect(res.status(), await res.text()).toBe(200);
+  let now = find(await read(a));
+  expect(now.tags).toEqual(["viagem-floripa", "praia"]);
+  expect(now.note).toBeUndefined();
+  // An edit that does not send them (attaching a receipt) keeps them.
+  expect((await post(a, { action: "edit", id: saved.id, changes: base })).status()).toBe(200);
+  expect(find(await read(a)).tags).toEqual(["viagem-floripa", "praia"]);
+  expect(
+    (await post(a, { action: "edit", id: saved.id, changes: { ...base, tags: ["com espaço"] } })).status(),
+  ).toBe(400);
+  expect((await post(a, { action: "edit", id: saved.id, changes: { ...base, tags: [] } })).status()).toBe(200);
+  now = find(await read(a));
+  expect(now.tags).toBeUndefined();
+
+  // Subcategories: one level, seen by the whole household.
+  const deliveryId = `delivery-${Date.now()}`;
+  res = await post(a, {
+    action: "category",
+    category: { id: deliveryId, name: `Delivery ${Date.now()}`, color: "#ff8800", parent: "food" },
+  });
+  expect(res.status(), await res.text()).toBe(200);
+  expect((await read(b)).categories.find((c) => c.id === deliveryId)?.parent).toBe("food");
+  expect((await post(a, { action: "categoryParent", id: "home", parent: deliveryId })).status()).toBe(400);
+  expect((await post(a, { action: "categoryParent", id: "food", parent: "home" })).status()).toBe(400);
+  expect((await post(a, { action: "categoryParent", id: "nope", parent: null })).status()).toBe(400);
+  expect((await post(a, { action: "categoryParent", id: deliveryId, parent: null })).status()).toBe(200);
+  expect((await read(a)).categories.find((c) => c.id === deliveryId)?.parent).toBeUndefined();
+  expect((await post(a, { action: "categoryParent", id: deliveryId, parent: "food" })).status()).toBe(200);
+
+  // Saved filters are private to whoever saved them.
+  res = await post(a, {
+    action: "savedFilters",
+    filters: [
+      {
+        id: "f1",
+        name: "Viagem secreta",
+        filters: { query: "#viagem", category: "all", type: "expense", account: "all", min: "", max: "", from: "", to: "" },
+      },
+    ],
+  });
+  expect(res.status(), await res.text()).toBe(200);
+  expect((await read(a)).savedFilters?.map((f) => f.name)).toEqual(["Viagem secreta"]);
+  const partner = await read(b);
+  expect(partner.savedFilters ?? []).toEqual([]);
+  expect(JSON.stringify(partner)).not.toContain("Viagem secreta");
+
+  // Clean up for the other tests.
+  await post(a, { action: "delete", id: saved.id });
+  await post(a, { action: "categoryParent", id: deliveryId, parent: null });
+  await post(a, { action: "savedFilters", filters: [] });
+});

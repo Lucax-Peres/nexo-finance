@@ -1,0 +1,224 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  emptyState,
+  parseTags,
+  transactionSchema,
+  type Category,
+  type State,
+  type Transaction,
+} from "../lib/domain";
+import { emptyPlanning } from "../lib/planning";
+import {
+  categoryLabel,
+  groupOf,
+  inCategory,
+  orderedCategories,
+  parentProblem,
+} from "../lib/categories";
+import {
+  categoryVsAverage,
+  monthTimeline,
+  tagTotals,
+  yearPortrait,
+} from "../lib/reports";
+import { monthEndForecast } from "../lib/month-end";
+import { emptyFilters, filterEntries } from "../lib/transaction-filters";
+
+const today = "2026-12-10";
+let n = 0;
+const tx = (
+  t: Partial<Transaction> & Pick<Transaction, "date" | "amount">,
+): Transaction => ({
+  id: `t${++n}`,
+  description: "Lançamento",
+  category: "food",
+  owner: "shared",
+  account: "Conta principal",
+  ...t,
+});
+const base = (): State => {
+  const s = emptyState();
+  s.planning = emptyPlanning();
+  return s;
+};
+const withDelivery = (): Category[] => [
+  ...emptyState().categories,
+  { id: "delivery", name: "Delivery", color: "#ff8800", parent: "food" },
+];
+
+test("etiquetas: vírgula ou # separam; minúsculas, sem acento perdido, sem repetir", () => {
+  assert.deepEqual(parseTags("#Viagem Floripa, reforma ,  #reforma"), [
+    "viagem-floripa",
+    "reforma",
+  ]);
+  assert.deepEqual(parseTags("  "), []);
+  assert.deepEqual(parseTags("Presente São João!"), ["presente-são-joão"]);
+  assert.equal(parseTags("a,b,c,d,e,f,g,h,i,j").length, 8);
+  // What parseTags gives always passes the schema.
+  assert.ok(
+    transactionSchema.safeParse(
+      tx({ date: today, amount: -100, tags: parseTags("#Viagem, obra 2026") }),
+    ).success,
+  );
+});
+
+test("subcategorias: somam no grupo, aparecem logo depois dele e só um nível", () => {
+  const cats = withDelivery();
+  assert.equal(groupOf("delivery", cats), "food");
+  assert.equal(groupOf("food", cats), "food");
+  assert.equal(inCategory("delivery", "food", cats), true);
+  assert.equal(inCategory("food", "delivery", cats), false);
+  const order = orderedCategories(cats).map((c) => c.id);
+  assert.equal(order[order.indexOf("food") + 1], "delivery");
+  assert.equal(
+    categoryLabel(cats.find((c) => c.id === "delivery")!, cats),
+    "Alimentação › Delivery",
+  );
+  assert.equal(parentProblem("home", "food", cats), null);
+  assert.match(parentProblem("home", "delivery", cats)!, /subcategoria/);
+  assert.match(parentProblem("food", "home", cats)!, /já tem subcategorias/);
+  assert.ok(parentProblem("food", "food", cats));
+  assert.equal(parentProblem("delivery", null, cats), null);
+  // A group whose parent was removed counts as a top-level one.
+  assert.equal(
+    groupOf("x", [{ id: "x", name: "X", color: "#000000", parent: "gone" }]),
+    "x",
+  );
+});
+
+test("filtro: categoria traz as subcategorias e #etiqueta busca só nas etiquetas", () => {
+  const cats = withDelivery();
+  const rows = [
+    tx({ date: today, amount: -100, category: "delivery", description: "iFood" }),
+    tx({ date: today, amount: -200, category: "food", description: "Mercado", tags: ["viagem-floripa"] }),
+    tx({ date: today, amount: -300, category: "home", description: "Viagem de Uber", note: "reembolso" }),
+  ];
+  const ids = (f: Partial<typeof emptyFilters>) =>
+    filterEntries(rows, { ...emptyFilters, ...f }, cats).map((t) => t.description);
+  assert.deepEqual(ids({ category: "food" }), ["iFood", "Mercado"]);
+  assert.deepEqual(ids({ category: "delivery" }), ["iFood"]);
+  assert.deepEqual(ids({ query: "#viagem" }), ["Mercado"]);
+  assert.deepEqual(ids({ query: "viagem" }), ["Mercado", "Viagem de Uber"]);
+  assert.deepEqual(ids({ query: "reembolso" }), ["Viagem de Uber"]);
+});
+
+test("linha do mês: termina na previsão e marca o dia mais apertado", () => {
+  const s = base();
+  s.planning!.payments = [
+    { id: "p1", name: "Aluguel", amount: 200000, date: "2026-12-15", paid: false },
+  ];
+  s.planning!.inflows = [
+    { id: "i1", name: "Salário", amount: 500000, date: "2026-12-20", repeat: "once", received: [] },
+  ];
+  s.transactions = [
+    tx({ date: "2026-12-02", amount: -30000 }),
+    tx({ date: "2026-12-05", amount: 10000, category: "income" }),
+  ];
+  const line = monthTimeline(s, s.transactions, "2026-12", today);
+  const forecast = monthEndForecast(s, s.transactions, "2026-12", today);
+  assert.equal(line.points.length, 31);
+  assert.equal(line.points[0].value, 0);
+  assert.equal(line.points[1].value, -30000);
+  assert.equal(line.points[4].value, -20000);
+  assert.equal(line.points[9].forecast, false);
+  assert.equal(line.points[10].forecast, true);
+  assert.equal(line.points[30].value, forecast.projected);
+  // Rent on the 15th before the salary on the 20th: the tightest day.
+  assert.equal(line.low.date, "2026-12-19");
+  assert.ok(line.low.value < -200000);
+});
+
+test("linha do mês: mês passado só com o que aconteceu", () => {
+  const s = base();
+  s.transactions = [
+    tx({ date: "2026-11-03", amount: -5000 }),
+    tx({ date: "2026-11-28", amount: 9000, category: "income" }),
+  ];
+  const line = monthTimeline(s, s.transactions, "2026-11", today);
+  assert.equal(line.points.length, 30);
+  assert.ok(line.points.every((p) => !p.forecast));
+  assert.equal(line.points[29].value, 4000);
+  assert.equal(line.low.date, "2026-11-03");
+});
+
+test("comparado com o normal: média dos meses anteriores com lançamentos, subcategoria no grupo", () => {
+  const cats = withDelivery();
+  const rows = [
+    tx({ date: "2026-09-10", amount: -10000 }),
+    tx({ date: "2026-10-10", amount: -20000 }),
+    tx({ date: "2026-11-10", amount: -30000, category: "delivery" }),
+    tx({ date: "2026-12-05", amount: -40000 }),
+    // Not happened yet: does not count this month.
+    tx({ date: "2026-12-20", amount: -99999 }),
+    tx({ date: "2026-12-06", amount: -5000, category: "home" }),
+  ];
+  const result = categoryVsAverage(rows, cats, "2026-12", today);
+  const food = result.find((c) => c.id === "food")!;
+  assert.equal(food.current, 40000);
+  assert.equal(food.average, 20000);
+  assert.equal(food.change, 100);
+  assert.equal(food.months, 3);
+  assert.equal(food.upTo, 10);
+  // While the month runs, the months before count only up to the same day.
+  const sameDay = categoryVsAverage(
+    [tx({ date: "2026-11-25", amount: -50000, category: "home" }), tx({ date: "2026-12-02", amount: -100, category: "home" })],
+    cats,
+    "2026-12",
+    today,
+  );
+  assert.equal(sameDay[0].average, 0);
+  assert.equal(result.some((c) => c.id === "delivery"), false);
+  const home = result.find((c) => c.id === "home")!;
+  assert.equal(home.average, 0);
+  assert.equal(home.change, null);
+  // Months before anything was recorded do not lower the average.
+  const fresh = categoryVsAverage(
+    [tx({ date: "2026-11-10", amount: -30000 }), tx({ date: "2026-12-05", amount: -30000 })],
+    cats,
+    "2026-12",
+    today,
+  );
+  assert.equal(fresh[0].average, 30000);
+  assert.equal(fresh[0].months, 1);
+});
+
+test("retrato do ano: melhor e pior mês, só meses com lançamentos", () => {
+  const rows = [
+    tx({ date: "2026-03-01", amount: 500000, category: "income" }),
+    tx({ date: "2026-03-05", amount: -100000 }),
+    tx({ date: "2026-04-01", amount: 500000, category: "income" }),
+    tx({ date: "2026-04-05", amount: -600000 }),
+    tx({ date: "2026-04-06", amount: -50000, kind: "transfer" }),
+  ];
+  const y = yearPortrait(rows, 2026, today);
+  assert.equal(y.months.length, 12);
+  assert.equal(y.best?.month, "2026-03");
+  assert.equal(y.worst?.month, "2026-04");
+  assert.equal(y.income, 1000000);
+  assert.equal(y.expenses, 700000);
+  assert.equal(y.averageLeft, 150000);
+  assert.equal(y.months[0].empty, true);
+  assert.equal(yearPortrait([rows[0]], 2026, today).worst, null);
+  // The running month is shown but never ranked.
+  const running = yearPortrait([...rows, tx({ date: "2026-12-01", amount: -900000 })], 2026, today);
+  assert.equal(running.worst?.month, "2026-04");
+  assert.equal(running.months[11].expenses, 900000);
+});
+
+test("etiquetas: total de todos os meses, do mais caro para o mais barato", () => {
+  const rows = [
+    tx({ date: "2026-10-01", amount: -100000, tags: ["viagem"] }),
+    tx({ date: "2026-11-01", amount: -50000, tags: ["viagem", "praia"] }),
+    tx({ date: "2026-11-02", amount: 20000, tags: ["viagem"], category: "income" }),
+    tx({ date: "2026-12-30", amount: -70000, tags: ["viagem"] }),
+    tx({ date: "2026-11-03", amount: -9000 }),
+  ];
+  const tags = tagTotals(rows, today);
+  assert.deepEqual(tags.map((t) => t.tag), ["viagem", "praia"]);
+  assert.equal(tags[0].spent, 150000);
+  assert.equal(tags[0].received, 20000);
+  assert.equal(tags[0].rows.length, 4);
+  assert.equal(tags[0].first, "2026-10-01");
+  assert.equal(tags[0].last, "2026-12-30");
+});
