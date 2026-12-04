@@ -33,6 +33,7 @@ import { moveToSchedule } from "@/lib/planned";
 import { parentProblem } from "@/lib/categories";
 import { savedFiltersSchema } from "@/lib/transaction-filters";
 import { forecastAssumptionsSchema } from "@/lib/month-end";
+import { pixKeySchema } from "@/lib/pix";
 export const dynamic = "force-dynamic";
 async function authorize(req: Request) {
   const session = await auth.api.getSession({ headers: req.headers });
@@ -65,6 +66,11 @@ const mutation = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("deleteSettlement"),
     id: z.string().max(100),
+  }),
+  // The viewer's own Pix key for the settlement; null removes it.
+  z.object({
+    action: z.literal("pixKey"),
+    pix: pixKeySchema.omit({ slot: true }).nullable(),
   }),
   z.object({ action: z.literal("removeBill"), id: z.string().max(100) }),
   z.object({
@@ -300,6 +306,26 @@ export async function POST(req: Request) {
           return json({ error: "Acerto não encontrado." }, 404);
         state.settlements = state.settlements.filter((s) => s.id !== body.id);
         await saveSettings(member, state, connection);
+      } else if (body.action === "pixKey") {
+        // Each member saves only their own key; a guest is outside the settlement.
+        if (member.slot !== 1 && member.slot !== 2)
+          return json({ error: "Só os dois membros do casal cadastram chave Pix." }, 403);
+        const slot = member.slot as 1 | 2;
+        const keys = [
+          ...(state.pixKeys ?? []).filter((k) => k.slot !== slot),
+          ...(body.pix
+            ? [
+                {
+                  slot,
+                  key: body.pix.key,
+                  ...(body.pix.city ? { city: body.pix.city } : {}),
+                },
+              ]
+            : []),
+        ].sort((a, b) => a.slot - b.slot);
+        if (keys.length) state.pixKeys = keys;
+        else delete state.pixKeys;
+        await saveSettings(member, state, connection);
       } else if (body.action === "removeBill") {
         // Saving the planning keeps bills it does not list (another member's
         // entries may point to them), so removing one is its own action.
@@ -317,7 +343,7 @@ export async function POST(req: Request) {
             body.ids.includes(t.id) && t.owner === "shared" && t.amount < 0,
         );
         if (!targets.length)
-          return json({ error: "Nenhuma despesa compartilhada." }, 400);
+          return json({ error: "Nenhuma despesa da casa." }, 400);
         for (const tx of targets)
           await execute(
             "UPDATE finance_transaction SET payload=? WHERE id=? AND household_id=? AND owner_id IS NULL AND deleted_at=0",
@@ -337,10 +363,10 @@ export async function POST(req: Request) {
         const tx = state.transactions.find((t) => t.id === body.id);
         if (!tx) return json({ error: "Lançamento não encontrado." }, 404);
         if (body.action === "payer" && tx.owner !== "shared")
-          return json({ error: "Apenas despesas compartilhadas." }, 400);
+          return json({ error: "Apenas despesas da casa." }, 400);
         if (body.action === "splitShare" &&
           (tx.owner !== "shared" || tx.amount >= 0))
-          return json({ error: "Apenas despesas compartilhadas." }, 400);
+          return json({ error: "Apenas despesas da casa." }, 400);
         if (
           body.action === "matchInvoice" &&
           (!state.planning?.cards.some((c) => c.id === body.cardId) ||

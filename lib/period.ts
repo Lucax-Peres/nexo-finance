@@ -1,0 +1,46 @@
+import { addMonths } from "./planning";
+
+/** The month `by` months away from `month` ("2026-12", 1 → "2027-01"). */
+export const shiftMonth = (month: string, by: number) =>
+  addMonths(`${month}-01`, by).slice(0, 7);
+
+/**
+ * The months the period can show: every month from the oldest with data to
+ * the calendar's horizon (June of next year), without gaps, so stepping one
+ * month at a time never skips one. Grouped as the select shows them: the
+ * current month first, then the months ahead ("Planejar", nearest first) and
+ * the months before ("Anteriores", most recent first).
+ */
+export function periodMonths(
+  dataMonths: string[],
+  current: string,
+  selected: string,
+) {
+  const horizon = `${Number(current.slice(0, 4)) + 1}-06`;
+  const known = [...dataMonths, current, selected, horizon].sort();
+  const all: string[] = [];
+  for (
+    let m = known[0];
+    m <= known[known.length - 1];
+    m = shiftMonth(m, 1)
+  )
+    all.push(m);
+  return {
+    first: all[0],
+    last: all[all.length - 1],
+    ahead: all.filter((m) => m > current),
+    before: all.filter((m) => m < current).reverse(),
+  };
+}
+
+/** "Dezembro" in the current year, "Dezembro de 2025" in any other. */
+export function periodLabel(month: string, current: string) {
+  const name = new Date(`${month}-15T12:00:00Z`).toLocaleDateString("pt-BR", {
+    month: "long",
+    timeZone: "UTC",
+  });
+  const label = name.charAt(0).toUpperCase() + name.slice(1);
+  return month.slice(0, 4) === current.slice(0, 4)
+    ? label
+    : `${label} de ${month.slice(0, 4)}`;
+}

@@ -120,7 +120,7 @@ export default function SecurityTools({
         <h2>Backup com senha</h2>
         <p>
           Inclui seus lançamentos visíveis e as configurações da casa. Senhas de
-          acesso e dados pessoais do outro membro não entram no arquivo.
+          acesso e os lançamentos “Só meu” do outro membro não entram no arquivo.
         </p>
         <form className="tool-form" onSubmit={backup}>
           <label>

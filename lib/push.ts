@@ -29,7 +29,14 @@ export const subscriptionSchema = z.object({
   }),
 });
 export type PushSubscriptionInput = z.infer<typeof subscriptionSchema>;
-export type PushMessage = { title: string; body: string; tag: string; url: string };
+export type PushMessage = {
+  title: string;
+  body: string;
+  tag: string;
+  url: string;
+  /** Buttons where the system shows them; each one only opens its own app link. */
+  actions?: { action: string; title: string; url: string }[];
+};
 
 const MAX_DEVICES = 10;
 

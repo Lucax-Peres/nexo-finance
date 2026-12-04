@@ -94,6 +94,9 @@ export function coupleSettlement(state: State, month: string) {
       .filter((t) => t.paidBy)
       .reduce((sum, t) => sum - t.amount, 0) - assignedShares[0],
   );
+  // What each one transferred to the other to settle ("Acertou"), apart from what they paid.
+  const settledBy: [number, number] = [0, 0];
+  for (const s of settlements) settledBy[s.from - 1] += s.amount;
   return {
     month,
     rule,
@@ -104,6 +107,7 @@ export function coupleSettlement(state: State, month: string) {
     unassigned,
     settlements,
     settled: settlements.reduce((sum, s) => sum + s.amount, 0),
+    settledBy,
     memberOneOwes: assignedShares[0] - paid[0] - adjustment,
   };
 }
@@ -123,18 +127,30 @@ export function settlementHistory(state: State, month: string, count = 6) {
   ).filter((m) => m.total > 0 || m.settlements.length > 0);
 }
 
+/**
+ * The member's name as known: from the accounts in the private space, or as
+ * typed once in this browser in the local space. Empty when unknown.
+ */
+export function memberFullName(state: State, slot: Slot) {
+  const name = (
+    state.members
+      ? state.members.find((m) => m.slot === slot)?.name
+      : state.coupleNames?.[slot - 1]
+  )?.trim();
+  // Accounts provisioned without a real name are called "Você": that is no name.
+  return name && name.toLocaleLowerCase("pt-BR") !== "você" ? name : "";
+}
+
+/** The first name, or null when the member has none yet. */
+export function memberName(state: State, slot: Slot) {
+  return memberFullName(state, slot).split(/\s+/)[0] || null;
+}
+
 /** "Você" for the person using the app; the partner's first name otherwise. */
 export function memberLabel(state: State, slot: Slot) {
   const viewer = (state.viewerSlot ?? 1) as Slot;
   if (slot === viewer) return "Você";
-  const name = state.members
-    ?.find((m) => m.slot === slot)
-    ?.name.trim()
-    .split(/\s+/)[0];
-  // Accounts provisioned without a real name are called "Você": never show that for the partner.
-  return name && name.toLocaleLowerCase("pt-BR") !== "você"
-    ? name
-    : "Parceiro(a)";
+  return memberName(state, slot) ?? "Parceiro(a)";
 }
 
 /** Only shared spending carries a payer; anything else drops it. */
@@ -169,11 +185,17 @@ const monthTitle = (month: string) => {
  * paid, the settlement still due, the change from the month before, the
  * largest shared categories, the goal closest to its date and the next
  * planned purchase. `text` is the same summary, ready to send in a message.
+ * While the month runs, it is compared with the month before up to the same
+ * day (`comparedUpTo`), so the first days do not look like big savings.
  */
 export function coupleMonthSummary(state: State, month: string, today: string) {
   const current = coupleSettlement(state, month),
     previousMonth = addMonths(`${month}-01`, -1).slice(0, 7),
-    previous = coupleSettlement(state, previousMonth),
+    comparedUpTo = today.startsWith(month) ? Number(today.slice(8, 10)) : null,
+    previousRows = sharedExpenses(state, previousMonth).filter(
+      (t) => comparedUpTo === null || Number(t.date.slice(8, 10)) <= comparedUpTo,
+    ),
+    previousTotal = previousRows.reduce((sum, t) => sum - t.amount, 0),
     direction = settlementDirection(current.memberOneOwes);
   const byCategory = new Map<string, number>();
   for (const t of current.rows)
@@ -197,16 +219,19 @@ export function coupleMonthSummary(state: State, month: string, today: string) {
           ({ high: 0, medium: 1, low: 2 })[b.priority] ||
         (a.targetDate ?? "9999").localeCompare(b.targetDate ?? "9999"),
     )[0];
-  const name = (slot: Slot) => memberLabel(state, slot);
+  // The text is read by the other person too: real names, not "Você".
+  const name = (slot: Slot) => memberName(state, slot) ?? memberLabel(state, slot);
   const summary = {
     month,
     total: current.total,
     paid: current.paid,
     unassigned: current.unassigned,
     settled: current.settled,
+    settledBy: current.settledBy,
     direction,
-    previousTotal: previous.total,
-    change: current.total - previous.total,
+    previousTotal,
+    change: current.total - previousTotal,
+    comparedUpTo,
     categories,
     goal: goal
       ? {
@@ -227,20 +252,31 @@ export function coupleMonthSummary(state: State, month: string, today: string) {
       : null,
     closed: month < today.slice(0, 7),
   };
+  const previousName = monthTitle(previousMonth).split(" de ")[0].toLowerCase(),
+    period = comparedUpTo ? `, até o dia ${comparedUpTo}` : "";
   const lines = [
-    `Oika · Fechamento do casal · ${monthTitle(month)}`,
+    `Oika · Acerto do casal · ${monthTitle(month)}${comparedUpTo ? " (parcial)" : ""}`,
     `Despesas compartilhadas: ${brl(summary.total)}${
-      summary.previousTotal
-        ? ` (${summary.change >= 0 ? "+" : "−"}${brl(Math.abs(summary.change))} em relação ao mês anterior)`
+      summary.previousTotal && summary.change
+        ? ` (${brl(Math.abs(summary.change))} a ${summary.change > 0 ? "mais" : "menos"} que em ${previousName}${period})`
         : ""
     }`,
     `${name(1)} pagou ${brl(summary.paid[0])} · ${name(2)} pagou ${brl(summary.paid[1])}`,
     summary.unassigned
       ? `Sem pagador definido: ${brl(summary.unassigned)}`
       : "",
+    ...([1, 2] as Slot[]).map((slot) =>
+      summary.settledBy[slot - 1]
+        ? `${name(slot)} já acertou ${brl(summary.settledBy[slot - 1])}`
+        : "",
+    ),
     direction
-      ? `Acerto: ${name(direction.from)} → ${name(direction.to)}: ${brl(direction.amount)}`
-      : "Acerto: tudo certo, ninguém deve nada.",
+      ? `Acerto: ${name(direction.from)} deve ${brl(direction.amount)} para ${name(direction.to)}`
+      : summary.unassigned
+        ? "Acerto: falta indicar quem pagou."
+        : summary.total
+          ? "Acerto: tudo certo, ninguém deve nada."
+          : "",
     categories.length
       ? `Maiores gastos: ${categories.map((c) => `${c.name} ${brl(c.amount)}`).join(", ")}`
       : "",

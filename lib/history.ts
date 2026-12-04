@@ -20,6 +20,10 @@ export function settingsOf(state: State) {
     personalSchedule: _personalSchedule,
     savedFilters: _savedFilters,
     forecastAssumptions: _forecastAssumptions,
+    // Each member edits only their own key: undoing someone else's change
+    // must not bring an old key back, and a guest never sees them.
+    pixKeys: _pixKeys,
+    coupleNames: _coupleNames,
     ...settings
   } = state;
   return settings;
@@ -142,8 +146,8 @@ export async function listHistory(member: Membership) {
         data.type === "transactions"
           ? data.changes.length === 1
             ? (data.changes[0].after ?? data.changes[0].before)!.description
-            : `${data.changes.length} lançamentos ${data.changes[0].after?.owner === "shared" || data.changes[0].before?.owner === "shared" ? "compartilhados" : "pessoais"}`
-          : "Configurações compartilhadas",
+            : `${data.changes.length} lançamentos ${data.changes[0].after?.owner === "shared" || data.changes[0].before?.owner === "shared" ? "da casa" : "só meus"}`
+          : "Configurações da casa",
       type: data.type,
     };
   });

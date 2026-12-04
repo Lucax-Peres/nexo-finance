@@ -13,6 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { Button, cn } from "./ui/button";
+import Sheet from "./sheet";
 import type { State } from "@/lib/domain";
 import { emptyPlanning, type Planning, type Purchase } from "@/lib/planning";
 import { memberLabel, type Slot } from "@/lib/couple";
@@ -329,15 +330,16 @@ function Stat({
   detail: string;
   children?: ReactNode;
 }) {
+  // The value has the card's whole width: it shrinks or wraps, never cut.
   return (
     <article className="purchases-stat">
-      <span className="purchases-stat-icon">{icon}</span>
-      <div>
+      <header>
+        <span className="purchases-stat-icon">{icon}</span>
         <small>{label}</small>
-        <strong>{value}</strong>
-        <span>{detail}</span>
-        {children}
-      </div>
+      </header>
+      <strong>{value}</strong>
+      <span>{detail}</span>
+      {children}
     </article>
   );
 }
@@ -362,7 +364,8 @@ export default function PurchasesPage({
     [tab, setTab] = useState<"planned" | "goods">("planned"),
     [open, setOpen] = useState<{ id: string; panel: "save" | "buy" | "edit" | "warranty" } | null>(null),
     [error, setError] = useState(""),
-    [adding, setAdding] = useState(false);
+    [adding, setAdding] = useState(false),
+    [addError, setAddError] = useState("");
 
   const toggle = (id: string, panel: "save" | "buy" | "edit" | "warranty") =>
     setOpen((o) => (o?.id === id && o.panel === panel ? null : { id, panel }));
@@ -392,18 +395,20 @@ export default function PurchasesPage({
     const form = e.currentTarget;
     try {
       const fields = readFields(new FormData(form));
+      // The sheet closes once the plan is saved; it stays open to retry.
       if (
         await savePurchases(
           (list) => [
             ...list,
             { id: crypto.randomUUID(), saved: 0, createdAt: today, ...fields },
           ],
-          `“${fields.name}” entrou na lista de compras.`,
+          `“${fields.name}” entrou nos planos de compra.`,
         )
       )
-        form.reset();
+        setAdding(false);
+      else setAddError("Não foi possível salvar. Tente de novo.");
     } catch (failure) {
-      setError((failure as Error).message || "Revise os campos.");
+      setAddError((failure as Error).message || "Revise os campos.");
     }
   }
 
@@ -424,7 +429,7 @@ export default function PurchasesPage({
                 }
               : item,
           ),
-        "Compra atualizada.",
+        "Plano de compra atualizado.",
       );
     } catch (failure) {
       setError((failure as Error).message || "Revise os campos.");
@@ -471,24 +476,24 @@ export default function PurchasesPage({
       !window.confirm(
         fromGoods
           ? `Remover “${p.name}” dos bens da casa? Os lançamentos da compra continuam em Transações.`
-          : `Remover “${p.name}” da lista de compras?`,
+          : `Remover “${p.name}” dos planos de compra?`,
       )
     )
       return;
     void savePurchases(
       (list) => list.filter((item) => item.id !== p.id),
-      fromGoods ? "Item removido dos bens da casa." : "Compra removida da lista.",
+      fromGoods ? "Item removido dos bens da casa." : "Plano de compra removido.",
     );
   }
 
   return (
     <div className="purchases-page">
-      <section className="purchases-summary" aria-label="Resumo das compras">
+      <section className="purchases-summary" aria-label="Resumo dos planos de compra">
         <Stat
           icon={<ShoppingBag size={18} />}
           label="Planejado"
           value={money(summary.plannedTotal)}
-          detail={`${summary.plannedCount} ${summary.plannedCount === 1 ? "item na lista" : "itens na lista"}`}
+          detail={`${summary.plannedCount} ${summary.plannedCount === 1 ? "plano" : "planos"}`}
         />
         <Stat
           icon={<PiggyBank size={18} />}
@@ -527,27 +532,32 @@ export default function PurchasesPage({
       </section>
 
       <div className="purchases-toolbar">
-      <div className="purchases-tabs" role="tablist" aria-label="Compras">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "planned"}
-          onClick={() => setTab("planned")}
-        >
-          Planejadas <span>{planned.length}</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "goods"}
-          onClick={() => setTab("goods")}
-        >
-          Bens da casa <span>{goods.length}</span>
-        </button>
-      </div>
-        {tab === "planned" && !adding && (
-          <Button onClick={() => setAdding(true)}>
-            <Plus size={15} /> Nova compra
+        <div className="purchases-tabs" role="tablist" aria-label="Planos de compra">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "planned"}
+            onClick={() => setTab("planned")}
+          >
+            Planos <span>{planned.length}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "goods"}
+            onClick={() => setTab("goods")}
+          >
+            Bens da casa <span>{goods.length}</span>
+          </button>
+        </div>
+        {tab === "planned" && (
+          <Button
+            onClick={() => {
+              setAddError("");
+              setAdding(true);
+            }}
+          >
+            <Plus size={15} /> Novo plano
           </Button>
         )}
       </div>
@@ -558,12 +568,12 @@ export default function PurchasesPage({
       )}
 
       {tab === "planned" ? (
-        <div className={adding ? "purchases-layout" : "purchases-layout single"}>
-          <section className="purchases-list" aria-label="Compras planejadas">
+        <div className="purchases-layout single">
+          <section className="purchases-list" aria-label="Planos de compra">
             {planned.length === 0 && (
               <div className="panel purchases-empty">
                 <ShoppingBag size={28} />
-                <strong>Nenhuma compra planejada.</strong>
+                <strong>Nenhum plano de compra ainda.</strong>
                 <p className="muted">
                   Anote o que vocês querem comprar, guardem aos poucos e
                   acompanhem quanto falta.
@@ -622,10 +632,20 @@ export default function PurchasesPage({
                     </p>
                   )}
                   <div className="purchase-actions">
-                    <Button size="sm" variant="outline" onClick={() => toggle(p.id, "save")}>
+                    {/* Saving towards the plan is the everyday step; once it is
+                        all saved, buying becomes the main one. */}
+                    <Button
+                      size="sm"
+                      variant={p.saved >= p.price ? "outline" : "default"}
+                      onClick={() => toggle(p.id, "save")}
+                    >
                       <PiggyBank size={15} /> Guardar
                     </Button>
-                    <Button size="sm" onClick={() => toggle(p.id, "buy")}>
+                    <Button
+                      size="sm"
+                      variant={p.saved >= p.price ? "default" : "outline"}
+                      onClick={() => toggle(p.id, "buy")}
+                    >
                       <PackageCheck size={15} /> Comprado
                     </Button>
                     <Button
@@ -705,25 +725,6 @@ export default function PurchasesPage({
               );
             })}
           </section>
-          {adding ? (
-            <form className="panel purchases-form tool-form" onSubmit={add}>
-              <h2>
-                Nova compra
-                <button
-                  type="button"
-                  className="cal-form-close"
-                  aria-label="Fechar o formulário"
-                  onClick={() => setAdding(false)}
-                >
-                  ×
-                </button>
-              </h2>
-              <PurchaseFields state={state} />
-              <Button className="form-submit" disabled={busy}>
-                Adicionar à lista
-              </Button>
-            </form>
-          ) : null}
         </div>
       ) : (
         <section className="purchases-goods" aria-label="Bens da casa">
@@ -821,6 +822,21 @@ export default function PurchasesPage({
             );
           })}
         </section>
+      )}
+      {adding && (
+        <Sheet title="Novo plano de compra" onClose={() => setAdding(false)}>
+          <form className="purchase-sheet-form tool-form" onSubmit={add}>
+            <PurchaseFields state={state} />
+            {addError && (
+              <p className="error-message" role="alert">
+                {addError}
+              </p>
+            )}
+            <Button className="form-submit" disabled={busy}>
+              Adicionar aos planos
+            </Button>
+          </form>
+        </Sheet>
       )}
     </div>
   );

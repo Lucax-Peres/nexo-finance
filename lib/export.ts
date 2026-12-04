@@ -1,4 +1,5 @@
 import type { Category, Transaction } from "./domain";
+import { ownerLabel } from "./glossary";
 export const exportHeaders = [
   "Data",
   "Descrição",
@@ -23,7 +24,7 @@ export function exportRows(
     t.description,
     t.amount / 100,
     categories.find((c) => c.id === t.category)?.name ?? "Outros",
-    t.owner === "shared" ? "Compartilhado" : "Pessoal",
+    t.owner === "shared" ? ownerLabel.shared : ownerLabel.me,
     t.account,
     t.externalId ?? "",
     t.statementBalance === undefined ? "" : t.statementBalance / 100,

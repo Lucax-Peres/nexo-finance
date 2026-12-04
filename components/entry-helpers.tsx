@@ -24,7 +24,7 @@ export type ScannedReceipt = {
 };
 
 /**
- * The top of "Nova transação" on the phone: the usual entries as one-tap
+ * The top of "Novo lançamento" on the phone: the usual entries as one-tap
  * shortcuts, reading a store receipt's QR code, and attaching a photo of it.
  */
 export default function EntryHelpers({

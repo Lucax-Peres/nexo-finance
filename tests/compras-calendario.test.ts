@@ -333,7 +333,7 @@ test("link da agenda traz os lançamentos do mês, sem alerta e sem o que veio d
   assert.ok(of("m")?.includes("DTSTART;VALUE=DATE:20261203"));
   assert.ok(!of("m")?.includes("BEGIN:VALARM"));
   assert.ok(of("s")?.includes("SUMMARY:Recebido: Salário (+R$"));
-  assert.ok(of("u")?.includes("· pessoal ·"));
+  assert.ok(of("u")?.includes("· só meu ·"));
   assert.equal(of("c"), undefined);
   assert.equal(of("t"), undefined);
 });
@@ -358,5 +358,9 @@ test("fechamento do mês do casal resume pagamentos, acerto, gastos, meta e pró
   assert.equal(summary.goal?.progress, 20);
   assert.equal(summary.purchase?.name, "Cafeteira");
   assert.equal(summary.closed, false);
-  assert.match(summary.text, /Acerto: Ana → Você: R\$\s?100,00/);
+  // Sent to the other person: real names, never "Você".
+  assert.match(summary.text, /Acerto: Ana deve R\$\s?100,00 para Lucas/);
+  assert.match(summary.text, /Lucas pagou R\$\s?600,00 · Ana pagou R\$\s?400,00/);
+  assert.match(summary.text, /R\$\s?600,00 a mais que em novembro, até o dia 15/);
+  assert.doesNotMatch(summary.text, /Você/);
 });

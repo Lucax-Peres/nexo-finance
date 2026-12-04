@@ -17,6 +17,8 @@ import ReceiptCapture from "./receipt-capture";
 import { emptyPlanning } from "@/lib/planning";
 import { parseAmount } from "@/lib/import";
 import { brl } from "@/lib/money";
+import { resultText } from "@/lib/glossary";
+import SummaryLine from "./summary-line";
 // Hidden as "R$ •••" in discreet mode.
 const money = (n: number) => brl(n || 0);
 const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -137,10 +139,10 @@ export default function AdvancedTools({
     const lines = [
       `Oika · Fechamento ${month}`,
       "Valores baseados apenas nos lançamentos visíveis.",
-      `Receitas: ${money(report.current.income)}`,
-      `Despesas: ${money(report.current.expenses)}`,
-      `Resultado: ${money(report.current.balance)}`,
-      `Resultado anterior (${report.previous}): ${money(report.before.balance)}`,
+      `Entrou: ${money(report.current.income)}`,
+      `Saiu: ${money(report.current.expenses)}`,
+      resultText(report.current.balance).replace(" ", ": "),
+      `No mês anterior (${report.previous}): ${report.before.balance < 0 ? "faltou" : "sobrou"} ${money(Math.abs(report.before.balance))}`,
       "",
       ...report.categories.map(
         (c) =>
@@ -181,9 +183,9 @@ export default function AdvancedTools({
       <h1>Fechamento Oika · ${month}</h1>
       <p class="muted">Valores baseados somente nos lançamentos visíveis.</p>
       <div class="stats">
-        <div class="stat"><strong>Receitas</strong><br>${money(report.current.income)}</div>
-        <div class="stat"><strong>Despesas</strong><br>${money(report.current.expenses)}</div>
-        <div class="stat"><strong>Resultado</strong><br>${money(report.current.balance)}</div>
+        <div class="stat"><strong>Entrou</strong><br>${money(report.current.income)}</div>
+        <div class="stat"><strong>Saiu</strong><br>${money(report.current.expenses)}</div>
+        <div class="stat"><strong>Sobrou</strong><br>${money(report.current.balance)}</div>
       </div>
       <table><thead><tr><th>Categoria</th><th>Mês anterior</th><th>Atual</th><th>Variação</th></tr></thead>
       <tbody>${report.categories
@@ -217,18 +219,18 @@ export default function AdvancedTools({
       <h1>Relatório anual Oika · ${year}</h1>
       <p>Somente lançamentos visíveis ao usuário atual.</p>
       <div class="stats">
-        <div class="stat"><strong>Receitas</strong><br>${money(annual.income)}</div>
-        <div class="stat"><strong>Despesas</strong><br>${money(annual.expenses)}</div>
-        <div class="stat"><strong>Resultado</strong><br>${money(annual.balance)}</div>
+        <div class="stat"><strong>Entrou</strong><br>${money(annual.income)}</div>
+        <div class="stat"><strong>Saiu</strong><br>${money(annual.expenses)}</div>
+        <div class="stat"><strong>Sobrou</strong><br>${money(annual.balance)}</div>
       </div>
-      <table><thead><tr><th>Mês</th><th>Receitas</th><th>Despesas</th><th>Resultado</th></tr></thead>
+      <table><thead><tr><th>Mês</th><th>Entrou</th><th>Saiu</th><th>Sobrou</th></tr></thead>
       <tbody>${annual.monthly
         .map(
           (m) =>
             `<tr><td>${m.month}</td><td>${money(m.income)}</td><td>${money(m.expenses)}</td><td>${money(m.balance)}</td></tr>`,
         )
         .join("")}</tbody></table>
-      <h2>Despesas por categoria</h2>
+      <h2>Saiu por categoria</h2>
       <table><thead><tr><th>Categoria</th><th>Total</th></tr></thead>
       <tbody>${annual.categories
         .map(
@@ -283,29 +285,14 @@ export default function AdvancedTools({
                 </Button>
               </div>
             </div>
-            <div className="advanced-stats">
-              <article>
-                <span>Receitas</span>
-                <strong>{money(comparison.current.income)}</strong>
-              </article>
-              <article>
-                <span>Despesas</span>
-                <strong>{money(comparison.current.expenses)}</strong>
-              </article>
-              <article>
-                <span>Resultado</span>
-                <strong>{money(comparison.current.balance)}</strong>
-              </article>
-              <article>
-                <span>Variação das despesas</span>
-                <strong>
-                  {money(
-                    comparison.current.expenses - comparison.before.expenses,
-                  )}
-                </strong>
-                <small>Em relação a {monthShort(comparison.previous)}</small>
-              </article>
-            </div>
+            <SummaryLine
+              totals={comparison.current}
+              extra={
+                comparison.current.expenses === comparison.before.expenses
+                  ? `Saiu o mesmo que em ${monthShort(comparison.previous)}`
+                  : `Saiu ${money(Math.abs(comparison.current.expenses - comparison.before.expenses))} ${comparison.current.expenses > comparison.before.expenses ? "a mais" : "a menos"} que em ${monthShort(comparison.previous)}`
+              }
+            />
             <div className="table-scroll">
               <table>
                 <thead>
@@ -437,7 +424,7 @@ export default function AdvancedTools({
               <div>
                 <h2>Previsão de compromissos</h2>
                 <p>
-                  Receitas previstas menos despesas registradas e contas
+                  O que deve entrar menos o que já saiu e as contas
                   recorrentes em aberto. É um cenário, não o saldo do banco.
                 </p>
               </div>
@@ -779,8 +766,8 @@ export default function AdvancedTools({
         <section className="panel settings-card">
           <h2>Histórico de alterações</h2>
           <p>
-            Registros a partir desta versão. Alterações pessoais aparecem apenas
-            ao autor; alterações compartilhadas aparecem para ambos. Uma
+            Registros a partir desta versão. Alterações “Só meu” aparecem apenas
+            ao autor; alterações da casa aparecem para os dois. Uma
             reversão só é aceita se o registro não tiver mudado depois.
           </p>
           {!privateMode ? (
@@ -924,8 +911,8 @@ export default function AdvancedTools({
                   <p>
                     {pending.state.transactions.length} lançamentos. A
                     restauração substitui seus lançamentos visíveis e
-                    configurações compartilhadas pelos desta cópia, incluindo
-                    despesas compartilhadas. Categorias, cartões e recorrências
+                    configurações da casa pelos desta cópia, incluindo
+                    despesas da casa. Categorias, cartões e recorrências
                     adicionais são preservados para manter as referências dos
                     lançamentos. Um novo registro será criado no histórico.
                   </p>

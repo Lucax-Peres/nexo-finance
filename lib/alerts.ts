@@ -54,7 +54,10 @@ export function financialAlerts(state: State, today: string): FinancialAlert[] {
     return date.toISOString().slice(0, 7);
   });
   const abnormal: FinancialAlert[] = [];
-  for (const category of state.categories) {
+  // Before day 10 a month is too short to compare: one market trip already
+  // reads as "52% above the average".
+  const categories = Number(today.slice(8, 10)) >= 10 ? state.categories : [];
+  for (const category of categories) {
     const now = state.transactions
       .filter(
         (t) =>

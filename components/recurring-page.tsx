@@ -27,6 +27,7 @@ import {
 } from "@/lib/recurring";
 import { parseReais } from "@/lib/transaction-filters";
 import { brl } from "@/lib/money";
+import EmptyState from "./empty-state";
 
 // Hidden as "R$ •••" in discreet mode.
 const money = (n: number) => brl(n || 0);
@@ -121,6 +122,18 @@ export default function RecurringPage({
     };
   }
 
+  /** Opens the add form and puts the cursor in its first field. */
+  function startAdding() {
+    setAdding(true);
+    requestAnimationFrame(() => {
+      const name = document.querySelector<HTMLInputElement>(
+        ".recurring-add input",
+      );
+      name?.scrollIntoView({ behavior: "smooth", block: "center" });
+      name?.focus({ preventScroll: true });
+    });
+  }
+
   async function add(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const bill = read(draft);
@@ -145,6 +158,22 @@ export default function RecurringPage({
 
   return (
     <div className="recurring-page">
+      {summary.count === 0 ? (
+        <EmptyState
+          icon={Repeat}
+          title="Nenhuma conta fixa ainda"
+          actions={
+            !adding && (
+              <Button onClick={startAdding}>
+                <Plus size={16} aria-hidden="true" /> Cadastrar a primeira
+              </Button>
+            )
+          }
+        >
+          Cadastre aluguel, luz, internet e assinaturas uma vez: elas aparecem
+          todo mês no Calendário, entram na previsão e avisam antes de vencer.
+        </EmptyState>
+      ) : (
       <section className="recurring-stats" aria-label="Resumo das recorrentes">
         <article className="recurring-stat main">
           <span>Por mês</span>
@@ -175,10 +204,14 @@ export default function RecurringPage({
           <small>{money(summary.paid.total)} já pagos</small>
         </article>
       </section>
+      )}
 
       <div className="recurring-grid">
         <div className="recurring-lists">
-          {(["subscription", "bill"] as RecurringType[]).map((type) => {
+          {(summary.count
+            ? (["subscription", "bill"] as RecurringType[])
+            : []
+          ).map((type) => {
             const list = items.filter((b) => b.type === type);
             return (
               <section
@@ -551,7 +584,7 @@ export default function RecurringPage({
           <p className="recurring-note">
             <CalendarClock size={14} />
             &ldquo;Pagar e lançar&rdquo; marca como paga no mês e registra a
-            despesa compartilhada em Transações, como no Calendário.
+            despesa da casa em Transações, como no Calendário.
           </p>
         </div>
       </div>

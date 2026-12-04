@@ -154,7 +154,7 @@ export function buildCalendarFeed(state: State, today: string, now = new Date())
         `${e.id}-${e.date}`,
         e.date,
         summary(e),
-        `${e.kind === "inflow" ? (e.status === "paid" ? "Recebido" : "A receber") : statusText[e.status]}${e.personal ? " · pessoal" : ""} · Oika`,
+        `${e.kind === "inflow" ? (e.status === "paid" ? "Recebido" : "A receber") : statusText[e.status]}${e.personal ? " · só meu" : ""} · Oika`,
         e.kind !== "inflow" && e.status !== "paid",
       );
     for (const t of launchedOfMonth(state, month)) {
@@ -169,7 +169,7 @@ export function buildCalendarFeed(state: State, today: string, now = new Date())
           t.installments && t.installments > 1
             ? `parcela ${t.installment}/${t.installments}`
             : "",
-          t.owner === "shared" ? "" : "pessoal",
+          t.owner === "shared" ? "" : "só meu",
           "Oika",
         ]
           .filter(Boolean)
