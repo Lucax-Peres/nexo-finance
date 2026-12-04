@@ -153,6 +153,7 @@ export default function CalendarTools({
   moveTransaction,
   markPaid,
   onOpenRecurring,
+  initialDay,
 }: {
   state: State;
   month: string;
@@ -171,10 +172,12 @@ export default function CalendarTools({
   ) => Promise<boolean>;
   /** Opens Contas e assinaturas, from the empty month. */
   onOpenRecurring?: () => void;
+  /** Day to open selected, as a notification asks. */
+  initialDay?: string;
 }) {
   const planning = state.planning ?? emptyPlanning(),
     entries = calendarEntries(state, month, today),
-    [picked, setPicked] = useState<string | null>(null),
+    [picked, setPicked] = useState<string | null>(initialDay ?? null),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [scheduleKind, setScheduleKind] = useState<"payment" | "inflow">("payment"),
@@ -1413,7 +1416,7 @@ export default function CalendarTools({
                   <KindIcon kind="warranty" />
                   <div className="calendar-entry-main">
                     <strong>Garantia: {w.name}</strong>
-                    <small>Termina neste dia · veja em Compras do casal</small>
+                    <small>Termina neste dia · veja em Planos de compra</small>
                   </div>
                 </li>
               ))}

@@ -535,27 +535,94 @@ test("acerto do casal, previsão do fim do mês e simuladores de investimento", 
   await page
     .getByRole("button", { name: "Acerto do casal", exact: true })
     .click();
-  const hero = page.locator(".couple-hero h2");
-  await expect(hero).toHaveText(/Parceiro\(a\) deve R\$\s100,00 para você/);
-  await page
-    .getByRole("button", { name: "Registrar acerto de R$ 100,00" })
-    .click();
-  await page.getByRole("button", { name: "Confirmar acerto" }).click();
+  // Local space: the two names are asked once and replace "Parceiro(a)".
+  const names = page.locator(".couple-names");
+  await names.getByLabel("Seu nome").fill("Lucas");
+  await names.getByLabel("Quem divide com você").fill("Ana");
+  await names.getByRole("button", { name: "Salvar nomes" }).click();
+  await expect(names).toHaveCount(0);
+  const main = page.locator(".couple-main");
+  const hero = main.locator("h2");
+  await expect(hero).toHaveText(/Ana deve R\$\s100,00 para você/);
+  await expect(page.getByText("Parceiro(a)")).toHaveCount(0);
+  // The amount is said once, in the sentence: the button does not repeat it.
+  await expect(main.getByRole("button", { name: "Registrar acerto" })).toHaveText(
+    "Registrar acerto",
+  );
+  const table = main.locator(".couple-table");
+  await expect(table.locator("tr", { hasText: "Pagou" })).toContainText(
+    /R\$\s300,00\s*R\$\s100,00/,
+  );
+  await expect(table.locator("tr", { hasText: "Acertou" })).toHaveCount(0);
+  // "vs. mês anterior" only shows with a previous month; spending more is never green.
+  await expect(main.locator(".couple-foot .better")).toHaveCount(0);
+  await main.getByRole("button", { name: "Registrar acerto" }).click();
+  await main.getByRole("button", { name: "Confirmar acerto" }).click();
   await expect(hero).toContainText("Tudo certo entre vocês");
+  // Paid and settled are separate rows: Ana paid 100 and settled 100.
+  await expect(table.locator("tr", { hasText: "Acertou" })).toContainText(
+    /—\s*R\$\s100,00/,
+  );
+  await page.locator("summary", { hasText: "Acertos registrados" }).click();
   await page
     .getByRole("button", { name: "Desfazer acerto de R$ 100,00" })
     .click();
   await expect(hero).toContainText("R$ 100,00");
+  await page.locator("summary", { hasText: "Despesas do mês" }).click();
   await page
     .getByRole("group", { name: "Quem pagou Luz casal" })
     .getByRole("button", { name: "Você" })
     .click();
   await expect(hero).toContainText("R$ 200,00");
+  // Nobody else paid: the "Quem pagou" bar is all one color, never half and half.
+  await expect(main.locator(".couple-paidbar-track i")).toHaveAttribute(
+    "style",
+    /width: 100%/,
+  );
+  await page.locator("summary", { hasText: "Como vocês dividem" }).click();
   await page.getByRole("radio", { name: "Personalizado" }).click();
   await page.locator(".couple-range input").fill("70");
   await page.getByRole("button", { name: "Salvar divisão" }).click();
-  // "Você" now carries 70% (280) and paid 400: the partner owes 120.
+  // "Você" now carries 70% (280) and paid 400: Ana owes 120.
   await expect(hero).toContainText("R$ 120,00");
+
+  // "Enviar resumo" uses the phone's share sheet, with names instead of "Você".
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async (data: ShareData) => {
+        (window as unknown as { shared: ShareData }).shared = data;
+      },
+    });
+  });
+  await main.getByRole("button", { name: "Enviar resumo" }).click();
+  const shared = await page.evaluate(
+    () => (window as unknown as { shared: ShareData }).shared.text,
+  );
+  expect(shared).toContain("Acerto: Ana deve R$");
+  expect(shared).toContain("para Lucas");
+
+  // Pix: the key of who receives turns the settlement into a Pix of the exact amount.
+  await main.getByRole("button", { name: "Chaves Pix" }).click();
+  const keys = page.locator(".couple-section", { hasText: "Chaves Pix" });
+  await keys.getByRole("button", { name: "Cadastrar sua chave pix" }).click();
+  await keys.getByLabel("Sua chave Pix").fill("(65) 99999-8888");
+  await keys.getByRole("button", { name: "Salvar chave" }).click();
+  await expect(keys.getByRole("alert")).toContainText("+55");
+  await keys.getByLabel("Sua chave Pix").fill("+55 65 99999-8888");
+  await keys.getByLabel(/Cidade/).fill("Cuiabá");
+  await keys.getByRole("button", { name: "Salvar chave" }).click();
+  await expect(keys).toContainText("+55 (65) 99999-8888");
+  await main.getByRole("button", { name: "Receber com Pix" }).click();
+  const pix = page.getByRole("dialog", { name: "Receber com Pix" });
+  const code = await pix.getByLabel("Pix copia e cola").inputValue();
+  expect(code).toContain("0114+5565999998888");
+  expect(code).toContain("5406120.00");
+  expect(code).toContain("5905Lucas6006Cuiaba");
+  await expect(pix.getByRole("img", { name: /QR Code do Pix/ })).toBeVisible();
+  await pix.getByRole("button", { name: "Já recebi" }).click();
+  await expect(pix).toBeHidden();
+  await expect(hero).toContainText("Tudo certo entre vocês");
 
   // Investments: indicators and the three simulators.
   await page
@@ -1038,21 +1105,40 @@ test("calendário mostra lançamentos do dia e agenda o que tem data futura", as
   expect(errors).toEqual([]);
 });
 
-test("compras do casal: planejar, guardar, comprar e ver nos bens da casa", async ({
+test("planos de compra: planejar, guardar, comprar e ver nos bens da casa", async ({
   page,
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
-  await page.getByRole("button", { name: "Compras do casal", exact: true }).click();
-  await page.getByRole("button", { name: "Nova compra" }).click();
-  const form = page.locator(".purchases-form");
-  await form.getByLabel("O que vocês querem comprar").fill("Air fryer");
-  await form.getByLabel("Preço estimado (R$)").fill("600,00");
-  await form.getByLabel("Prioridade").selectOption("high");
-  await form.getByRole("button", { name: "Adicionar à lista" }).click();
+  await page.getByRole("button", { name: "Planos de compra", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Planos de compra");
+  const add = async (name: string, price: string, priority = "medium") => {
+    await page.getByRole("button", { name: "Novo plano" }).click();
+    const form = page.getByRole("dialog", { name: "Novo plano de compra" });
+    await form.getByLabel("O que vocês querem comprar").fill(name);
+    await form.getByLabel("Preço estimado (R$)").fill(price);
+    await form.getByLabel("Prioridade").selectOption(priority);
+    await form.getByRole("button", { name: "Adicionar aos planos" }).click();
+    // The sheet closes once the plan is saved.
+    await expect(form).toBeHidden();
+  };
+  await add("Air fryer", "600,00", "high");
   const card = page.locator(".purchase-card", { hasText: "Air fryer" });
   await expect(card).toBeVisible();
+  // Saving towards the plan is the main button; "Comprado" comes second.
+  await expect(card.getByRole("button", { name: "Guardar" })).toHaveClass(/btn-primary/);
+  await expect(card.getByRole("button", { name: "Comprado" })).toHaveClass(/btn-outline/);
+  // Big totals keep every digit on a phone: the value shrinks or wraps, never "R$ 3.89…".
+  await add("Carro", "123.456,78");
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const value of await page.locator(".purchases-stat strong").all()) {
+    const fits = await value.evaluate(
+      (el) => el.scrollWidth <= el.clientWidth + 1 && getComputedStyle(el).textOverflow !== "ellipsis",
+    );
+    expect(fits, await value.innerText()).toBe(true);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
   await card.getByRole("button", { name: "Guardar" }).click();
   await card.getByLabel("Valor (R$)").fill("150,00");
   await card.locator("form").getByRole("button", { name: "Guardar" }).click();
@@ -1514,4 +1600,196 @@ test("retrato do ano no celular: o primeiro toque mostra os valores, o segundo a
   await current.tap();
   await expect(page.locator(".forecast-card")).toBeVisible();
   await context.close();
+});
+
+test("avisos: o toque abre o dia no Calendário e “Marcar como paga” confirma e lança a despesa", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" });
+  // Another day of this month, so the calendar visibly moves to it.
+  const other = `${today.slice(0, 7)}-${today.slice(8) === "01" ? "02" : "01"}`;
+  const longDate = (date: string) =>
+    new Date(`${date}T12:00:00Z`).toLocaleDateString("pt-BR", {
+      day: "numeric",
+      month: "long",
+      timeZone: "UTC",
+    });
+  await page.addInitScript((day) => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem(
+      "nexo-local-v1",
+      JSON.stringify({
+        transactions: [],
+        categories: [],
+        rules: [],
+        budgets: {},
+        planning: {
+          incomes: [0, 0],
+          goals: [],
+          cards: [],
+          payments: [],
+          inflows: [],
+          bills: [{ id: "b1", name: "Internet", amount: 12990, day, paidMonths: [], type: "bill" }],
+        },
+      }),
+    );
+  }, Number(today.slice(8)));
+  // Without action buttons (iPhone), tapping the notification opens its day.
+  await page.goto(`/?calendario=${other}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Calendário");
+  await expect(page.locator(".cal-day-head h2")).toHaveText(longDate(other));
+  await expect(page).not.toHaveURL(/calendario=/);
+  // "Marcar como paga" opens the app asking to confirm that very bill.
+  await page.goto(`/?pagar=bill&item=b1&dia=${today}`);
+  const confirm = page.getByRole("dialog", { name: "Marcar como paga?" });
+  await expect(confirm).toContainText("Internet");
+  await expect(confirm).toContainText(/R\$\s129,90/);
+  await expect(page).not.toHaveURL(/pagar=/);
+  await confirm.getByRole("button", { name: "Marcar como paga" }).click();
+  await expect(confirm).toBeHidden();
+  await expect(page.locator(".toast")).toContainText("Internet marcada como paga");
+  await expect(page.locator(".cal-day-head h2")).toHaveText(longDate(today));
+  await expect(page.locator(".calendar-side")).toContainText("Pago");
+  // Recorded once, as when paying from the calendar; a second tap only says so.
+  await page.goto(`/?pagar=bill&item=b1&dia=${today}`);
+  await expect(page.locator(".toast")).toContainText("já está marcada como paga");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Transações", exact: true }).click();
+  await page.getByLabel("Buscar lançamentos").fill("Internet");
+  await expect(page.locator(".tx-table .cell-amount")).toHaveCount(1);
+  // Something no longer there (or someone else's personal item) is not found.
+  await page.goto(`/?pagar=payment&item=nao-existe&dia=${today}&pessoal=1`);
+  await expect(page.locator(".toast")).toContainText("não está mais no calendário");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("retrospectiva: “Seu mês” nos primeiros dias, seis cartões com toque e teclas, e Relatórios", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const month = new Date()
+    .toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" })
+    .slice(0, 7);
+  const before = (k: number) => {
+    const d = new Date(`${month}-15T12:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() - k);
+    return d.toISOString().slice(0, 7);
+  };
+  const names = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  const last = before(1),
+    older = before(2),
+    lastName = names[Number(last.slice(5)) - 1],
+    olderName = names[Number(older.slice(5)) - 1];
+  // Day 3 of this month: the month that ended is offered on the overview.
+  await page.clock.setFixedTime(new Date(`${month}-03T12:00:00-04:00`));
+  await page.addInitScript(
+    ({ last, older }) => {
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "1");
+      const row = (id: string, date: string, description: string, amount: number, category: string) => ({
+        id, date, description, amount, category, owner: "shared", account: "Conta principal",
+      });
+      localStorage.setItem(
+        "nexo-local-v1",
+        JSON.stringify({
+          transactions: [
+            row("o1", `${older}-05`, "Salário", 500000, "income"),
+            row("o2", `${older}-06`, "Aluguel", -100000, "home"),
+            row("o3", `${older}-10`, "Mercado", -80000, "food"),
+            row("o4", `${older}-20`, "Cinema", -10000, "leisure"),
+            row("l1", `${last}-05`, "Salário", 600000, "income"),
+            row("l2", `${last}-06`, "Aluguel", -100000, "home"),
+            row("l3", `${last}-10`, "Mercado", -60000, "food"),
+            row("l4", `${last}-20`, "Show", -40000, "leisure"),
+          ],
+          categories: [],
+          rules: [],
+          budgets: {},
+          planning: {
+            incomes: [0, 0],
+            goals: [{ id: "g1", name: "Viagem", target: 800000, saved: 600000, deadline: "2030-01-01" }],
+            bills: [],
+            cards: [],
+            payments: [],
+          },
+        }),
+      );
+    },
+    { last, older },
+  );
+  await page.goto("/");
+  const card = page.locator(".recap-card");
+  await expect(card.getByRole("heading")).toHaveText(`Seu ${lastName}`);
+  await card.getByRole("button", { name: "Ver retrospectiva" }).click();
+  const story = page.getByRole("dialog", { name: `Retrospectiva de ${lastName}` });
+  const live = story.locator("[aria-live]");
+  await expect(live).toHaveText(`Cartão 1 de 6: Seu ${lastName}`);
+  // A tap on the right side moves on; on the left, it goes back.
+  const box = (await story.locator(".recap-slide").boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.8, box.y + box.height / 2);
+  await expect(live).toHaveText("Cartão 2 de 6: Entrou, saiu e sobrou");
+  await expect(story).toContainText(/Entrou\s*R\$\s6\.000,00/);
+  await expect(story).toContainText(/Saiu\s*R\$\s2\.000,00/);
+  await expect(story).toContainText(/Sobrou\s*R\$\s4\.000,00/);
+  await page.mouse.click(box.x + box.width * 0.1, box.y + box.height / 2);
+  await expect(live).toHaveText(`Cartão 1 de 6: Seu ${lastName}`);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(live).toHaveText("Cartão 3 de 6: Maior gasto");
+  await expect(story).toContainText("Aluguel");
+  await expect(story).toContainText(/R\$\s1\.000,00/);
+  await story.getByRole("button", { name: "Próximo cartão" }).click();
+  await expect(story).toContainText(/Mais subiu\s*Lazer\s*\+R\$\s300,00 \(\+300%\)/);
+  await expect(story).toContainText(/Mais caiu\s*Alimentação\s*−R\$\s200,00 \(−25%\)/);
+  await story.getByRole("button", { name: "Próximo cartão" }).click();
+  await expect(story).toContainText("75%");
+  await expect(story).toContainText(/Viagem\s*Meta · faltam R\$\s2\.000,00/);
+  await story.getByRole("button", { name: "Próximo cartão" }).click();
+  await expect(story).toContainText(/fechou no azul/);
+  // Shared as text through the phone's share sheet (or as an image).
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async (data: ShareData) => {
+        (window as unknown as { shared: ShareData }).shared = data;
+      },
+    });
+  });
+  await story.getByRole("button", { name: "Compartilhar texto" }).click();
+  const shared = await page.evaluate(
+    () => (window as unknown as { shared: ShareData }).shared.text,
+  );
+  expect(shared).toContain(`Meu ${lastName} no Oika`);
+  expect(shared).toContain("Sobrou R$");
+  await story.getByRole("button", { name: "Fechar", exact: true }).click();
+  await expect(story).toBeHidden();
+  // Dismissed, the card stays away for this month on this device.
+  await card.getByRole("button", { name: `Dispensar a retrospectiva de ${lastName}` }).click();
+  await expect(card).toHaveCount(0);
+  await page.reload();
+  // The overview is back (its numbers show) and the card does not return.
+  await expect(page.locator(".kpi").first()).toBeVisible();
+  await expect(page.locator(".recap-card")).toHaveCount(0);
+  // Relatórios opens the story of any past month, without motion when asked.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: "Relatórios", exact: true }).click();
+  const launcher = page.locator(".recap-launcher");
+  await launcher.getByLabel("Mês").selectOption(older);
+  await launcher.getByRole("button", { name: "Ver retrospectiva" }).click();
+  const olderStory = page.getByRole("dialog", { name: `Retrospectiva de ${olderName}` });
+  await expect(olderStory).toBeVisible();
+  expect(
+    await olderStory
+      .locator(".recap-slide > *")
+      .first()
+      .evaluate((el) => getComputedStyle(el).animationName),
+  ).toBe("none");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(errors).toEqual([]);
 });

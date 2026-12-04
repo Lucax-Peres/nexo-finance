@@ -205,6 +205,8 @@ import { monthDues, openBills } from "@/lib/dues";
 import { useTheme } from "@/lib/theme";
 import { chartColors } from "@/lib/chart-colors";
 import ThemeToggle from "./theme-toggle";
+import NotificationLinks from "./notification-links";
+import { MonthRecapCard, MonthRecapLauncher } from "./month-recap";
 
 // Hidden as "R$ •••" in discreet mode.
 const money = (n: number) => brl(n || 0);
@@ -225,7 +227,7 @@ const nav = [
   { id: "budgets", label: "Orçamento pessoal", icon: PiggyBank, group: "Planejamento" },
   { id: "invest", label: "Investimentos", icon: Landmark, group: "Planejamento" },
   { id: "couple", label: "Acerto do casal", icon: HeartHandshake, group: "Casal" },
-  { id: "purchases", label: "Compras do casal", icon: ShoppingBag, group: "Casal" },
+  { id: "purchases", label: "Planos de compra", icon: ShoppingBag, group: "Casal" },
   { id: "categories", label: "Categorias e regras", icon: Tags, group: "Ajustes" },
   { id: "workspace", label: "Ferramentas", icon: ChartNoAxesCombined, group: "Ajustes" },
 ];
@@ -437,6 +439,11 @@ export default function FinanceApp({
     privateOnly ? "private" : "local",
   );
   const [page, setPage] = useState("overview");
+  // Day a notification asked the Calendário to open on; used once.
+  const [calendarDay, setCalendarDay] = useState<string | null>(null);
+  useEffect(() => {
+    if (page !== "calendar") setCalendarDay(null);
+  }, [page]);
   const [month, setMonth] = useState(currentMonth);
   const [owner, setOwner] = useState("all");
   const [query, setQuery] = useState("");
@@ -909,7 +916,7 @@ export default function FinanceApp({
     overdue = dueSoon.filter((d) => d.daysLeft < 0),
     hasAlerts = financialAlerts(state, today).length > 0,
     bannerKey = `${today}:${dueSoon.map((d) => d.id).join(",")}`;
-  useDueNotifications(state, today);
+  useDueNotifications(state, today, mode === "private");
   useEffect(() => {
     try {
       setHiddenBanner(localStorage.getItem("nexo-due-banner"));
@@ -2757,6 +2764,19 @@ export default function FinanceApp({
           </div>
         </header>
         <main ref={mainArea}>
+          <NotificationLinks
+            state={state}
+            ready={ready}
+            today={currentDate()}
+            busy={busy}
+            markPaid={markCalendarPaid}
+            openDay={(day) => {
+              setMonth(day.slice(0, 7));
+              setCalendarDay(day);
+              go("calendar");
+            }}
+            notify={setToast}
+          />
           {mode === "private" && (
             <div className="pull-indicator" ref={pullIndicator} aria-hidden="true">
               <RefreshCw size={18} />
@@ -2911,6 +2931,9 @@ export default function FinanceApp({
                       onAskIncome={askIncome}
                     />
                   )
+                )}
+                {ready && hasData && month === currentMonth() && (
+                  <MonthRecapCard state={state} today={currentDate()} />
                 )}
                 {hasData && firstStepsCard}
                 {ready && hasData && (
@@ -3228,6 +3251,7 @@ export default function FinanceApp({
                   month={month}
                   today={currentDate()}
                   busy={busy}
+                  privateMode={mode === "private"}
                   mutate={mutate}
                   notify={setToast}
                 />
@@ -4356,6 +4380,11 @@ export default function FinanceApp({
                   today={currentDate()}
                   onOpen={openEdit}
                 />
+                <MonthRecapLauncher
+                  state={state}
+                  month={month}
+                  today={currentDate()}
+                />
               </div>
             )}
             {page === "planning" && (
@@ -4405,6 +4434,7 @@ export default function FinanceApp({
                 }
                 markPaid={markCalendarPaid}
                 onOpenRecurring={() => go("planning")}
+                initialDay={calendarDay ?? undefined}
               />
             )}
             {page === "workspace" && (
@@ -4653,6 +4683,8 @@ export default function FinanceApp({
                     page: "workspace",
                     action: "navigate",
                   },
+                  { label: "Acerto do casal", page: "couple", action: "navigate" },
+                  { label: "Planos de compra", page: "purchases", action: "navigate" },
                   {
                     label: "Ajuda e documentação",
                     page: "help",

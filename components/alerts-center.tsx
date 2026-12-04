@@ -19,10 +19,10 @@ import {
 import {
   dueLabel,
   dueReminders,
-  reminderMessage,
   upcomingDues,
   type DueItem,
 } from "@/lib/reminders";
+import { dueNotifications } from "@/lib/notifications";
 import { brl } from "@/lib/money";
 
 const DEVICE_KEY = "nexo-device-alerts";
@@ -92,11 +92,16 @@ export async function unsubscribeDevice() {
 }
 
 /**
- * While the app is open, shows one notification per day for what is due today
- * or tomorrow. It reuses the push tag, so a reminder the server already
- * delivered this morning is replaced instead of duplicated.
+ * While the app is open, shows a notification for each bill due today or
+ * tomorrow, with "Marcar como paga" where the system has buttons. It reuses
+ * the push tags, so a reminder the server already delivered this morning is
+ * replaced instead of duplicated.
  */
-export function useDueNotifications(state: State, today: string) {
+export function useDueNotifications(
+  state: State,
+  today: string,
+  privateMode = false,
+) {
   const [version, setVersion] = useState(0);
   useEffect(() => {
     const changed = () => setVersion((v) => v + 1);
@@ -121,15 +126,33 @@ export function useDueNotifications(state: State, today: string) {
       return;
     }
     if (items.every((i) => sent.includes(i.id))) return;
-    const { title, body } = reminderMessage(items);
+    const messages = dueNotifications(
+      items.filter((i) => !sent.includes(i.id)),
+      today,
+      privateMode,
+    );
     navigator.serviceWorker.ready
       .then((registration) =>
-        registration.showNotification(title, {
-          body,
-          tag: `nexo-due-${today}`,
-          icon: "/icons/icon-192.png",
-          data: { url: "/?avisos=1" },
-        }),
+        Promise.all(
+          messages.map((m) =>
+            registration.showNotification(m.title, {
+              body: m.body,
+              tag: m.tag,
+              icon: "/icons/icon-192.png",
+              // Same shape the service worker gives pushed ones (see public/sw.js).
+              data: {
+                url: m.url,
+                actions: Object.fromEntries(
+                  (m.actions ?? []).map((a) => [a.action, a.url]),
+                ),
+              },
+              actions: (m.actions ?? []).map(({ action, title }) => ({
+                action,
+                title,
+              })),
+            } as NotificationOptions),
+          ),
+        ),
       )
       .then(() => {
         try {
@@ -137,7 +160,7 @@ export function useDueNotifications(state: State, today: string) {
         } catch {}
       })
       .catch(() => undefined);
-  }, [state, today, version]);
+  }, [state, today, version, privateMode]);
 }
 
 type DeviceStatus =
@@ -348,8 +371,8 @@ function DeviceNotifications({
           <span>
             <strong>Resumo da semana aos domingos</strong>
             <small>
-              Quanto saiu e entrou nos últimos 7 dias e o que vence na próxima
-              semana.
+              Quanto entrou, saiu e sobrou nos últimos 7 dias e o que vence na
+              próxima semana.
             </small>
           </span>
         </label>

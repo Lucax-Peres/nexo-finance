@@ -59,6 +59,7 @@ const guides = [
     steps: [
       "Instale o Oika na tela inicial: no iPhone, toque em Compartilhar → Adicionar à Tela de Início, no Safari; no Android, use “Instalar Oika”, no rodapé, ou o menu do navegador.",
       "Ative os avisos de vencimento no sino, no topo. No iPhone, eles funcionam com o Oika instalado na tela inicial.",
+      "Cada conta que vence hoje ou amanhã chega num aviso próprio. Tocar nele abre o Calendário no dia; onde o celular mostra botões (Android, computador), “Marcar como paga” abre o Oika pedindo só a confirmação e já lança a despesa.",
       "No perfil, em “Neste aparelho”, cadastre o Face ID ou a digital. Depois, na tela de entrada, toque em “Entrar com Face ID ou digital”.",
       "O olho, no topo, esconde os valores (R$ •••) para abrir o app em público. Ao sair do app, a tela fica coberta para o seletor de apps não mostrar seus valores.",
       "Em “Bloquear o app”, escolha depois de quanto tempo sem uso o Oika pede o Face ID ou a digital de novo.",
@@ -154,17 +155,17 @@ const guides = [
     action: { page: "overview", label: "Abrir Visão geral" },
   },
   {
-    title: "Planejar compras do casal",
+    title: "Planos de compra",
     category: "Planejar",
     icon: ShoppingBag,
     summary:
       "Liste o que vocês querem comprar, guardem aos poucos e acompanhem os bens da casa.",
     steps: [
-      "Em Compras do casal, adicione o item com preço estimado, prioridade e data desejada.",
+      "Em Planos de compra, toque em “Novo plano” e informe o preço estimado, a prioridade e a data desejada.",
       "Use “Guardar” para anotar quanto já separaram; o Oika sugere quanto guardar por mês.",
-      "Ao comprar, marque como comprado: a despesa entra em Transações (até no cartão parcelado) e o item vai para os bens da casa, com aviso antes do fim da garantia.",
+      "Ao comprar, toque em “Comprado”: a despesa entra em Transações (até no cartão parcelado) e o item vai para os bens da casa, com aviso antes do fim da garantia.",
     ],
-    action: { page: "purchases", label: "Abrir Compras do casal" },
+    action: { page: "purchases", label: "Abrir Planos de compra" },
   },
   {
     title: "Entender os insights e relatórios",
@@ -175,6 +176,7 @@ const guides = [
     steps: [
       "Insights resume padrões dos lançamentos visíveis no período.",
       "Na Ferramentas, consulte fechamentos, relatórios anuais, previsões e possíveis duplicidades.",
+      "Nos primeiros dias do mês, a Visão geral mostra a retrospectiva do mês que passou: quanto entrou, saiu e sobrou, o maior gasto, a categoria que mais mudou e a meta mais perto. Em Relatórios, “Ver retrospectiva” abre a de qualquer mês.",
       "Use as sugestões como apoio: elas não substituem a conferência dos seus dados.",
     ],
     action: { page: "workspace", label: "Abrir Ferramentas" },
@@ -187,9 +189,10 @@ const guides = [
       "Entenda como as despesas da casa se dividem entre vocês dois.",
     steps: [
       "Lance as despesas “Da casa” e informe quem pagou.",
-      "Em Acerto do casal, confira a divisão e o saldo entre vocês.",
-      "Acertos registrados são anotações para controle: não movimentam dinheiro.",
-      "O fechamento do mês resume quem pagou, o acerto, os maiores gastos, a meta e a próxima compra; use “Copiar resumo” para enviar na conversa.",
+      "Em Acerto do casal, o quadro do topo diz quem deve quanto para quem; abaixo ficam a divisão, as chaves Pix e os acertos registrados.",
+      "Com a chave Pix de quem recebe cadastrada, “Pagar com Pix” mostra o QR Code e o Pix copia e cola com o valor exato; depois de pagar no banco, toque em “Já paguei”.",
+      "Acertos registrados são anotações para controle: o dinheiro só sai pelo app do banco.",
+      "Use “Enviar resumo” para mandar o mês do casal na conversa.",
     ],
     action: { page: "couple", label: "Abrir Acerto do casal" },
   },

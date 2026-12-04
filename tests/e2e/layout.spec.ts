@@ -38,7 +38,7 @@ const seeded = {
 const empty = { transactions: [], categories: [], rules: [], budgets: {} };
 const pages = [
   "Visão geral", "Transações", "Calendário", "Relatórios", "Contas e assinaturas",
-  "Orçamento pessoal", "Investimentos", "Acerto do casal", "Compras do casal",
+  "Orçamento pessoal", "Investimentos", "Acerto do casal", "Planos de compra",
   "Categorias e regras", "Ferramentas", "Configurações",
 ];
 

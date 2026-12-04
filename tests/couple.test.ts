@@ -3,8 +3,11 @@ import assert from "node:assert/strict";
 import { emptyState, type Transaction } from "../lib/domain";
 import { emptyPlanning } from "../lib/planning";
 import {
+  coupleMonthSummary,
   coupleSettlement,
+  memberFullName,
   memberLabel,
+  memberName,
   memberOneShare,
   settlementDirection,
   settlementHistory,
@@ -127,4 +130,64 @@ test("nomes: você e o primeiro nome do par; pagador só em despesa compartilhad
   assert.equal(withPayer({ ...base, owner: "me" }, 2).paidBy, undefined);
   assert.equal(withPayer({ ...base, amount: 100 }, 2).paidBy, undefined);
   assert.equal(withPayer({ ...base, paidBy: 1 }, null).paidBy, undefined);
+});
+
+test("espaço local: os nomes digitados substituem “Parceiro(a)”; no privado valem as contas", () => {
+  const s = emptyState();
+  assert.equal(memberLabel(s, 2), "Parceiro(a)");
+  assert.equal(memberName(s, 1), null);
+  s.coupleNames = ["Lucas Peres", "Ana"];
+  assert.equal(memberLabel(s, 1), "Você");
+  assert.equal(memberLabel(s, 2), "Ana");
+  assert.equal(memberName(s, 1), "Lucas");
+  assert.equal(memberFullName(s, 1), "Lucas Peres");
+  // In the private space the accounts win, even over names typed before.
+  s.members = [
+    { slot: 1, name: "Pessoa A" },
+    { slot: 2, name: "Pessoa B" },
+  ];
+  assert.equal(memberLabel(s, 2), "Pessoa");
+  assert.equal(memberFullName(s, 2), "Pessoa B");
+});
+
+test("acerto: quem pagou e quem acertou ficam separados", () => {
+  const s = emptyState();
+  s.planning = { ...emptyPlanning(), split: { mode: "equal", share: 50 } };
+  s.transactions = [{ ...base, amount: -100400, paidBy: 1 }];
+  let month = coupleSettlement(s, "2026-11");
+  assert.deepEqual(month.paid, [100400, 0]);
+  assert.deepEqual(month.settledBy, [0, 0]);
+  assert.deepEqual(settlementDirection(month.memberOneOwes), { from: 2, to: 1, amount: 50200 });
+  s.settlements = [{ id: "x", date: "2026-11-20", amount: 50200, from: 2, note: "Pix" }];
+  month = coupleSettlement(s, "2026-11");
+  // Member 2 paid nothing but settled their part: never "pagou R$ 0" alone.
+  assert.deepEqual(month.paid, [100400, 0]);
+  assert.deepEqual(month.settledBy, [0, 50200]);
+  assert.equal(month.memberOneOwes, 0);
+});
+
+test("fechamento: mês em curso comparado com o anterior até o mesmo dia", () => {
+  const s = emptyState();
+  s.viewerSlot = 1;
+  s.members = [
+    { slot: 1, name: "Lucas" },
+    { slot: 2, name: "Ana" },
+  ];
+  s.transactions = [
+    { ...base, id: "o1", date: "2026-10-02", amount: -5000, paidBy: 1 },
+    { ...base, id: "o2", date: "2026-10-25", amount: -100000, paidBy: 2 },
+    { ...base, id: "n1", date: "2026-11-02", amount: -8000, paidBy: 1 },
+  ];
+  const running = coupleMonthSummary(s, "2026-11", "2026-11-03");
+  // Up to day 3 of October only R$ 50 had gone out: November spent more.
+  assert.equal(running.comparedUpTo, 3);
+  assert.equal(running.previousTotal, 5000);
+  assert.equal(running.change, 3000);
+  assert.match(running.text, /R\$\s?30,00 a mais que em outubro, até o dia 3/);
+  // A closed month compares whole months.
+  const closed = coupleMonthSummary(s, "2026-11", "2026-12-10");
+  assert.equal(closed.comparedUpTo, null);
+  assert.equal(closed.previousTotal, 105000);
+  assert.equal(closed.change, -97000);
+  assert.match(closed.text, /a menos que em outubro\)/);
 });
