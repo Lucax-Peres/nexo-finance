@@ -128,7 +128,8 @@ export default function CouplePage({
   /** Private space: names and Pix keys come from each person's account. */
   privateMode?: boolean;
   mutate: Mutate;
-  notify: (text: string) => void;
+  /** With `undo`, the toast also offers "Desfazer". */
+  notify: (text: string, undo?: () => Promise<unknown>) => void;
 }) {
   const planning = state.planning ?? emptyPlanning();
   const result = coupleSettlement(state, month),
@@ -215,7 +216,18 @@ export default function CouplePage({
       ...s,
       settlements: [...(s.settlements ?? []), settlement],
     }));
-    if (ok) notify("Acerto registrado.");
+    if (ok)
+      notify("Acerto registrado.", async () => {
+        if (
+          await mutate({ action: "deleteSettlement", id: settlement.id }, (s) => ({
+            ...s,
+            settlements: (s.settlements ?? []).filter(
+              (x) => x.id !== settlement.id,
+            ),
+          }))
+        )
+          notify("Acerto desfeito.");
+      });
     return ok;
   }
 

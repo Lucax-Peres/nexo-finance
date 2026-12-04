@@ -16019,3 +16019,473 @@ input[type="number"] {
     transition: none !important;
   }
 }
+
+/* ===== Lançar mais rápido: frase, Saiu/Entrou, valor e categorias ===== */
+.modal .entry-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.modal .entry-form > * {
+  margin: 0;
+}
+.modal .entry-form > .entry-amount-note {
+  margin-top: -8px;
+}
+.modal .entry-form > .entry-types {
+  margin-top: -6px;
+}
+.entry-amount-note:empty,
+.entry-helpers:empty {
+  display: none;
+}
+/* The sticky "Salvar" never hides a field the browser scrolls to. */
+.modal:has(.entry-form) {
+  scroll-padding-bottom: 104px;
+}
+.entry-sentence {
+  display: grid;
+  gap: 8px;
+}
+.entry-sentence > label {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  color: rgb(var(--c-a9b7ca));
+  font-weight: 600;
+}
+.entry-sentence > label svg {
+  color: var(--cyan);
+}
+.entry-sentence-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.entry-sentence-field input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+}
+.entry-mic {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgb(var(--c-ffffff) / 0.09);
+  border-radius: 12px;
+  background: rgb(var(--c-0b1422));
+  color: var(--cyan);
+}
+.entry-mic:hover {
+  border-color: rgb(var(--c-31d7cb) / 0.5);
+}
+.entry-mic[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--cyan);
+  color: rgb(var(--c-04201e));
+  animation: mic-pulse 1.4s ease-out infinite;
+}
+@keyframes mic-pulse {
+  from {
+    box-shadow: 0 0 0 0 rgb(var(--c-31d7cb) / 0.45);
+  }
+  to {
+    box-shadow: 0 0 0 12px rgb(var(--c-31d7cb) / 0);
+  }
+}
+.entry-listening {
+  color: var(--cyan);
+  font-size: 12px;
+}
+/* Saiu / Entrou: two big halves; the rarer types under "Mais opções". */
+.entry-type-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.entry-type {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid rgb(var(--c-2a3b52));
+  border-radius: 12px;
+  background: rgb(var(--c-0e1928));
+}
+.entry-type label,
+.entry-types label,
+.entry-segment label {
+  position: relative;
+  display: block;
+  margin: 0;
+  cursor: pointer;
+}
+/* The radio stays for the keyboard and screen readers; its label is the button. */
+.entry-type input,
+.entry-types input,
+.entry-segment input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  appearance: none;
+  cursor: pointer;
+  /* Above the label's look, so a tap lands on the radio itself. */
+  z-index: 1;
+}
+.entry-type span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 9px;
+  color: rgb(var(--c-8ea1bb));
+  font-size: 14px;
+  font-weight: 650;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    box-shadow 0.15s;
+}
+.entry-type label:hover span {
+  color: rgb(var(--c-dbe5f2));
+}
+.entry-type .out input:checked + span {
+  background: rgb(var(--c-f47b91) / 0.14);
+  color: rgb(var(--c-ffd5dd));
+  box-shadow: inset 0 0 0 1px rgb(var(--c-f47b91) / 0.45);
+}
+.entry-type .in input:checked + span {
+  background: rgb(var(--c-47d9a3) / 0.14);
+  color: rgb(var(--c-d4f8ea));
+  box-shadow: inset 0 0 0 1px rgb(var(--c-47d9a3) / 0.45);
+}
+.entry-type .out input:checked + span svg {
+  color: rgb(var(--c-f47b91));
+}
+.entry-type .in input:checked + span svg {
+  color: rgb(var(--c-47d9a3));
+}
+.entry-type input:focus-visible + span,
+.entry-types input:focus-visible + span,
+.entry-segment input:focus-visible + span {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+.entry-type input:disabled + span,
+.entry-types input:disabled + span {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.entry-more-types {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 2px 0 6px;
+  border: 0;
+  background: none;
+  color: rgb(var(--c-9fb0c6));
+  font-size: 13px;
+  font-weight: 600;
+}
+.entry-more-types:hover {
+  color: var(--text);
+}
+.entry-more-types svg {
+  transition: transform 0.2s var(--ease-out);
+}
+.entry-more-types[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.entry-more-types:disabled {
+  cursor: default;
+}
+.entry-types {
+  display: grid;
+  gap: 8px;
+}
+.entry-types span {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px 10px 40px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 12px;
+  background: rgb(var(--c-ffffff) / 0.02);
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.entry-types span::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  left: 13px;
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgb(var(--c-56687f));
+  border-radius: 50%;
+}
+.entry-types input:checked + span {
+  border-color: rgb(var(--c-31d7cb) / 0.6);
+  background: rgb(var(--c-31d7cb) / 0.06);
+}
+.entry-types input:checked + span::before {
+  border-color: var(--cyan);
+  background: radial-gradient(circle, var(--cyan) 0 3px, transparent 4px);
+}
+.entry-types strong {
+  color: rgb(var(--c-e3ecf8));
+  font-size: 13px;
+}
+.entry-types small {
+  color: rgb(var(--c-8191a9));
+  font-size: 12px;
+  line-height: 1.45;
+}
+/* Valor: how the digits go in, or a soft warning when it looks too high. */
+.entry-amount-note p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  color: rgb(var(--c-8191a9));
+  font-size: 12px;
+  line-height: 1.5;
+}
+.entry-amount-note kbd {
+  padding: 0 6px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  background: rgb(var(--c-ffffff) / 0.04);
+  color: rgb(var(--c-dbe5f2));
+  font-family: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.entry-amount-note .warn {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border: 1px solid rgb(var(--c-f8b86c) / 0.35);
+  border-radius: 10px;
+  background: rgb(var(--c-f8b86c) / 0.08);
+  color: rgb(var(--c-ffc98a));
+}
+.entry-amount-note .warn svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: rgb(var(--c-f8b86c));
+}
+/* Categoria: the usual ones as chips, the rest in "Mais categorias". */
+.entry-categories,
+.entry-choice {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.entry-categories legend,
+.entry-choice legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: rgb(var(--c-a9b7ca));
+  font-size: 12px;
+}
+.entry-category-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.entry-category-chips button,
+.entry-category-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: auto;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid rgb(var(--c-26384f));
+  border-radius: 999px;
+  background-color: rgb(var(--c-101a28));
+  color: rgb(var(--c-c3d0df));
+  font-size: 13px;
+  font-weight: 600;
+}
+.entry-category-chips button svg {
+  color: var(--chip-ink, var(--cyan));
+}
+.entry-category-chips button:hover,
+.entry-category-more:hover {
+  border-color: rgb(var(--c-ffffff) / 0.18);
+}
+.entry-category-chips button[aria-pressed="true"] {
+  border-color: rgb(var(--c-31d7cb) / 0.75);
+  background-color: rgb(var(--c-31d7cb) / 0.12);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px rgb(var(--c-31d7cb) / 0.35);
+}
+.entry-category-more {
+  position: relative;
+  flex-direction: row;
+  margin: 0;
+  color: rgb(var(--c-9fb0c6));
+  cursor: pointer;
+}
+.entry-category-more svg {
+  color: rgb(var(--c-8191a9));
+}
+/* Invisible, but the size of the chip and at 16px: no zoom on the iPhone. */
+.entry-category-more select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px;
+  cursor: pointer;
+}
+.entry-category-more:focus-within {
+  border-color: rgb(var(--c-31d7cb) / 0.7);
+  box-shadow: var(--focus-ring);
+}
+.entry-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+/* Same height as "Da casa / Só meu" beside it. */
+.entry-grid input[type="date"] {
+  height: 46px;
+  min-height: 46px;
+  padding-block: 0;
+}
+.entry-segment {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid rgb(var(--c-ffffff) / 0.09);
+  border-radius: 10px;
+  background: rgb(var(--c-0b1422));
+}
+/* The whole height of the box answers the tap, not only the pill. */
+.entry-segment input {
+  inset: -3px 0;
+  height: auto;
+}
+.entry-segment span {
+  display: block;
+  overflow: hidden;
+  min-height: 38px;
+  padding: 0 8px;
+  border-radius: 7px;
+  color: rgb(var(--c-8ea1bb));
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 38px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.entry-segment label:hover span {
+  color: rgb(var(--c-dbe5f2));
+}
+.entry-segment input:checked + span {
+  background: rgb(var(--c-1b2b3f));
+  color: rgb(var(--c-e3ecf8));
+  box-shadow: inset 0 0 0 1px rgb(var(--c-2f4560));
+}
+.entry-choice:disabled .entry-segment {
+  opacity: 0.55;
+}
+.entry-choice:disabled label {
+  cursor: not-allowed;
+}
+/* The bar fades in above the buttons and is solid behind them, so nothing
+   shows through "Excluir". */
+.modal .entry-form > .entry-submit {
+  background: linear-gradient(180deg, rgb(var(--c-0f1a28) / 0), rgb(var(--c-0f1a28)) 20px);
+}
+/* Editar lançamento: the same sticky bar, with "Excluir" beside "Salvar". */
+.entry-submit.edit-actions {
+  display: flex;
+  gap: 10px;
+}
+.entry-edit .edit-extras {
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .entry-type span,
+  .entry-category-chips button,
+  .entry-category-more {
+    min-height: 44px;
+  }
+  .entry-category-chips {
+    gap: 6px;
+  }
+  .entry-category-chips button,
+  .entry-category-more {
+    padding: 0 12px;
+    font-size: 14px;
+  }
+  /* Five usual ones on the phone (plus the chosen one), to keep the sheet short. */
+  .entry-category-chips button:nth-of-type(6):not([aria-pressed="true"]) {
+    display: none;
+  }
+  .entry-more {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  .entry-more summary {
+    min-height: 46px;
+  }
+  .entry-more[open] {
+    padding-bottom: 12px;
+  }
+}
+@media (max-width: 359px) {
+  .entry-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .entry-mic[aria-pressed="true"] {
+    animation: none;
+  }
+}
+
+/* iOS zooms into any field under 16px: on phones every field is at least
+   16px. The amount and the login code keep their bigger size. */
+@media (max-width: 760px) {
+  input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="color"],
+      [type="file"],
+      .entry-amount-field input,
+      .auth-code
+    ),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

@@ -1,5 +1,19 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 import ExcelJS from "exceljs";
+
+/** "Tipo" in the entry form: Saiu or Entrou, the rarer ones under "Mais opções". */
+async function pickType(form: Locator, type: string) {
+  const main = { expense: "Saiu", income: "Entrou" }[type];
+  if (main) return form.getByRole("radio", { name: main, exact: true }).check();
+  await form.getByRole("button", { name: "Mais opções" }).click();
+  await form.locator(`input[name="type"][value="${type}"]`).check();
+}
+/** "Visibilidade": Da casa or Só meu. */
+const pickOwner = (form: Locator, owner: string) =>
+  form
+    .getByRole("group", { name: "Visibilidade" })
+    .getByRole("radio", { name: owner === "me" ? "Só meu" : "Da casa" })
+    .check();
 test("painel, lançamento, persistência, filtros, orçamento e regra", async ({
   page,
 }) => {
@@ -20,8 +34,11 @@ test("painel, lançamento, persistência, filtros, orçamento e regra", async ({
     .getByLabel("Descrição", { exact: true })
     .fill("Compra teste MVP");
   await dialog.getByLabel("Valor (R$)").fill("42,50");
-  // The label wraps the select, so its accessible name also lists every option.
-  await dialog.locator('select[name="category"]').selectOption("shopping");
+  // Any category, subcategories included, from "Mais categorias".
+  await dialog.getByLabel("Mais categorias").selectOption("shopping");
+  await expect(
+    dialog.getByRole("button", { name: "Compras", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await dialog.getByRole("button", { name: "Salvar lançamento" }).click();
   await page.getByRole("button", { name: "Transações", exact: true }).click();
   await page.getByLabel("Buscar lançamentos").fill("Compra teste MVP");
@@ -286,7 +303,7 @@ test("saldo do período: gasto novo entra mesmo com filtro; pagar no calendário
     .getByLabel("Descrição", { exact: true })
     .fill("Renda futura");
   await futureIncome.getByLabel("Valor (R$)").fill("1.000,00");
-  await futureIncome.getByLabel("Tipo").selectOption("income");
+  await pickType(futureIncome, "income");
   await futureIncome.getByLabel("Data").fill("2099-12-31");
   // A future income is scheduled in the calendar instead of entering the balance.
   await expect(futureIncome.getByRole("status")).toContainText(
@@ -306,7 +323,7 @@ test("saldo do período: gasto novo entra mesmo com filtro; pagar no calendário
     .click();
   const d = page.getByRole("dialog");
   // The form follows the active filter, so a personal view adds a personal entry.
-  await expect(d.getByLabel("Visibilidade")).toHaveValue("me");
+  await expect(d.getByRole("radio", { name: "Só meu" })).toBeChecked();
   await d.getByLabel("Descrição", { exact: true }).fill("Lanche");
   await d.getByLabel("Valor (R$)").fill("30,00");
   await d.getByRole("button", { name: "Salvar lançamento" }).click();
@@ -316,7 +333,7 @@ test("saldo do período: gasto novo entra mesmo com filtro; pagar no calendário
     .click();
   await d.getByLabel("Descrição", { exact: true }).fill("Mercado");
   await d.getByLabel("Valor (R$)").fill("70,00");
-  await d.getByLabel("Visibilidade").selectOption("shared");
+  await pickOwner(d, "shared");
   await d.getByRole("button", { name: "Salvar lançamento" }).click();
   // A shared entry would be hidden by "Só meu": the view returns to all.
   await expect(balance).toHaveText(/^−R\$\s?100,00$/);
@@ -357,8 +374,8 @@ test("saldo do período: gasto novo entra mesmo com filtro; pagar no calendário
       .click();
     await d.getByLabel("Descrição", { exact: true }).fill(description);
     await d.getByLabel("Valor (R$)").fill(value);
-    await d.getByLabel("Tipo").selectOption(type);
-    await d.locator('select[name="category"]').selectOption(category);
+    await pickType(d, type);
+    await d.getByLabel("Mais categorias").selectOption(category);
     await d.getByRole("button", { name: "Salvar lançamento" }).click();
     await expect(d).toBeHidden();
   }
@@ -381,7 +398,7 @@ test("modo local: alterna a visibilidade sem novo lançamento", async ({
     );
     await d.getByLabel("Descrição", { exact: true }).fill(description);
     await d.getByLabel("Valor (R$)").fill("10,00");
-    await d.getByLabel("Visibilidade").selectOption(owner);
+    await pickOwner(d, owner);
     await d.getByRole("button", { name: "Salvar lançamento" }).click();
     await expect(d).not.toBeVisible();
   };
@@ -420,8 +437,8 @@ test("orçamento pessoal: renda, divisão ajustável, gastos por parte e persist
   const d = page.getByRole("dialog");
   await d.getByLabel("Descrição", { exact: true }).fill("Mercado pessoal");
   await d.getByLabel("Valor (R$)").fill("300,00");
-  await d.locator('select[name="category"]').selectOption("food");
-  await d.getByLabel("Visibilidade").selectOption("me");
+  await d.getByLabel("Mais categorias").selectOption("food");
+  await pickOwner(d, "me");
   await d.getByRole("button", { name: "Salvar lançamento" }).click();
   await expect(d).not.toBeVisible();
   await page
@@ -501,7 +518,10 @@ test("acerto do casal, previsão do fim do mês e simuladores de investimento", 
     const d = page.getByRole("dialog");
     await d.getByLabel("Descrição", { exact: true }).fill(description);
     await d.getByLabel("Valor (R$)").fill(value);
-    await d.getByLabel("Quem pagou").selectOption(payer);
+    await d
+      .getByRole("group", { name: "Quem pagou" })
+      .locator(`input[value="${payer}"]`)
+      .check();
     await d.getByRole("button", { name: "Salvar lançamento" }).click();
     await expect(d).toBeHidden();
   }
@@ -510,13 +530,14 @@ test("acerto do casal, previsão do fim do mês e simuladores de investimento", 
     .getByRole("button", { name: "Novo lançamento", exact: true })
     .click();
   const d = page.getByRole("dialog");
-  await d.getByLabel("Tipo").selectOption("income");
-  await expect(d.getByLabel("Quem pagou")).toHaveCount(0);
-  await d.getByLabel("Tipo").selectOption("expense");
-  await d.getByLabel("Visibilidade").selectOption("me");
-  await expect(d.getByLabel("Quem pagou")).toHaveCount(0);
-  await d.getByLabel("Visibilidade").selectOption("shared");
-  await expect(d.getByLabel("Quem pagou")).toBeVisible();
+  const payerGroup = d.getByRole("group", { name: "Quem pagou" });
+  await pickType(d, "income");
+  await expect(payerGroup).toHaveCount(0);
+  await pickType(d, "expense");
+  await pickOwner(d, "me");
+  await expect(payerGroup).toHaveCount(0);
+  await pickOwner(d, "shared");
+  await expect(payerGroup).toBeVisible();
   await page.keyboard.press("Escape");
 
   // Month-end forecast on the overview.
@@ -559,6 +580,10 @@ test("acerto do casal, previsão do fim do mês e simuladores de investimento", 
   await main.getByRole("button", { name: "Registrar acerto" }).click();
   await main.getByRole("button", { name: "Confirmar acerto" }).click();
   await expect(hero).toContainText("Tudo certo entre vocês");
+  await expect(page.locator(".toast")).toContainText("Acerto registrado.");
+  await expect(
+    page.locator(".toast").getByRole("button", { name: "Desfazer" }),
+  ).toBeVisible();
   // Paid and settled are separate rows: Ana paid 100 and settled 100.
   await expect(table.locator("tr", { hasText: "Acertou" })).toContainText(
     /—\s*R\$\s100,00/,
@@ -788,7 +813,7 @@ test("transações: filtros por tipo, valor e busca, ordenação e agrupamento p
     const d = page.getByRole("dialog");
     await d.getByLabel("Descrição", { exact: true }).fill(description);
     await d.getByLabel("Valor (R$)").fill(value);
-    await d.getByLabel("Tipo").selectOption(type);
+    await pickType(d, type);
     await d.getByRole("button", { name: "Salvar lançamento" }).click();
     await expect(d).toBeHidden();
   }
@@ -886,7 +911,7 @@ test("login real, persistência privada, isolamento entre os dois membros e orig
     const d = page.getByRole("dialog");
     await d.getByLabel("Descrição", { exact: true }).fill(description);
     await d.getByLabel("Valor (R$)").fill("25,50");
-    await d.getByLabel("Visibilidade").selectOption(owner);
+    await pickOwner(d, owner);
     await d.getByRole("button", { name: "Salvar lançamento" }).click();
     await expect(d).not.toBeVisible();
   };
@@ -1044,7 +1069,7 @@ test("membro convidado acessa o app e registra gastos sem atribuir pagador do ca
     .getByRole("button", { name: "Novo lançamento", exact: true })
     .click();
   const form = page.getByRole("dialog", { name: "Novo lançamento" });
-  await expect(form.getByLabel("Quem pagou")).toHaveCount(0);
+  await expect(form.getByRole("group", { name: "Quem pagou" })).toHaveCount(0);
   await form
     .getByLabel("Descrição", { exact: true })
     .fill("Despesa do convidado");
@@ -1187,7 +1212,10 @@ test("celular: frequentes preenchem o lançamento, lançar de novo e modo discre
   // Typing a description that a rule knows picks its category.
   await bar.getByRole("button", { name: "Novo lançamento" }).click();
   await d.getByLabel("Descrição", { exact: true }).fill("Uber para casa");
-  await expect(d.locator('select[name="category"]')).toHaveValue("transport");
+  await expect(d.locator('input[name="category"]')).toHaveValue("transport");
+  await expect(
+    d.getByRole("button", { name: "Transporte", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
 
   // A saved entry can be launched again today.
@@ -1333,7 +1361,7 @@ test("visualização: comparação, linha do mês, toque no gráfico, filtro sal
   const entry = page.getByRole("dialog", { name: "Novo lançamento" });
   await entry.getByLabel("Valor (R$)").fill("120,00");
   await entry.getByLabel("Descrição", { exact: true }).fill("iFood sexta");
-  await entry.locator("select[name=category]").selectOption({ label: "Alimentação › Delivery" });
+  await entry.getByLabel("Mais categorias").selectOption({ label: "Alimentação › Delivery" });
   await entry.getByText("Etiquetas e observação").click();
   await entry.locator("input[name=tags]").fill("Praia, #viagem");
   await entry.getByRole("button", { name: "Salvar lançamento" }).click();

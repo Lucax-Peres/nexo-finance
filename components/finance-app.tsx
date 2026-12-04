@@ -53,10 +53,7 @@ import {
   LockKeyhole,
   TrendingUp,
   House,
-  Utensils,
-  Car,
   ShoppingBag,
-  Heart,
   Ellipsis,
   CalendarDays,
   Info,
@@ -64,8 +61,6 @@ import {
   LoaderCircle,
   PiggyBank,
   BellRing,
-  Trash2,
-  Zap,
   SlidersHorizontal,
   Repeat,
   HeartHandshake,
@@ -76,13 +71,11 @@ import {
   CircleHelp,
   BarChart3,
   Bookmark,
-  Hash,
   StickyNote,
 } from "lucide-react";
 import { flushSync } from "react-dom";
 import { Button, cn } from "./ui/button";
 import {
-  classify,
   demoState,
   emptyState,
   deduplicate,
@@ -139,13 +132,12 @@ import CouplePage from "./couple-page";
 import MonthForecast from "./month-forecast";
 import InvestPage from "./invest-page";
 import {
-  memberLabel,
   sharedExpenses,
   withPayer,
   type Slot,
 } from "@/lib/couple";
 import EmptyState from "./empty-state";
-import { emptyPlanning } from "@/lib/planning";
+import { emptyPersonalSchedule, emptyPlanning } from "@/lib/planning";
 import MobileTools from "./mobile-tools";
 import { categorySuggestion } from "@/lib/analysis";
 import { profileHeader, type ImportProfile } from "@/lib/preferences";
@@ -163,7 +155,6 @@ import { isEconomic, withDefaultCategories } from "@/lib/domain";
 import { toCSV } from "@/lib/export";
 import { apiRequest } from "@/lib/api-client";
 import HelpCenter from "./help-center";
-import { parseQuickCapture } from "@/lib/quick-capture";
 import {
   queueOfflineMutation,
   readOfflineMutations,
@@ -188,6 +179,8 @@ import AppGuard from "./app-guard";
 import SpendingRing from "./spending-ring";
 import DeviceSettings from "./device-settings";
 import EntryHelpers, { ReceiptButton } from "./entry-helpers";
+import EntryForm from "./entry-form";
+import { categoryIcons } from "./category-icons";
 import { frequentEntries } from "@/lib/quick-entry";
 import { isPlannedLaunch, moveToSchedule, realized } from "@/lib/planned";
 import { useMonthSwipe } from "@/lib/month-swipe";
@@ -257,15 +250,6 @@ const bottomNav = [
   { id: "budgets", label: "Orçamento", icon: PiggyBank },
   { id: "calendar", label: "Calendário", icon: CalendarDays },
 ];
-const categoryIcons: Record<string, typeof House> = {
-  home: House,
-  food: Utensils,
-  transport: Car,
-  shopping: ShoppingBag,
-  health: Heart,
-  leisure: Sparkles,
-  sporadic: Zap,
-};
 const storageKey = "nexo-local-v1";
 const currentDate = () =>
   new Date().toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" });
@@ -479,20 +463,9 @@ export default function FinanceApp({
   // made the server show "Offline" and broke hydration.
   const [offline, setOffline] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
-  // Visibility and type chosen in the open form: "Quem pagou" only applies to shared spending.
-  const [draft, setDraft] = useState({
-    owner: "shared",
-    type: "expense",
-    date: "",
-    // "Ainda não paguei": a bill launched today (or earlier) still to pay.
-    unpaid: false,
-  });
-  const [quickText, setQuickText] = useState("");
   // What "Novo lançamento" opens with: empty, a frequent entry, a repeated one
   // or a scanned receipt. A new key remounts the form with these defaults.
   const [entry, setEntry] = useState<EntryPrefill>({ key: "new" });
-  const categoryTouched = useRef(false);
-  const categoryField = useRef<HTMLSelectElement>(null);
   const [hiddenBanner, setHiddenBanner] = useState<string | null>(null);
   // "Espaço local" can be closed for good on this browser.
   const [localBannerOff, setLocalBannerOff] = useState(false);
@@ -640,7 +613,7 @@ export default function FinanceApp({
       e.preventDefault();
       setError("");
       if (key === "n") {
-        setModal("transaction");
+        openEntry();
         return;
       }
       if (page !== "transactions") go("transactions");
@@ -677,13 +650,7 @@ export default function FinanceApp({
         "",
         `${window.location.pathname}${params.size ? `?${params}` : ""}`,
       );
-      setDraft({
-        owner: owner === "me" ? "me" : "shared",
-        type: "expense",
-        date: "",
-        unpaid: false,
-      });
-      setModal("transaction");
+      openEntry();
     }
     if (params.has("importar")) {
       const shared = params.has("compartilhado");
@@ -1137,13 +1104,6 @@ export default function FinanceApp({
   /** Opens "Novo lançamento", optionally filled in. */
   function openEntry(prefill: Omit<EntryPrefill, "key"> = {}) {
     setError("");
-    setDraft({
-      owner: prefill.owner ?? (owner === "me" ? "me" : "shared"),
-      type: prefill.type ?? "expense",
-      date: prefill.date ?? "",
-      unpaid: false,
-    });
-    categoryTouched.current = Boolean(prefill.category);
     setEntry({ key: crypto.randomUUID(), ...prefill });
     setModal("transaction");
   }
@@ -1151,100 +1111,6 @@ export default function FinanceApp({
     () => frequentEntries(state.transactions, currentDate()),
     [state.transactions],
   );
-  // Keeps the payer field in sync with the visibility and type picked in a form.
-  const trackDraft = (e: FormEvent<HTMLFormElement>) => {
-    const field = e.target as HTMLSelectElement;
-    if (
-      field.name === "owner" ||
-      field.name === "type" ||
-      field.name === "date"
-    )
-      setDraft((d) => ({ ...d, [field.name]: field.value }));
-    if (field.name === "unpaid")
-      setDraft((d) => ({
-        ...d,
-        unpaid: (field as unknown as HTMLInputElement).checked,
-      }));
-  };
-  const futureLaunch =
-    (draft.type === "expense" || draft.type === "income") &&
-    Boolean(draft.date) &&
-    draft.date > currentDate();
-  // Not paid yet (today or earlier): it goes to the calendar, like a future one.
-  const unpaidLaunch =
-    !futureLaunch &&
-    draft.unpaid &&
-    (draft.type === "expense" || draft.type === "income");
-  const viewer = (state.viewerSlot === 2 ? 2 : 1) as Slot;
-  // New entries default to the viewer; an edited one keeps its payer, or none.
-  // Tags already used, offered while typing.
-  const knownTags = useMemo(
-    () =>
-      [...new Set(state.transactions.flatMap((t) => t.tags ?? []))].sort(),
-    [state.transactions],
-  );
-  /** "Etiquetas e observação": closed unless the entry already has them. */
-  const extrasField = (t?: Transaction) => (
-    <details className="entry-more" open={Boolean(t?.tags?.length || t?.note)}>
-      <summary>
-        <Hash size={14} aria-hidden="true" /> Etiquetas e observação
-        <small>opcional</small>
-      </summary>
-      <label>
-        Etiquetas
-        <input
-          name="tags"
-          list="known-tags"
-          maxLength={200}
-          autoComplete="off"
-          placeholder="Ex.: viagem-floripa, reforma"
-          defaultValue={t?.tags?.join(", ")}
-        />
-        <small>
-          Separe com vírgula. Juntam gastos de categorias e meses diferentes
-          em Relatórios.
-        </small>
-      </label>
-      <datalist id="known-tags">
-        {knownTags.map((tag) => (
-          <option key={tag} value={tag} />
-        ))}
-      </datalist>
-      <label>
-        Observação
-        <textarea
-          name="note"
-          maxLength={500}
-          rows={2}
-          placeholder="Ex.: dividido em 3x, presente da Ana"
-          defaultValue={t?.note}
-        />
-      </label>
-    </details>
-  );
-  const payerField = (editingPayer?: Slot | null) =>
-    state.viewerSlot !== 0 &&
-    draft.owner === "shared" &&
-    !["income", "transfer", "card_payment"].includes(draft.type) && (
-      <label>
-        Quem pagou
-        <select
-          name="paidBy"
-          defaultValue={
-            editingPayer === undefined ? viewer : (editingPayer ?? "")
-          }
-        >
-          {editingPayer !== undefined && (
-            <option value="">Não informado</option>
-          )}
-          {[viewer, (viewer === 1 ? 2 : 1) as Slot].map((slot) => (
-            <option key={slot} value={slot}>
-              {memberLabel(state, slot)}
-            </option>
-          ))}
-        </select>
-      </label>
-    );
   const go = (id: string) => {
     setPage(id);
     setSidebar(false);
@@ -1437,12 +1303,6 @@ export default function FinanceApp({
   const openEdit = (t: Transaction) => {
     if (suppressClick.current) return;
     setEditing(t);
-    setDraft({
-      owner: t.owner === "shared" ? "shared" : "me",
-      type: typeOf(t),
-      date: t.date,
-      unpaid: false,
-    });
     showModal("edit");
   };
   /**
@@ -2036,6 +1896,36 @@ export default function FinanceApp({
       ...(note ? { note } : {}),
     };
   }
+  /** "Desfazer" for an entry that went to the calendar: takes the item out again. */
+  async function unschedule(target: "household" | "personal", id: string) {
+    const s = stateRef.current,
+      without = <T extends { id: string }>(list: T[] = []) =>
+        list.filter((item) => item.id !== id);
+    let done: boolean;
+    if (target === "household") {
+      const current = s.planning ?? emptyPlanning(),
+        planning = {
+          ...current,
+          payments: without(current.payments),
+          inflows: without(current.inflows),
+        };
+      done = await mutate({ action: "planning", planning }, (x) => ({
+        ...x,
+        planning,
+      }));
+    } else {
+      const current = s.personalSchedule ?? emptyPersonalSchedule(),
+        schedule = {
+          payments: without(current.payments),
+          inflows: without(current.inflows),
+        };
+      done = await mutate({ action: "personalSchedule", schedule }, (x) => ({
+        ...x,
+        personalSchedule: schedule,
+      }));
+    }
+    if (done) setToast("Agendamento desfeito.");
+  }
   async function addTransaction(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -2064,6 +1954,7 @@ export default function FinanceApp({
         (tx.kind === "expense" || tx.kind === "income") &&
         (tx.date > currentDate() || f.get("unpaid") === "on")
       ) {
+        const scheduledId = crypto.randomUUID();
         const plan = scheduleFutureEntry(
           state,
           {
@@ -2075,7 +1966,7 @@ export default function FinanceApp({
             owner: tx.owner === "me" ? "me" : "shared",
             paidBy: tx.paidBy,
           },
-          crypto.randomUUID(),
+          scheduledId,
         );
         const scheduled =
           plan.target === "household"
@@ -2096,6 +1987,7 @@ export default function FinanceApp({
             tx.date > currentDate()
               ? `${tx.amount > 0 ? "Entrada prevista" : "Pagamento agendado"} para ${tx.date.split("-").reverse().join("/")} no Calendário. Entra no saldo quando for marcado como ${tx.amount > 0 ? "recebido" : "pago"}.`
               : `Anotado em ${tx.amount > 0 ? "A receber" : "A pagar"} no Calendário. Entra no saldo quando você marcar como ${tx.amount > 0 ? "recebido" : "pago"}.`,
+            () => unschedule(plan.target, scheduledId),
           );
         }
         return;
@@ -4731,292 +4623,65 @@ export default function FinanceApp({
             </div>
           )}
           {modal === "transaction" && (
-            <form
+            <EntryForm
               key={entry.key}
-              className="entry-form"
+              state={state}
+              today={currentDate()}
+              initial={{
+                type: entry.type ?? "expense",
+                amount: entry.amount ?? 0,
+                description: entry.description ?? "",
+                date:
+                  entry.date ??
+                  (month === currentMonth() ? currentDate() : `${month}-01`),
+                category: entry.category,
+                owner: entry.owner ?? (owner === "me" ? "me" : "shared"),
+              }}
+              busy={busy}
               onSubmit={addTransaction}
-              onChange={trackDraft}
-            >
-              <label className="entry-amount">
-                <span>Valor (R$)</span>
-                <span className="entry-amount-field">
-                  <em aria-hidden="true">R$</em>
-                  <input
-                    name="amount"
-                    inputMode="decimal"
-                    placeholder="0,00"
-                    required
-                    autoComplete="off"
-                    autoFocus={!entry.amount}
-                    defaultValue={
-                      entry.amount
-                        ? (entry.amount / 100).toFixed(2).replace(".", ",")
-                        : undefined
-                    }
-                  />
-                </span>
-              </label>
-              <EntryHelpers
-                frequent={frequent}
-                online={mode === "private"}
-                receiptId={entry.receiptId}
-                onPick={(f) =>
-                  openEntry({
-                    description: f.description,
-                    amount: f.amount,
-                    category: f.category,
-                    owner: f.owner,
-                    type: f.type,
-                    receiptId: entry.receiptId,
-                  })
-                }
-                onScan={(r) => {
-                  const date =
-                    r.date && r.date <= currentDate() ? r.date : undefined;
-                  const description = r.store
-                    ? r.store
-                        .toLowerCase()
-                        .replace(/(^|\s)\S/g, (c) => c.toUpperCase())
-                    : undefined;
-                  openEntry({
-                    description,
-                    amount: r.amount,
-                    date,
-                    category: description
-                      ? classify(description, state.rules)
-                      : undefined,
-                    type: "expense",
-                    receiptId: entry.receiptId,
-                  });
-                  setToast(
-                    r.amount
-                      ? "Nota lida. Confira os dados e salve."
-                      : "Li o QR code, mas o site da Sefaz não mostrou o valor. Digite o valor e salve.",
-                  );
-                }}
-                onReceipt={(id) => setEntry((e) => ({ ...e, receiptId: id }))}
-                onError={setError}
-              />
-              <div className="form-grid">
-                <label className="span-2">
-                  Descrição
-                  <input
-                    name="description"
-                    maxLength={200}
-                    placeholder="Ex.: Mercado da semana"
-                    required
-                    defaultValue={entry.description}
-                    onChange={(e) => {
-                      // The rules suggest the category until one is picked by hand.
-                      if (categoryTouched.current || !categoryField.current)
-                        return;
-                      const suggested = classify(e.target.value, state.rules);
-                      if (state.categories.some((c) => c.id === suggested))
-                        categoryField.current.value = suggested;
-                    }}
-                  />
-                </label>
-                <label>
-                  Tipo
-                  <select name="type" defaultValue={entry.type ?? "expense"}>
-                    <option value="expense">Despesa</option>
-                    <option value="income">Receita</option>
-                    <option value="transfer_out">Transferência de saída</option>
-                    <option value="transfer">
-                      Transferência entre minhas contas
-                    </option>
-                    <option value="card_payment">Pagamento de fatura</option>
-                  </select>
-                </label>
-                <label>
-                  Data
-                  <input
-                    type="date"
-                    name="date"
-                    defaultValue={
-                      entry.date ??
-                      (month === currentMonth() ? currentDate() : `${month}-01`)
-                    }
-                    required
-                  />
-                </label>
-                <label>
-                  Categoria
-                  <select
-                    name="category"
-                    required
-                    ref={categoryField}
-                    defaultValue={entry.category ?? "other"}
-                    onChange={() => {
-                      categoryTouched.current = true;
-                    }}
-                  >
-                    {orderedCategories(state.categories).map((c) => (
-                      <option value={c.id} key={c.id}>
-                        {categoryLabel(c, state.categories)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Visibilidade
-                  <select
-                    name="owner"
-                    defaultValue={
-                      entry.owner ?? (owner === "me" ? "me" : "shared")
-                    }
-                  >
-                    <option value="shared">{ownerLabel.shared}</option>
-                    <option value="me">{ownerLabel.me}</option>
-                  </select>
-                </label>
-                {payerField()}
-              </div>
-              {(draft.type === "expense" || draft.type === "income") &&
-                !futureLaunch && (
-                  <label className="entry-unpaid">
-                    <input
-                      type="checkbox"
-                      role="switch"
-                      name="unpaid"
-                      checked={draft.unpaid}
-                      onChange={() => {}}
-                    />
-                    <span className="cal-switch" aria-hidden="true" />
-                    <span>
-                      <strong>
-                        {draft.type === "income"
-                          ? "Ainda não recebi"
-                          : "Ainda não paguei"}
-                      </strong>
-                      <small>
-                        Vai para{" "}
-                        {draft.type === "income" ? "A receber" : "A pagar"} no
-                        Calendário e só entra no saldo quando você marcar.
-                      </small>
-                    </span>
-                  </label>
-                )}
-              {futureLaunch && (
-                <p className="future-launch-note" role="status">
-                  <CalendarDays size={15} />
-                  <span>
-                    Data futura: vai para o <strong>Calendário</strong> como{" "}
-                    {draft.type === "income"
-                      ? "entrada prevista"
-                      : "pagamento agendado"}
-                    {draft.owner === "me" ? " só seu" : " da casa"} e só entra
-                    no saldo quando for marcado como{" "}
-                    {draft.type === "income" ? "recebido" : "pago"}.
-                  </span>
-                </p>
-              )}
-              {extrasField()}
-              <details className="entry-quick">
-                <summary>Escrever em uma frase</summary>
-                <div className="entry-quick-row">
-                  <input
-                    aria-label="Captura rápida"
-                    value={quickText}
-                    onChange={(e) => setQuickText(e.target.value)}
-                    placeholder="Ex.: gastei 32,50 no mercado"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={async () => {
-                      const capture = parseQuickCapture(
-                        quickText,
-                        currentDate(),
-                        state.rules,
-                      );
-                      if (!capture) {
-                        setError(
-                          "Não encontrei valor e descrição. Ex.: gastei 32,50 no mercado.",
-                        );
-                        return;
-                      }
-                      const tx: Transaction = {
-                        id: crypto.randomUUID(),
-                        date: capture.date,
-                        description: capture.description,
-                        amount: capture.amount,
-                        category: capture.category,
-                        owner: draft.owner === "me" ? "me" : "shared",
-                        account,
-                      };
-                      // A date ahead ("dia 20") is still to pay: it goes to the calendar.
-                      if (capture.date > currentDate()) {
-                        const plan = scheduleFutureEntry(
-                          state,
-                          {
-                            description: tx.description,
-                            amount: tx.amount,
-                            date: tx.date,
-                            category: tx.category,
-                            account: tx.account,
-                            owner: tx.owner === "me" ? "me" : "shared",
-                          },
-                          crypto.randomUUID(),
-                        );
-                        const scheduled =
-                          plan.target === "household"
-                            ? await mutate(
-                                { action: "planning", planning: plan.planning },
-                                (s) => ({ ...s, planning: plan.planning }),
-                              )
-                            : await mutate(
-                                {
-                                  action: "personalSchedule",
-                                  schedule: plan.personalSchedule,
-                                },
-                                (s) => ({
-                                  ...s,
-                                  personalSchedule: plan.personalSchedule,
-                                }),
-                              );
-                        if (scheduled) {
-                          setQuickText("");
-                          setModal(null);
-                          setToast(
-                            `${tx.amount > 0 ? "Entrada prevista" : "Pagamento agendado"} para ${tx.date.split("-").reverse().join("/")} no Calendário.`,
-                          );
-                        }
-                        return;
-                      }
-                      if (
-                        await mutate(
-                          { action: "transactions", transactions: [tx] },
-                          (s) => ({
-                            ...s,
-                            transactions: [tx, ...s.transactions],
-                          }),
-                        )
-                      ) {
-                        setQuickText("");
-                        setModal(null);
-                        setToast("Lançamento rápido registrado.");
-                      }
-                    }}
-                  >
-                    Registrar
-                  </Button>
-                </div>
-              </details>
-              <div className="entry-submit">
-                <Button className="form-submit" disabled={busy}>
-                  {futureLaunch
-                    ? "Agendar no calendário"
-                    : unpaidLaunch
-                      ? draft.type === "income"
-                        ? "Salvar em A receber"
-                        : "Salvar em A pagar"
-                      : "Salvar lançamento"}{" "}
-                  <Check size={16} />
-                </Button>
-              </div>
-            </form>
+              onError={setError}
+              helpers={
+                <EntryHelpers
+                  frequent={frequent}
+                  online={mode === "private"}
+                  receiptId={entry.receiptId}
+                  onPick={(f) =>
+                    openEntry({
+                      description: f.description,
+                      amount: f.amount,
+                      category: f.category,
+                      owner: f.owner,
+                      type: f.type,
+                      receiptId: entry.receiptId,
+                    })
+                  }
+                  onScan={(r) => {
+                    const date =
+                      r.date && r.date <= currentDate() ? r.date : undefined;
+                    const description = r.store
+                      ? r.store
+                          .toLowerCase()
+                          .replace(/(^|\s)\S/g, (c) => c.toUpperCase())
+                      : undefined;
+                    // The category comes from the store's name, as when typing it.
+                    openEntry({
+                      description,
+                      amount: r.amount,
+                      date,
+                      type: "expense",
+                      receiptId: entry.receiptId,
+                    });
+                    setToast(
+                      r.amount
+                        ? "Nota lida. Confira os dados e salve."
+                        : "Li o QR code, mas o site da Sefaz não mostrou o valor. Digite o valor e salve.",
+                    );
+                  }}
+                  onReceipt={(id) => setEntry((e) => ({ ...e, receiptId: id }))}
+                  onError={setError}
+                />
+              }
+            />
           )}
           {modal === "login" && (
             <>
@@ -5207,79 +4872,32 @@ export default function FinanceApp({
             />
           )}
           {modal === "edit" && editing && (
-            <form onSubmit={saveEdit} onChange={trackDraft} key={editing.id}>
-              {editing.reconciliationId && (
-                <p className="modal-description">
-                  Este lançamento faz parte de uma transferência conciliada: só
-                  a descrição e a categoria podem mudar.
-                </p>
-              )}
-              <div className="form-grid">
-                <label>
-                  Descrição
-                  <input
-                    name="description"
-                    maxLength={200}
-                    defaultValue={editing.description}
-                    required
-                  />
-                </label>
-                <label>
-                  Valor (R$)
-                  <input
-                    name="amount"
-                    inputMode="decimal"
-                    defaultValue={(Math.abs(editing.amount) / 100)
-                      .toFixed(2)
-                      .replace(".", ",")}
-                    disabled={Boolean(editing.reconciliationId)}
-                    required
-                  />
-                </label>
-                <label>
-                  Tipo
-                  <select
-                    name="type"
-                    defaultValue={typeOf(editing)}
-                    disabled={Boolean(editing.reconciliationId)}
-                  >
-                    <option value="expense">Despesa</option>
-                    <option value="income">Receita</option>
-                    {editing.kind === "card_purchase" && (
-                      <option value="card_purchase">Compra no cartão</option>
-                    )}
-                    <option value="transfer_out">Transferência de saída</option>
-                    <option value="transfer">
-                      Transferência entre minhas contas
-                    </option>
-                    <option value="card_payment">Pagamento de fatura</option>
-                  </select>
-                </label>
-                <label>
-                  Data
-                  <input
-                    type="date"
-                    name="date"
-                    defaultValue={editing.date}
-                    disabled={Boolean(editing.reconciliationId)}
-                    required
-                  />
-                </label>
-                {categorySelect("category", editing.category)}
-                <label>
-                  Visibilidade
-                  <select
-                    name="owner"
-                    defaultValue={editing.owner === "shared" ? "shared" : "me"}
-                    disabled={Boolean(editing.reconciliationId)}
-                  >
-                    <option value="shared">{ownerLabel.shared}</option>
-                    <option value="me">{ownerLabel.me}</option>
-                  </select>
-                </label>
-                {payerField(editing.paidBy ?? null)}
-              </div>
-              {extrasField(editing)}
+            <EntryForm
+              key={editing.id}
+              state={state}
+              today={currentDate()}
+              editing={editing}
+              initial={{
+                type: typeOf(editing),
+                amount: Math.abs(editing.amount),
+                description: editing.description,
+                date: editing.date,
+                category: editing.category,
+                owner: editing.owner === "shared" ? "shared" : "me",
+                paidBy: editing.paidBy ?? null,
+                tags: editing.tags,
+                note: editing.note,
+              }}
+              busy={busy}
+              onSubmit={saveEdit}
+              onError={setError}
+              onDelete={async () => {
+                if (await deleteTransaction(editing)) {
+                  setModal(null);
+                  setEditing(null);
+                }
+              }}
+            >
               <p className="muted edit-account">Conta: {editing.account}</p>
               <div className="edit-extras">
                 {(editing.kind ?? "expense") === "expense" ||
@@ -5326,26 +4944,7 @@ export default function FinanceApp({
                     />
                   ))}
               </div>
-              <div className="edit-actions">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="danger-button"
-                  disabled={busy}
-                  onClick={async () => {
-                    if (await deleteTransaction(editing)) {
-                      setModal(null);
-                      setEditing(null);
-                    }
-                  }}
-                >
-                  <Trash2 size={15} /> Excluir
-                </Button>
-                <Button disabled={busy}>
-                  Salvar alterações <Check size={16} />
-                </Button>
-              </div>
-            </form>
+            </EntryForm>
           )}
           {modal === "reset" && (
             <>

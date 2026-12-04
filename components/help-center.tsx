@@ -40,10 +40,11 @@ const guides = [
     summary:
       "Mantenha os movimentos atualizados e escolha como cada lançamento será organizado.",
     steps: [
-      "Em Novo lançamento, informe valor, descrição, data e categoria.",
+      "Em Novo lançamento, escolha Saiu ou Entrou e informe valor e descrição. A categoria vem sozinha, pelo que você costuma lançar; toque em outra para trocar.",
+      "No valor, os dígitos entram pelos centavos, como no app do banco: 4590 vira 45,90. Com vírgula, 4590, vira 4.590,00.",
       "Escolha se o lançamento é “Da casa”, que os dois veem, ou “Só meu”, que só você vê.",
       "Lançou errado? Toque em “Desfazer” no aviso que aparece logo depois de salvar.",
-      "Para agilizar, use a captura rápida com frases como “gastei 32,50 no mercado”.",
+      "Para agilizar, escreva ou fale no topo uma frase como “gastei 32,50 no mercado ontem”: o formulário se preenche enquanto você escreve.",
       "Os gastos que se repetem aparecem em Frequentes, no topo: um toque preenche valor, categoria e visibilidade.",
       "Em uma loja, toque em “Ler QR da nota” e fotografe o QR code da nota fiscal: loja, valor e data são preenchidos. “Foto do comprovante” guarda a imagem junto do lançamento.",
       "Para repetir um gasto antigo, abra o lançamento e toque em “Lançar de novo hoje”.",
