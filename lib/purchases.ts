@@ -280,3 +280,45 @@ export function purchasesMonth(planning: Planning | undefined, today: string) {
     plannedTotal: planned.reduce((s, p) => s + p.price, 0),
   };
 }
+
+/** The entries a purchase recorded in Transações when it was bought. */
+export const purchaseEntries = (state: State, id: string) =>
+  state.transactions
+    .filter((t) => t.externalId?.startsWith(`purchase:${id}:`))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+/**
+ * Takes a bought item out of Transações (and so out of the balance and the
+ * Calendário): the entries its purchase recorded go away and the item stays in
+ * Planos de compra only. Items bought before this choice existed were always
+ * recorded; their card installments become the item's own parts, the ones
+ * already due counted as paid, so the control keeps "N de M pagas".
+ */
+export function unrecordPurchase(state: State, id: string, today: string) {
+  const planning = state.planning ?? emptyPlanning(),
+    purchase = planning.purchases?.find((p) => p.id === id);
+  if (!purchase?.bought || purchase.bought.recorded === false) return null;
+  const linked = purchaseEntries(state, id),
+    parts =
+      !purchase.bought.installments && linked.length > 1
+        ? {
+            installments: Math.min(48, linked.length),
+            installmentsPaid: Math.min(
+              48,
+              linked.filter((t) => t.date <= today).length,
+            ),
+            firstDue: linked[0].date,
+          }
+        : {};
+  return {
+    planning: {
+      ...planning,
+      purchases: (planning.purchases ?? []).map((p) =>
+        p.id === id && p.bought
+          ? { ...p, bought: { ...p.bought, ...parts, recorded: false } }
+          : p,
+      ),
+    },
+    remove: linked.map((t) => t.id),
+  };
+}

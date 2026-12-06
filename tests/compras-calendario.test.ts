@@ -23,8 +23,10 @@ import {
   plannedPurchases,
   purchasesSummary,
   savingPlan,
+  unrecordPurchase,
   warrantyState,
 } from "../lib/purchases";
+import { recordedMonths } from "../lib/period";
 import { buildCalendarFeed } from "../lib/calendar-feed";
 import { coupleMonthSummary } from "../lib/couple";
 import { warrantyAlerts } from "../lib/alerts";
@@ -476,4 +478,56 @@ test("plano parcelado no cartão e lançado usa as parcelas do cartão no contro
   const good = householdGoods(result.planning)[0];
   assert.equal(good.bought.recorded, true);
   assert.equal(good.bought.installments, 6);
+});
+
+test("compra antiga lançada sai dos gastos e do Calendário e guarda as parcelas", () => {
+  const s = base();
+  s.planning!.cards = [{ id: "nu", name: "Nubank", closingDay: 5, dueDay: 12, limit: 1000000 }];
+  s.planning!.purchases = [purchase({ id: "e", name: "Escrivaninha", price: 120000 })];
+  const bought = buyPurchase(
+    s,
+    "e",
+    {
+      date: "2026-10-10",
+      price: 120000,
+      record: true,
+      owner: "shared",
+      payment: { method: "card", cardId: "nu", installments: 4 },
+    },
+    uuid,
+  )!;
+  // Bought before the choice existed: no "recorded" and no parts of its own.
+  const legacy = bought.planning.purchases!.map((p) => {
+    const { recorded: _r, installments: _i, installmentsPaid: _p, firstDue: _f, ...rest } = p.bought!;
+    return { ...p, bought: rest };
+  });
+  s.planning = { ...bought.planning, purchases: legacy };
+  s.transactions = [...bought.transactions, tx({ date: "2026-12-01", amount: -5000 })];
+  assert.ok(launchedOfMonth(s, "2027-01").some((t) => t.description.startsWith("Escrivaninha")));
+  const result = unrecordPurchase(s, "e", "2026-12-10")!;
+  assert.equal(result.remove.length, 4);
+  const next: State = {
+    ...s,
+    planning: result.planning,
+    transactions: s.transactions.filter((t) => !result.remove.includes(t.id)),
+  };
+  assert.equal(next.transactions.length, 1);
+  assert.equal(launchedOfMonth(next, "2027-01").length, 0);
+  assert.equal(calendarEntries(next, "2027-01", "2026-12-10").length, 0);
+  const good = householdGoods(next.planning)[0];
+  assert.equal(good.bought.recorded, false);
+  assert.equal(good.bought.installments, 4);
+  // October, November and December's parts are already due.
+  assert.equal(good.bought.installmentsPaid, 3);
+  assert.equal(installmentPlan(good, "2026-12-10")!.remaining, 30000);
+  // Already out: nothing to do.
+  assert.equal(unrecordPurchase(next, "e", "2026-12-10"), null);
+});
+
+test("lista de meses: inclui meses com itens do Calendário e compras, não só lançamentos", () => {
+  const s = base();
+  s.transactions = [tx({ date: "2026-11-03", amount: -100 })];
+  s.planning!.payments = [{ id: "p", name: "IPTU", amount: 1000, date: "2026-06-10", paid: true }];
+  s.personalSchedule = { payments: [], inflows: [{ id: "i", name: "Freela", amount: 500, date: "2026-08-01", repeat: "once", received: [] }] };
+  assert.deepEqual(recordedMonths(s).sort(), ["2026-06", "2026-08", "2026-11"]);
 });

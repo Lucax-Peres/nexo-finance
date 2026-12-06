@@ -1201,6 +1201,62 @@ test("planos de compra: planejar, guardar, comprar e ver nos bens da casa", asyn
   expect(errors).toEqual([]);
 });
 
+test("compra antiga lançada sai dos gastos e do Calendário pelo botão, guardando as parcelas", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("dialog", (dialog) => dialog.accept());
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" });
+  const month = (by: number) => {
+    const d = new Date(`${today.slice(0, 7)}-10T12:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() + by);
+    return d.toISOString().slice(0, 10);
+  };
+  // Bought before the choice existed: 3 card parts recorded in Transações.
+  await page.addInitScript(
+    (dates) => {
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "1");
+      const part = (i: number) => ({
+        id: `esc-${i}`, date: dates[i], description: `Escrivaninha (${i + 1}/3)`, amount: -40000,
+        category: "other", owner: "shared", account: "Conta principal", kind: "expense",
+        externalId: `purchase:esc:${i}`,
+      });
+      localStorage.setItem(
+        "nexo-local-v1",
+        JSON.stringify({
+          transactions: [part(0), part(1), part(2)],
+          categories: [],
+          rules: [],
+          budgets: {},
+          planning: {
+            incomes: [0, 0], goals: [], payments: [], bills: [], inflows: [], cards: [],
+            purchases: [{
+              id: "esc", name: "Escrivaninha", price: 120000, priority: "medium", saved: 0,
+              createdAt: dates[0], bought: { date: dates[0], price: 120000 },
+            }],
+          },
+        }),
+      );
+    },
+    [month(-1), month(0), month(1)],
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "Planos de compra", exact: true }).click();
+  await page.getByRole("tab", { name: /^Bens da casa/ }).click();
+  const good = page.locator(".purchase-good", { hasText: "Escrivaninha" });
+  await expect(good).toContainText("Lançado em Transações");
+  await good.getByRole("button", { name: "Tirar dos gastos" }).click();
+  await expect(good).toContainText("Não conta como gasto");
+  await expect(good.locator(".purchase-parts")).toContainText("3x de R$ 400,00");
+  await expect(good.getByRole("button", { name: "Tirar dos gastos" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Calendário", exact: true }).first().click();
+  await page.getByLabel("Período").selectOption(month(1).slice(0, 7));
+  await expect(page.locator(".calendar-page")).not.toContainText("Escrivaninha");
+  expect(errors).toEqual([]);
+});
+
 test("celular: frequentes preenchem o lançamento, lançar de novo e modo discreto esconde valores", async ({
   page,
 }) => {

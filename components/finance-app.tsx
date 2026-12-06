@@ -166,7 +166,7 @@ import FirstSteps from "./first-steps";
 import PeriodPicker from "./period-picker";
 import { firstSteps, hasFinanceData } from "@/lib/onboarding";
 import { monthEndForecast } from "@/lib/month-end";
-import { periodMonths, shiftMonth } from "@/lib/period";
+import { periodMonths, recordedMonths, shiftMonth } from "@/lib/period";
 import { ownerFilters, ownerLabel } from "@/lib/glossary";
 import SummaryLine from "./summary-line";
 import type { DueItem } from "@/lib/reminders";
@@ -728,11 +728,8 @@ export default function FinanceApp({
       window.removeEventListener("offline", disconnected);
     };
   }, []);
-  // Months with entries: the period list reaches back to the first of them.
-  const dataMonths = useMemo(
-    () => [...new Set(state.transactions.map((t) => t.date.slice(0, 7)))],
-    [state.transactions],
-  );
+  // Months with something recorded: the period list reaches back to the first.
+  const dataMonths = useMemo(() => recordedMonths(state), [state]);
   /**
    * Moving to another month slides the page's content in from the side of the
    * month chosen (View Transitions, where the browser has them).

@@ -1021,6 +1021,25 @@ test("API: autenticação, privacidade, persistência, deduplicação e logout r
       })
     ).status(),
   ).toBe(404);
+  // Taken out of the spending: the entry goes, the good stays in the plans.
+  const out = await a.post("/api/finance", {
+    data: { action: "purchaseUnrecord", id: "api-purchase" },
+  });
+  expect(out.status(), await out.text()).toBe(200);
+  const afterOut = await out.json();
+  expect(afterOut.state.planning.purchases[0].bought.recorded).toBe(false);
+  expect(
+    (await (await b.get("/api/finance")).json()).transactions.some(
+      (t: { description: string }) => t.description === "Cafeteira API",
+    ),
+  ).toBe(false);
+  expect(
+    (
+      await a.post("/api/finance", {
+        data: { action: "purchaseUnrecord", id: "api-purchase" },
+      })
+    ).status(),
+  ).toBe(404);
   await a.post("/api/finance", {
     data: { action: "planning", planning: { ...currentPlanning, purchases: [] } },
   });

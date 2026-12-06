@@ -5,6 +5,7 @@ import {
   Check,
   CheckCircle2,
   ExternalLink,
+  EyeOff,
   PackageCheck,
   Pencil,
   PiggyBank,
@@ -33,7 +34,9 @@ import {
   priorityLabel,
   purchasesMonth,
   purchasesSummary,
+  purchaseEntries,
   savingPlan,
+  unrecordPurchase,
   warrantyFrom,
   warrantyState,
   type BuyInput,
@@ -573,6 +576,28 @@ export default function PurchasesPage({
     );
   }
 
+  /** Takes a bought item out of Transações and the Calendário; it stays here. */
+  async function unrecord(p: Purchase) {
+    const count = purchaseEntries(state, p.id).length;
+    if (
+      !window.confirm(
+        `Tirar “${p.name}” dos gastos? ${count === 1 ? "O lançamento da compra sai" : `Os ${count} lançamentos da compra saem`} de Transações e do Calendário, e o item continua aqui nos Planos de compra${count > 1 ? ", com as parcelas" : ""}.`,
+      )
+    )
+      return;
+    const ok = await mutate({ action: "purchaseUnrecord", id: p.id }, (s) => {
+      const result = unrecordPurchase(s, p.id, today);
+      return result
+        ? {
+            ...s,
+            planning: result.planning,
+            transactions: s.transactions.filter((t) => !result.remove.includes(t.id)),
+          }
+        : s;
+    });
+    if (ok) notify(`“${p.name}” saiu dos gastos e do Calendário.`);
+  }
+
   function remove(p: Purchase, fromGoods = false) {
     if (
       !window.confirm(
@@ -851,6 +876,9 @@ export default function PurchasesPage({
           {goods.map((p) => {
             const w = warrantyState(p, today),
               plan = installmentPlan(p, today),
+              // Older items count only while their entries are still there.
+              recorded =
+                p.bought.recorded !== false && purchaseEntries(state, p.id).length > 0,
               panel = open?.id === p.id ? open.panel : null;
             return (
               <article key={p.id} className="panel purchase-good">
@@ -864,10 +892,8 @@ export default function PurchasesPage({
                       <strong>{money(p.bought.price)}</strong>
                       <span>Comprado em {brDate(p.bought.date)}</span>
                       {p.bought.store && <span>{p.bought.store}</span>}
-                      <span className={cn("purchase-record-tag", p.bought.recorded === false && "off")}>
-                        {p.bought.recorded === false
-                          ? "Não conta como gasto"
-                          : "Lançado em Transações"}
+                      <span className={cn("purchase-record-tag", !recorded && "off")}>
+                        {recorded ? "Lançado em Transações" : "Não conta como gasto"}
                       </span>
                     </p>
                   </div>
@@ -933,6 +959,11 @@ export default function PurchasesPage({
                   <Button size="sm" variant="outline" onClick={() => toggle(p.id, "warranty")}>
                     <ShieldCheck size={15} /> Garantia
                   </Button>
+                  {recorded && (
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void unrecord(p)}>
+                      <EyeOff size={15} /> Tirar dos gastos
+                    </Button>
+                  )}
                   <Button
                     size="icon"
                     variant="ghost"
