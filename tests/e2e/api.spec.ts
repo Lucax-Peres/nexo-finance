@@ -986,6 +986,8 @@ test("API: autenticação, privacidade, persistência, deduplicação e logout r
       input: {
         date: "2026-12-01",
         price: 48000,
+        // Asked to count as spending (the default keeps it in the plans only).
+        record: true,
         owner: "shared",
         paidBy: 1,
         payment: { method: "account" },
@@ -995,6 +997,7 @@ test("API: autenticação, privacidade, persistência, deduplicação e logout r
   expect(bought.status(), await bought.text()).toBe(200);
   const afterBuy = await bought.json();
   expect(afterBuy.inserted).toBe(1);
+  expect(afterBuy.state.planning.purchases[0].bought.recorded).toBe(true);
   expect(afterBuy.state.planning.purchases[0].bought.price).toBe(48000);
   expect(
     (await (await b.get("/api/finance")).json()).transactions.some(

@@ -106,17 +106,29 @@ export type BuyInput = {
   price: number;
   store?: string;
   warrantyUntil?: string;
+  /** Show the end of the warranty in the Calendário. */
+  remindWarranty?: boolean;
+  /**
+   * Also record the spending in Transações (and card invoices). Off by
+   * default: a plan stays in Planos de compra unless the couple asks.
+   */
+  record?: boolean;
+  /** Paid in parts (kept here when not recorded): count, first due date, already paid. */
+  installments?: number;
+  firstDue?: string;
+  installmentsPaid?: number;
   owner: "shared" | "me";
   paidBy?: 1 | 2;
-  /** Paid from an account, or on a card in `installments` (1 = à vista). */
+  /** When recorded: from an account, or on a card in `installments` (1 = à vista). */
   payment: { method: "account" } | { method: "card"; cardId: string; installments: number };
 };
 
 /**
- * Records a planned purchase as bought: the household's goods keep it with
- * the price paid, and the spending goes to Transações (shared by default,
- * card installments split to the cent across invoices). Returns null when the
- * item is gone or already bought.
+ * Records a planned purchase as bought. The household's goods keep it with the
+ * price paid and, when paid in parts, how many and how many are paid. The
+ * spending goes to Transações (card installments split to the cent across
+ * invoices) only when `record` is on. Returns null when the item is gone or
+ * already bought.
  */
 export function buyPurchase(
   state: State,
@@ -127,6 +139,7 @@ export function buyPurchase(
   const planning = state.planning ?? emptyPlanning(),
     purchase = planning.purchases?.find((p) => p.id === id);
   if (!purchase || purchase.bought) return null;
+  const record = input.record === true;
   const category = state.categories.some((c) => c.id === "shopping")
     ? "shopping"
     : (state.categories.find((c) => c.id === "other") ?? state.categories[0]).id;
@@ -134,7 +147,7 @@ export function buyPurchase(
     input.payment.method === "card"
       ? planning.cards.find((c) => c.id === (input.payment as { cardId: string }).cardId)
       : undefined;
-  if (input.payment.method === "card" && !card) return null;
+  if (record && input.payment.method === "card" && !card) return null;
   const base: Transaction = {
     id: uuid(),
     date: input.date,
@@ -150,10 +163,18 @@ export function buyPurchase(
       ? { cardId: card.id, statementMonth: statementMonth(input.date, card.closingDay) }
       : {}),
   };
-  const installments =
+  const cardParts =
     input.payment.method === "card" ? input.payment.installments : 1;
-  const transactions =
-    card && installments > 1
+  // Parts for the control here: the card's when recorded on a card, otherwise
+  // the ones typed in.
+  const parts = Math.min(
+    48,
+    Math.max(1, record && card ? cardParts : (input.installments ?? 1)),
+  );
+  const installments = cardParts;
+  const transactions = !record
+    ? []
+    : card && installments > 1
       ? cardInstallments(base, installments, card.closingDay).map((t, i) => ({
           ...t,
           id: i === 0 ? base.id : uuid(),
@@ -172,11 +193,90 @@ export function buyPurchase(
                 price: input.price,
                 ...(input.store?.trim() ? { store: input.store.trim() } : {}),
                 ...(input.warrantyUntil ? { warrantyUntil: input.warrantyUntil } : {}),
+                ...(input.warrantyUntil && input.remindWarranty
+                  ? { remindWarranty: true }
+                  : {}),
+                recorded: record,
+                ...(parts > 1
+                  ? {
+                      installments: parts,
+                      installmentsPaid: Math.min(
+                        parts,
+                        Math.max(0, input.installmentsPaid ?? 0),
+                      ),
+                      firstDue: input.firstDue ?? addMonths(input.date, 1),
+                    }
+                  : {}),
               },
             }
           : p,
       ),
     },
     transactions,
+  };
+}
+
+type Bought = NonNullable<Purchase["bought"]>;
+
+/**
+ * An item paid in parts, month by month: the value of each part (cents split
+ * so the parts add up to the price), how many are paid, what is late and what
+ * falls in the current month. Null for items paid at once.
+ */
+export function installmentPlan(p: Purchase, today: string) {
+  const b = p.bought as Bought | undefined;
+  if (!b || !b.installments || b.installments < 2) return null;
+  const n = b.installments,
+    base = Math.floor(b.price / n),
+    extra = b.price - base * n,
+    first = b.firstDue ?? addMonths(b.date, 1),
+    parts = Array.from({ length: n }, (_, i) => ({
+      index: i + 1,
+      amount: base + (i < extra ? 1 : 0),
+      date: addMonths(first, i),
+    }));
+  const paid = Math.min(n, Math.max(0, b.installmentsPaid ?? 0)),
+    month = today.slice(0, 7),
+    open = parts.slice(paid);
+  const dueByToday = parts.filter((x) => x.date <= today).length,
+    late = Math.max(0, dueByToday - paid),
+    // Still to pay this month: the late ones and the one due in the month.
+    thisMonth = open.filter((x) => x.date.slice(0, 7) <= month);
+  const paidAmount = parts.slice(0, paid).reduce((s, x) => s + x.amount, 0);
+  return {
+    count: n,
+    paid,
+    amount: parts[0].amount,
+    paidAmount,
+    remaining: b.price - paidAmount,
+    late,
+    next: open[0] ?? null,
+    thisMonth: thisMonth.reduce((s, x) => s + x.amount, 0),
+    thisMonthCount: thisMonth.length,
+    done: paid >= n,
+  };
+}
+
+/**
+ * The couple's monthly control of their purchases: what the parts due this
+ * month add up to, what is still to pay and what is already paid, plus what is
+ * set aside for the plans still to buy. Nothing here counts as spending in
+ * Transações unless an item was recorded there.
+ */
+export function purchasesMonth(planning: Planning | undefined, today: string) {
+  const plans = householdGoods(planning)
+    .map((p) => ({ p, plan: installmentPlan(p, today) }))
+    .filter((x): x is { p: Purchase & { bought: Bought }; plan: NonNullable<ReturnType<typeof installmentPlan>> } => Boolean(x.plan));
+  const active = plans.filter((x) => !x.plan.done),
+    planned = plannedPurchases(planning);
+  return {
+    dueThisMonth: active.reduce((s, x) => s + x.plan.thisMonth, 0),
+    dueCount: active.reduce((s, x) => s + x.plan.thisMonthCount, 0),
+    late: active.reduce((s, x) => s + x.plan.late, 0),
+    remaining: active.reduce((s, x) => s + x.plan.remaining, 0),
+    paid: plans.reduce((s, x) => s + x.plan.paidAmount, 0),
+    activeCount: active.length,
+    saved: planned.reduce((s, p) => s + Math.min(p.saved, p.price), 0),
+    plannedTotal: planned.reduce((s, p) => s + p.price, 0),
   };
 }

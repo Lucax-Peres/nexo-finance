@@ -3,6 +3,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import {
   CalendarClock,
   Check,
+  CheckCircle2,
   ExternalLink,
   PackageCheck,
   Pencil,
@@ -11,18 +12,26 @@ import {
   ShieldCheck,
   ShoppingBag,
   Trash2,
+  Wallet,
 } from "lucide-react";
 import { Button, cn } from "./ui/button";
 import Sheet from "./sheet";
 import type { State } from "@/lib/domain";
-import { emptyPlanning, type Planning, type Purchase } from "@/lib/planning";
+import {
+  addMonths,
+  emptyPlanning,
+  type Planning,
+  type Purchase,
+} from "@/lib/planning";
 import { memberLabel, type Slot } from "@/lib/couple";
 import { parseAmount } from "@/lib/import";
 import {
   buyPurchase,
   householdGoods,
+  installmentPlan,
   plannedPurchases,
   priorityLabel,
+  purchasesMonth,
   purchasesSummary,
   savingPlan,
   warrantyFrom,
@@ -170,6 +179,9 @@ function BuyForm({
     [payment, setPayment] = useState("account"),
     [owner, setOwner] = useState<"shared" | "me">("shared"),
     [warranty, setWarranty] = useState("12"),
+    [parts, setParts] = useState(1),
+    // Off by default: the plan does not count as spending unless asked.
+    [record, setRecord] = useState(false),
     [error, setError] = useState("");
   const viewer = state.viewerSlot;
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -186,22 +198,30 @@ function BuyForm({
             ? undefined
             : warrantyFrom(date, Number(warranty));
       const paidBy = f.get("paidBy") ? (Number(f.get("paidBy")) as 1 | 2) : undefined;
+      const paidCount = Number(f.get("paidCount") || 0);
+      if (parts > 1 && (paidCount < 0 || paidCount > parts))
+        throw Error(`Parcelas pagas: de 0 a ${parts}.`);
       setError("");
       await onBuy({
         date,
         price,
         store: String(f.get("store") ?? "").trim() || undefined,
         warrantyUntil,
+        remindWarranty: Boolean(warrantyUntil && f.get("remindWarranty")),
+        record,
+        installments: parts,
+        ...(parts > 1
+          ? {
+              firstDue: String(f.get("firstDue") || "") || addMonths(date, 1),
+              installmentsPaid: paidCount,
+            }
+          : {}),
         owner,
         ...(owner === "shared" && paidBy ? { paidBy } : {}),
         payment:
-          payment === "account"
-            ? { method: "account" }
-            : {
-                method: "card",
-                cardId: payment,
-                installments: Number(f.get("installments") || 1),
-              },
+          record && payment !== "account"
+            ? { method: "card", cardId: payment, installments: parts }
+            : { method: "account" },
       });
     } catch (failure) {
       setError(
@@ -231,27 +251,42 @@ function BuyForm({
           />
         </label>
         <label>
-          Pagamento
-          <select value={payment} onChange={(e) => setPayment(e.target.value)}>
-            <option value="account">Conta (à vista)</option>
-            {cards.map((c) => (
-              <option key={c.id} value={c.id}>
-                Cartão {c.name}
+          Parcelas
+          <select
+            name="installments"
+            value={parts}
+            onChange={(e) => setParts(Number(e.target.value))}
+          >
+            {Array.from({ length: 48 }, (_, i) => i + 1).map((n) => (
+              <option key={n} value={n}>
+                {n === 1 ? "À vista" : `${n}x`}
               </option>
             ))}
           </select>
         </label>
-        {payment !== "account" && (
-          <label>
-            Parcelas
-            <select name="installments" defaultValue="1">
-              {Array.from({ length: 24 }, (_, i) => i + 1).map((n) => (
-                <option key={n} value={n}>
-                  {n === 1 ? "À vista" : `${n}x`}
-                </option>
-              ))}
-            </select>
-          </label>
+        {parts > 1 && (
+          <>
+            <label>
+              1ª parcela em
+              <input
+                name="firstDue"
+                type="date"
+                required
+                defaultValue={addMonths(today, 1)}
+              />
+            </label>
+            <label>
+              Parcelas já pagas
+              <input
+                name="paidCount"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={parts}
+                defaultValue={0}
+              />
+            </label>
+          </>
         )}
         <label>
           Loja (opcional)
@@ -275,30 +310,72 @@ function BuyForm({
             <input name="warrantyUntil" type="date" required />
           </label>
         )}
-        <label>
-          Visibilidade
-          <select
-            value={owner}
-            onChange={(e) => setOwner(e.target.value as "shared" | "me")}
-          >
-            <option value="shared">Compartilhado</option>
-            <option value="me">Pessoal</option>
-          </select>
+      </div>
+      {warranty !== "0" && (
+        <label className="checkbox-label">
+          <input type="checkbox" name="remindWarranty" />
+          Lembrar o fim da garantia no Calendário
         </label>
-        {owner === "shared" && viewer !== 0 && (
+      )}
+      <label className="purchase-record">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={record}
+          onChange={(e) => setRecord(e.target.checked)}
+        />
+        <span className="cal-switch" aria-hidden="true" />
+        <span>
+          <strong>Lançar como gasto em Transações</strong>
+          <small>
+            {record
+              ? "A compra entra no saldo do mês e nas faturas, se for no cartão."
+              : "Desligado, a compra fica só aqui: não entra no saldo nem no Calendário."}
+          </small>
+        </span>
+      </label>
+      {record && (
+        <div className="form-grid">
           <label>
-            Quem pagou
-            <select name="paidBy" defaultValue={String(viewer ?? 1)}>
-              <option value="1">{memberLabel(state, 1)}</option>
-              <option value="2">{memberLabel(state, 2)}</option>
+            Pagamento
+            <select value={payment} onChange={(e) => setPayment(e.target.value)}>
+              <option value="account">Conta</option>
+              {cards.map((c) => (
+                <option key={c.id} value={c.id}>
+                  Cartão {c.name}
+                </option>
+              ))}
             </select>
           </label>
-        )}
-      </div>
+          <label>
+            Visibilidade
+            <select
+              value={owner}
+              onChange={(e) => setOwner(e.target.value as "shared" | "me")}
+            >
+              <option value="shared">Da casa</option>
+              <option value="me">Só meu</option>
+            </select>
+          </label>
+          {owner === "shared" && viewer !== 0 && (
+            <label>
+              Quem pagou
+              <select name="paidBy" defaultValue={String(viewer ?? 1)}>
+                <option value="1">{memberLabel(state, 1)}</option>
+                <option value="2">{memberLabel(state, 2)}</option>
+              </select>
+            </label>
+          )}
+        </div>
+      )}
       <p className="muted">
-        A despesa entra em Transações na categoria Compras
-        {payment !== "account" ? ", nas faturas do cartão" : ""}, e o item passa
-        para os bens da casa.
+        {record
+          ? payment !== "account"
+            ? `Entra em Transações nas faturas do cartão${parts > 1 ? `, em ${parts}x` : ""}.`
+            : `Entra em Transações na data da compra, pelo valor total${parts > 1 ? "; as parcelas ficam acompanhadas aqui" : ""}.`
+          : parts > 1
+            ? `As ${parts} parcelas ficam acompanhadas aqui, mês a mês.`
+            : "O item passa para os bens da casa."}
       </p>
       {error && (
         <p className="error-message" role="alert">
@@ -361,6 +438,7 @@ export default function PurchasesPage({
     planned = plannedPurchases(planning),
     goods = householdGoods(planning),
     summary = purchasesSummary(planning, today),
+    month = purchasesMonth(planning, today),
     [tab, setTab] = useState<"planned" | "goods">("planned"),
     [open, setOpen] = useState<{ id: string; panel: "save" | "buy" | "edit" | "warranty" } | null>(null),
     [error, setError] = useState(""),
@@ -467,8 +545,32 @@ export default function PurchasesPage({
     if (ok) {
       setOpen(null);
       setTab("goods");
-      notify(`“${p.name}” comprado! A despesa foi lançada e o item está nos bens da casa.`);
+      notify(
+        input.record
+          ? `“${p.name}” comprado! A despesa foi lançada em Transações e o item está nos bens da casa.`
+          : `“${p.name}” comprado! Fica nos bens da casa, sem contar como gasto.`,
+      );
     }
+  }
+
+  /** One more part paid (or one less, to undo a tap). */
+  function markPart(p: Purchase, delta: 1 | -1) {
+    const plan = installmentPlan(p, today);
+    if (!plan || !p.bought) return;
+    const paid = Math.min(plan.count, Math.max(0, plan.paid + delta));
+    void savePurchases(
+      (list) =>
+        list.map((item) =>
+          item.id === p.id && item.bought
+            ? { ...item, bought: { ...item.bought, installmentsPaid: paid } }
+            : item,
+        ),
+      delta > 0
+        ? paid >= plan.count
+          ? `“${p.name}”: última parcela paga. Quitado!`
+          : `“${p.name}”: parcela ${paid} de ${plan.count} paga.`
+        : `“${p.name}”: ${paid} de ${plan.count} parcelas pagas.`,
+    );
   }
 
   function remove(p: Purchase, fromGoods = false) {
@@ -488,48 +590,56 @@ export default function PurchasesPage({
 
   return (
     <div className="purchases-page">
-      <section className="purchases-summary" aria-label="Resumo dos planos de compra">
+      <section className="purchases-summary" aria-label="Controle do mês dos planos de compra">
         <Stat
-          icon={<ShoppingBag size={18} />}
-          label="Planejado"
-          value={money(summary.plannedTotal)}
-          detail={`${summary.plannedCount} ${summary.plannedCount === 1 ? "plano" : "planos"}`}
+          icon={<CalendarClock size={18} />}
+          label="Parcelas deste mês"
+          value={money(month.dueThisMonth)}
+          detail={
+            month.late
+              ? `${month.late} ${month.late === 1 ? "parcela atrasada" : "parcelas atrasadas"}`
+              : month.dueCount
+                ? `${month.dueCount} ${month.dueCount === 1 ? "parcela a pagar" : "parcelas a pagar"}`
+                : month.activeCount
+                  ? "Tudo pago neste mês"
+                  : "Nenhuma compra parcelada"
+          }
+        />
+        <Stat
+          icon={<Wallet size={18} />}
+          label="Falta pagar"
+          value={money(month.remaining)}
+          detail={`${month.activeCount} ${month.activeCount === 1 ? "compra parcelada" : "compras parceladas"}`}
+        />
+        <Stat
+          icon={<CheckCircle2 size={18} />}
+          label="Já pago"
+          value={money(month.paid)}
+          detail="Das parcelas registradas aqui"
         />
         <Stat
           icon={<PiggyBank size={18} />}
-          label="Já guardado"
-          value={money(summary.saved)}
+          label="Guardado para os planos"
+          value={money(month.saved)}
           detail={
-            summary.plannedTotal
-              ? `${Math.round((summary.saved / summary.plannedTotal) * 100)}% do planejado`
+            month.plannedTotal
+              ? `de ${money(month.plannedTotal)} planejados`
               : "Nada planejado ainda"
           }
         >
           <span className="purchase-bar" aria-hidden>
             <i
               style={{
-                width: `${summary.plannedTotal ? Math.min(100, (summary.saved / summary.plannedTotal) * 100) : 0}%`,
+                width: `${month.plannedTotal ? Math.min(100, (month.saved / month.plannedTotal) * 100) : 0}%`,
               }}
             />
           </span>
         </Stat>
-        <Stat
-          icon={<PackageCheck size={18} />}
-          label="Bens da casa"
-          value={money(summary.goodsTotal)}
-          detail={`${summary.goodsCount} ${summary.goodsCount === 1 ? "item comprado" : "itens comprados"}`}
-        />
-        <Stat
-          icon={<ShieldCheck size={18} />}
-          label="Garantias"
-          value={String(summary.endingWarranties.length)}
-          detail={
-            summary.endingWarranties.length
-              ? "terminam nos próximos 60 dias"
-              : "nenhuma termina em 60 dias"
-          }
-        />
       </section>
+      <p className="purchases-note muted">
+        Os planos de compra não contam como gasto nem entram no Calendário, a
+        menos que vocês escolham ao marcar como comprado.
+      </p>
 
       <div className="purchases-toolbar">
         <div className="purchases-tabs" role="tablist" aria-label="Planos de compra">
@@ -740,6 +850,7 @@ export default function PurchasesPage({
           )}
           {goods.map((p) => {
             const w = warrantyState(p, today),
+              plan = installmentPlan(p, today),
               panel = open?.id === p.id ? open.panel : null;
             return (
               <article key={p.id} className="panel purchase-good">
@@ -753,6 +864,11 @@ export default function PurchasesPage({
                       <strong>{money(p.bought.price)}</strong>
                       <span>Comprado em {brDate(p.bought.date)}</span>
                       {p.bought.store && <span>{p.bought.store}</span>}
+                      <span className={cn("purchase-record-tag", p.bought.recorded === false && "off")}>
+                        {p.bought.recorded === false
+                          ? "Não conta como gasto"
+                          : "Lançado em Transações"}
+                      </span>
                     </p>
                   </div>
                   <span className={cn("purchase-warranty", w.kind)}>
@@ -767,6 +883,52 @@ export default function PurchasesPage({
                           : `Garantia até ${brDate(w.until)}`}
                   </span>
                 </div>
+                {plan && (
+                  <div className={cn("purchase-parts", plan.done && "done", plan.late > 0 && "late")}>
+                    <div className="purchase-parts-head">
+                      <strong>
+                        {plan.count}x de {money(plan.amount)}
+                      </strong>
+                      <span>
+                        {plan.paid} de {plan.count} pagas
+                      </span>
+                    </div>
+                    <span
+                      className="purchase-bar"
+                      role="img"
+                      aria-label={`${plan.paid} de ${plan.count} parcelas pagas`}
+                    >
+                      <i style={{ width: `${(plan.paid / plan.count) * 100}%` }} />
+                    </span>
+                    <p>
+                      Pago {money(plan.paidAmount)} · falta {money(plan.remaining)}
+                      {plan.done
+                        ? " · quitado"
+                        : plan.late > 0
+                          ? ` · ${plan.late} ${plan.late === 1 ? "parcela atrasada" : "parcelas atrasadas"}`
+                          : plan.next
+                            ? ` · próxima em ${brDate(plan.next.date)}`
+                            : ""}
+                    </p>
+                    <div className="purchase-parts-actions">
+                      {!plan.done && (
+                        <Button size="sm" disabled={busy} onClick={() => markPart(p, 1)}>
+                          <Check size={15} /> Paguei a parcela {plan.paid + 1}
+                        </Button>
+                      )}
+                      {plan.paid > 0 && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={busy}
+                          onClick={() => markPart(p, -1)}
+                        >
+                          Desmarcar a última
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                )}
                 <div className="purchase-actions">
                   <Button size="sm" variant="outline" onClick={() => toggle(p.id, "warranty")}>
                     <ShieldCheck size={15} /> Garantia
@@ -785,23 +947,32 @@ export default function PurchasesPage({
                     className="purchase-inline purchase-reserve"
                     onSubmit={(e) => {
                       e.preventDefault();
-                      const until = String(new FormData(e.currentTarget).get("until") || "");
+                      const f = new FormData(e.currentTarget),
+                        until = String(f.get("until") || ""),
+                        remind = Boolean(until && f.get("remind"));
                       void savePurchases(
                         (list) =>
-                          list.map((item) =>
-                            item.id === p.id && item.bought
-                              ? {
-                                  ...item,
-                                  bought: {
-                                    date: item.bought.date,
-                                    price: item.bought.price,
-                                    ...(item.bought.store ? { store: item.bought.store } : {}),
-                                    ...(until ? { warrantyUntil: until } : {}),
-                                  },
-                                }
-                              : item,
-                          ),
-                        until ? "Garantia atualizada. O fim aparece no Calendário." : "Garantia removida.",
+                          list.map((item) => {
+                            if (item.id !== p.id || !item.bought) return item;
+                            const {
+                              warrantyUntil: _until,
+                              remindWarranty: _remind,
+                              ...rest
+                            } = item.bought;
+                            return {
+                              ...item,
+                              bought: {
+                                ...rest,
+                                ...(until ? { warrantyUntil: until } : {}),
+                                ...(remind ? { remindWarranty: true } : {}),
+                              },
+                            };
+                          }),
+                        !until
+                          ? "Garantia removida."
+                          : remind
+                            ? "Garantia atualizada. O fim aparece no Calendário."
+                            : "Garantia atualizada.",
                       );
                     }}
                   >
@@ -812,10 +983,15 @@ export default function PurchasesPage({
                     <Button size="sm" disabled={busy}>
                       Salvar
                     </Button>
-                    <small className="muted">
-                      Deixe em branco para remover. O fim da garantia aparece no
-                      Calendário.
-                    </small>
+                    <label className="checkbox-label">
+                      <input
+                        type="checkbox"
+                        name="remind"
+                        defaultChecked={Boolean(p.bought.remindWarranty)}
+                      />
+                      Lembrar no Calendário
+                    </label>
+                    <small className="muted">Deixe a data em branco para remover.</small>
                   </form>
                 )}
               </article>

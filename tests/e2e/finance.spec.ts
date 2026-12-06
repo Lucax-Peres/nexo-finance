@@ -1170,15 +1170,34 @@ test("planos de compra: planejar, guardar, comprar e ver nos bens da casa", asyn
   await expect(card).toContainText("R$ 150,00 de R$ 600,00 guardados (25%)");
   await card.getByRole("button", { name: "Comprado" }).click();
   await card.getByLabel("Valor pago (R$)").fill("580,00");
+  // By default a plan does not become spending: the switch starts off.
+  await expect(card.getByRole("switch", { name: /Lançar como gasto em Transações/ })).not.toBeChecked();
   await card.getByRole("button", { name: "Confirmar compra" }).click();
   const good = page.locator(".purchase-good", { hasText: "Air fryer" });
   await expect(good).toContainText("R$ 580,00");
   await expect(good).toContainText("Garantia até");
+  await expect(good).toContainText("Não conta como gasto");
+
+  // The car, in 10 parts with 2 already paid: controlled here, month by month.
+  await page.getByRole("tab", { name: /^Planos/ }).click();
+  const car = page.locator(".purchase-card", { hasText: "Carro" });
+  await car.getByRole("button", { name: "Comprado" }).click();
+  await car.getByLabel("Valor pago (R$)").fill("10.000,00");
+  await car.getByRole("combobox", { name: "Parcelas", exact: true }).selectOption("10");
+  await car.getByLabel("Parcelas já pagas").fill("2");
+  await car.getByRole("button", { name: "Confirmar compra" }).click();
+  const carGood = page.locator(".purchase-good", { hasText: "Carro" });
+  await expect(carGood.locator(".purchase-parts")).toContainText("10x de R$ 1.000,00");
+  await expect(carGood.locator(".purchase-parts")).toContainText("2 de 10 pagas");
+  await carGood.getByRole("button", { name: "Paguei a parcela 3" }).click();
+  await expect(carGood.locator(".purchase-parts")).toContainText("3 de 10 pagas");
+  await expect(carGood.locator(".purchase-parts")).toContainText("falta R$ 7.000,00");
+  await expect(page.locator(".purchases-stat", { hasText: "Falta pagar" })).toContainText("R$ 7.000,00");
+
+  // Neither purchase went to Transações.
   await page.getByRole("button", { name: "Transações", exact: true }).click();
   await page.getByLabel("Buscar lançamentos").fill("Air fryer");
-  await expect(page.locator(".tx-table .cell-amount")).toContainText(
-    /−R\$\s?580,00/,
-  );
+  await expect(page.locator(".tx-table .cell-amount")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

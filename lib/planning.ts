@@ -62,7 +62,20 @@ export const purchaseSchema = z.object({
       price: cents.refine((v) => v > 0),
       store: z.string().trim().max(80).optional(),
       warrantyUntil: dateSchema.optional(),
+      // false: kept only in Planos de compra, not as spending in Transações.
+      // Missing on older items, which were always recorded.
+      recorded: z.boolean().optional(),
+      // Paid in parts, controlled here month by month.
+      installments: z.number().int().min(2).max(48).optional(),
+      installmentsPaid: z.number().int().min(0).max(48).optional(),
+      firstDue: dateSchema.optional(),
+      // The end of the warranty shows in the Calendário only when asked.
+      remindWarranty: z.boolean().optional(),
     })
+    .refine(
+      (b) => (b.installmentsPaid ?? 0) <= (b.installments ?? 1),
+      "Parcelas pagas acima do total.",
+    )
     .optional(),
 });
 export type Purchase = z.infer<typeof purchaseSchema>;
