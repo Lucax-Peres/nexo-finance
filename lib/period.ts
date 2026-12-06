@@ -1,3 +1,4 @@
+import type { State } from "./domain";
 import { addMonths } from "./planning";
 
 /** The month `by` months away from `month` ("2026-12", 1 → "2027-01"). */
@@ -43,4 +44,27 @@ export function periodLabel(month: string, current: string) {
   return month.slice(0, 4) === current.slice(0, 4)
     ? label
     : `${label} de ${month.slice(0, 4)}`;
+}
+
+/**
+ * Every month with something recorded: entries in Transações, items of the
+ * Calendário (the household's and the viewer's own) and purchases bought.
+ * The period list reaches back to the oldest of them.
+ */
+export function recordedMonths(state: State) {
+  const dates = [
+    ...state.transactions.map((t) => t.date),
+    ...(state.planning?.payments ?? []).map((p) => p.date),
+    ...(state.planning?.inflows ?? []).map((i) => i.date),
+    ...(state.personalSchedule?.payments ?? []).map((p) => p.date),
+    ...(state.personalSchedule?.inflows ?? []).map((i) => i.date),
+    ...(state.planning?.purchases ?? []).flatMap((p) =>
+      p.bought ? [p.bought.date] : [],
+    ),
+  ];
+  return [
+    ...new Set(
+      dates.filter((d) => /^\d{4}-\d{2}/.test(d ?? "")).map((d) => d.slice(0, 7)),
+    ),
+  ];
 }
