@@ -1257,6 +1257,48 @@ test("compra antiga lançada sai dos gastos e do Calendário pelo botão, guarda
   expect(errors).toEqual([]);
 });
 
+test("compras antigas que ficaram em Transações saem dos gastos pelo aviso", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("dialog", (dialog) => dialog.accept());
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" });
+  await page.addInitScript((date) => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    const row = (id: string, description: string, amount: number, extra = {}) => ({
+      id, date, description, amount, category: "other", owner: "shared", account: "Conta principal", kind: "expense", ...extra,
+    });
+    localStorage.setItem(
+      "nexo-local-v1",
+      JSON.stringify({
+        transactions: [
+          row("o1", "Escrivaninha", -96300, { externalId: "purchase:gone-1:a" }),
+          row("o2", "Mesa", -30000, { externalId: "purchase:gone-2:b" }),
+          row("m", "Mercado", -5000),
+        ],
+        categories: [],
+        rules: [],
+        budgets: {},
+        planning: {
+          incomes: [0, 0], goals: [], payments: [], bills: [], inflows: [], cards: [],
+          purchases: [{ id: "p", name: "Escrivaninha", price: 96300, priority: "medium", saved: 0, createdAt: date }],
+        },
+      }),
+    );
+  }, today);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Planos de compra", exact: true }).click();
+  const note = page.locator(".purchases-orphans");
+  await expect(note).toContainText("2 compras antigas ainda contam como gasto");
+  await expect(note).toContainText("Escrivaninha (R$ 963,00)");
+  await note.getByRole("button", { name: "Tirar dos gastos" }).click();
+  await expect(note).toHaveCount(0);
+  await page.getByRole("button", { name: "Calendário", exact: true }).first().click();
+  await expect(page.locator(".calendar-page")).toContainText("Mercado");
+  await expect(page.locator(".calendar-page")).not.toContainText("Escrivaninha");
+  expect(errors).toEqual([]);
+});
+
 test("celular: frequentes preenchem o lançamento, lançar de novo e modo discreto esconde valores", async ({
   page,
 }) => {

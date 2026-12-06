@@ -19,7 +19,11 @@ import {
 import { backupStateSchema } from "@/lib/backup";
 import { personalScheduleSchema, planningSchema } from "@/lib/planning";
 import { setScheduledPaid } from "@/lib/calendar";
-import { buyPurchase, unrecordPurchase } from "@/lib/purchases";
+import {
+  buyPurchase,
+  orphanPurchaseEntries,
+  unrecordPurchase,
+} from "@/lib/purchases";
 import { personalBudgetSchema } from "@/lib/personal-budget";
 import { execute, query, transaction } from "@/lib/db";
 import { z } from "zod";
@@ -201,6 +205,8 @@ const mutation = z.discriminatedUnion("action", [
   z.object({ action: z.literal("delete"), id: z.string().max(100) }),
   // A bought item leaves Transações: its entries go, the item stays in the plans.
   z.object({ action: z.literal("purchaseUnrecord"), id: z.string().max(100) }),
+  // Entries left behind by goods that were removed: they leave Transações.
+  z.object({ action: z.literal("purchaseOrphansRemove") }),
   // Planned launches (dated after today) become calendar items to pay or receive.
   z.object({
     action: z.literal("moveToSchedule"),
@@ -560,6 +566,9 @@ export async function POST(req: Request) {
         state.planning = result.planning;
         await saveSettings(member, state, connection);
         for (const id of result.remove) await setDeleted(member, id, true, connection);
+      } else if (body.action === "purchaseOrphansRemove") {
+        for (const t of orphanPurchaseEntries(state))
+          await setDeleted(member, t.id, true, connection);
       } else if (body.action === "personalSchedule") {
         if (
           [...body.schedule.payments, ...body.schedule.inflows].some(

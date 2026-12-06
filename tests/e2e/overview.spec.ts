@@ -92,7 +92,9 @@ test("período ao lado do título: setas e lista com Planejar e Anteriores", asy
   }));
   expect(groups.first).toBe(month);
   expect(groups.labels).toEqual(["Planejar", "Anteriores"]);
-  expect(groups.before).toEqual([shift(-1).slice(0, 7), shift(-2).slice(0, 7)]);
+  // Twelve months back, with or without entries.
+  expect(groups.before.slice(0, 2)).toEqual([shift(-1).slice(0, 7), shift(-2).slice(0, 7)]);
+  expect(groups.before).toHaveLength(12);
   await page.getByRole("button", { name: "Próximo mês" }).click();
   await expect(period).toHaveValue(shift(1).slice(0, 7));
   await page.getByRole("button", { name: "Mês anterior" }).click();

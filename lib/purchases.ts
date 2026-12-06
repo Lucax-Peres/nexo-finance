@@ -322,3 +322,18 @@ export function unrecordPurchase(state: State, id: string, today: string) {
     remove: linked.map((t) => t.id),
   };
 }
+
+/**
+ * Entries a purchase recorded whose item is no longer a bought good: the good
+ * was removed (or planned again) and the spending stayed behind. They still
+ * count in the balance and show in the Calendário.
+ */
+export function orphanPurchaseEntries(state: State) {
+  const goods = new Set(householdGoods(state.planning).map((p) => p.id));
+  return state.transactions
+    .filter((t) => {
+      const id = t.externalId?.match(/^purchase:(.+):[^:]+$/)?.[1];
+      return id !== undefined && !goods.has(id);
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
