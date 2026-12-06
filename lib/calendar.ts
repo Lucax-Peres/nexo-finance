@@ -400,8 +400,10 @@ export function launchedOfMonth(state: State, month: string) {
 
 /** Warranties of the household's goods that end in `month`. */
 export function warrantiesOfMonth(state: State, month: string) {
+  // Only warranties the couple asked to see there: purchase plans stay out
+  // of the calendar unless chosen.
   return (state.planning?.purchases ?? []).flatMap((p) =>
-    p.bought?.warrantyUntil?.startsWith(month)
+    p.bought?.remindWarranty && p.bought.warrantyUntil?.startsWith(month)
       ? [{ id: `warranty-${p.id}`, sourceId: p.id, name: p.name, date: p.bought.warrantyUntil }]
       : [],
   );

@@ -86,7 +86,8 @@ export default function RecurringPage({
     paid: boolean,
     record: boolean,
   ) => Promise<boolean>;
-  notify: (text: string) => void;
+  /** With `undo`, the toast also offers "Desfazer". */
+  notify: (text: string, undo?: () => Promise<unknown>) => void;
 }) {
   const ink = useInk();
   const planning = state.planning ?? emptyPlanning();
@@ -142,16 +143,16 @@ export default function RecurringPage({
       return;
     }
     setError("");
+    const id = crypto.randomUUID();
     if (
       await save({
         ...planning,
-        bills: [
-          ...planning.bills,
-          { id: crypto.randomUUID(), paidMonths: [], ...bill },
-        ],
+        bills: [...planning.bills, { id, paidMonths: [], ...bill }],
       })
     ) {
-      notify(`Recorrente adicionada: ${bill.name}.`);
+      notify(`Recorrente adicionada: ${bill.name}.`, async () => {
+        if (await removeBill(id)) notify(`Recorrente desfeita: ${bill.name}.`);
+      });
       setDraft(blank(draft.type));
     }
   }

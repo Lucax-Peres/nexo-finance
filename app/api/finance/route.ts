@@ -155,6 +155,12 @@ const mutation = z.discriminatedUnion("action", [
       price: z.number().int().min(1).max(100000000000),
       store: z.string().trim().max(80).optional(),
       warrantyUntil: dateSchema.optional(),
+      remindWarranty: z.boolean().optional(),
+      // Off unless the couple asks: the plan stays out of Transações.
+      record: z.boolean().optional(),
+      installments: z.number().int().min(1).max(48).optional(),
+      firstDue: dateSchema.optional(),
+      installmentsPaid: z.number().int().min(0).max(48).optional(),
       owner: z.enum(["shared", "me"]),
       paidBy: z.union([z.literal(1), z.literal(2)]).optional(),
       payment: z.union([

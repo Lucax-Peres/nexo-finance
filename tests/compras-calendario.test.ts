@@ -16,6 +16,8 @@ import {
 } from "../lib/calendar";
 import { upcomingDues } from "../lib/reminders";
 import {
+  installmentPlan,
+  purchasesMonth,
   buyPurchase,
   householdGoods,
   plannedPurchases,
@@ -206,7 +208,7 @@ test("compras planejadas: ordem, sugestão mensal e garantia", () => {
     id: "d",
     name: "TV",
     price: 250000,
-    bought: { date: "2025-12-20", price: 240000, warrantyUntil: "2026-12-20" },
+    bought: { date: "2025-12-20", price: 240000, warrantyUntil: "2026-12-20", remindWarranty: true },
   });
   assert.deepEqual(warrantyState(bought, "2026-12-01"), {
     kind: "ending",
@@ -232,7 +234,7 @@ test("links de produto aceitam só endereços web", () => {
   assert.equal(planningSchema.safeParse(planning).success, true);
 });
 
-test("marcar compra como feita lança a despesa e move o item para os bens da casa", () => {
+test("marcar compra como feita, pedindo para lançar, lança a despesa e move o item para os bens da casa", () => {
   const s = base();
   s.planning!.purchases = [purchase({ id: "g", name: "Geladeira", price: 450000, saved: 450000 })];
   const result = buyPurchase(
@@ -243,6 +245,7 @@ test("marcar compra como feita lança a despesa e move o item para os bens da ca
       price: 439900,
       store: "Loja X",
       warrantyUntil: "2027-12-01",
+      record: true,
       owner: "shared",
       paidBy: 1,
       payment: { method: "account" },
@@ -278,6 +281,7 @@ test("compra no cartão em 10x distribui os centavos pelas faturas", () => {
     {
       date: "2026-12-10",
       price: 299999,
+      record: true,
       owner: "shared",
       payment: { method: "card", cardId: "nu", installments: 10 },
     },
@@ -301,7 +305,7 @@ test("arquivo de agenda segue o formato iCalendar, com lembrete e garantia", () 
     { id: "p", name: "Aluguel, condomínio; e taxa extra de manutenção do prédio", amount: 250000, date: "2026-12-10", paid: false },
   ];
   s.planning!.purchases = [
-    purchase({ id: "tv", name: "TV", price: 1, bought: { date: "2026-01-01", price: 1, warrantyUntil: "2027-01-01" } }),
+    purchase({ id: "tv", name: "TV", price: 1, bought: { date: "2026-01-01", price: 1, warrantyUntil: "2027-01-01", remindWarranty: true } }),
   ];
   const ics = buildCalendarFeed(s, "2026-12-01", new Date("2026-12-01T12:00:00Z"));
   assert.ok(ics.startsWith("BEGIN:VCALENDAR\r\n"));
@@ -363,4 +367,113 @@ test("fechamento do mês do casal resume pagamentos, acerto, gastos, meta e pró
   assert.match(summary.text, /Lucas pagou R\$\s?600,00 · Ana pagou R\$\s?400,00/);
   assert.match(summary.text, /R\$\s?600,00 a mais que em novembro, até o dia 15/);
   assert.doesNotMatch(summary.text, /Você/);
+});
+
+test("plano comprado não vira gasto nem entra no Calendário, a menos que se peça", () => {
+  const s = base();
+  s.planning!.cards = [{ id: "nu", name: "Nubank", closingDay: 5, dueDay: 12, limit: 1000000 }];
+  s.planning!.purchases = [purchase({ id: "g", name: "Geladeira", price: 450000 })];
+  const result = buyPurchase(
+    s,
+    "g",
+    {
+      date: "2026-12-01",
+      price: 450000,
+      warrantyUntil: "2027-12-01",
+      owner: "shared",
+      // A card picked without asking to record does nothing in Transações.
+      payment: { method: "card", cardId: "nu", installments: 1 },
+    },
+    uuid,
+  )!;
+  assert.equal(result.transactions.length, 0);
+  const good = householdGoods(result.planning)[0];
+  assert.equal(good.bought.recorded, false);
+  assert.equal(good.bought.remindWarranty, undefined);
+  // The warranty's end stays out of the calendar unless asked.
+  s.planning = result.planning;
+  assert.deepEqual(warrantiesOfMonth(s, "2027-12"), []);
+  s.planning.purchases![0].bought!.remindWarranty = true;
+  assert.equal(warrantiesOfMonth(s, "2027-12").length, 1);
+});
+
+test("parcelas: valor de cada uma, pagas, atrasadas e o controle do mês", () => {
+  const s = base();
+  s.planning!.purchases = [
+    purchase({ id: "sofa", name: "Sofá", price: 100001 }),
+    purchase({ id: "tv", name: "TV", price: 200000, saved: 50000 }),
+  ];
+  const bought = buyPurchase(
+    s,
+    "sofa",
+    {
+      date: "2026-10-15",
+      price: 100001,
+      installments: 10,
+      firstDue: "2026-11-10",
+      installmentsPaid: 0,
+      owner: "shared",
+      payment: { method: "account" },
+    },
+    uuid,
+  )!;
+  assert.equal(bought.transactions.length, 0);
+  const sofa = householdGoods(bought.planning)[0];
+  assert.deepEqual(
+    [sofa.bought.installments, sofa.bought.installmentsPaid, sofa.bought.firstDue],
+    [10, 0, "2026-11-10"],
+  );
+  // Day 15/12: the November and December parts are due, none marked paid.
+  let plan = installmentPlan(sofa, "2026-12-15")!;
+  assert.equal(plan.count, 10);
+  // Cents split so the parts add up to the price: 10001 + 9 × 10000.
+  assert.equal(plan.amount, 10001);
+  assert.equal(plan.late, 2);
+  assert.equal(plan.thisMonth, 20001);
+  assert.equal(plan.thisMonthCount, 2);
+  assert.equal(plan.remaining, 100001);
+  // Three parts paid (Nov, Dec and Jan ahead): nothing late, the next in February.
+  sofa.bought.installmentsPaid = 3;
+  plan = installmentPlan(sofa, "2026-12-15")!;
+  assert.equal(plan.late, 0);
+  assert.equal(plan.paidAmount, 30001);
+  assert.equal(plan.remaining, 70000);
+  assert.equal(plan.next?.date, "2027-02-10");
+  assert.equal(plan.thisMonth, 0);
+  // The month's control adds the parts up and keeps the plans' savings.
+  const control = purchasesMonth(bought.planning, "2026-12-15");
+  assert.equal(control.activeCount, 1);
+  assert.equal(control.paid, 30001);
+  assert.equal(control.remaining, 70000);
+  assert.equal(control.saved, 50000);
+  assert.equal(control.plannedTotal, 200000);
+  // Paid in full: done, out of what is still to pay.
+  sofa.bought.installmentsPaid = 10;
+  assert.equal(installmentPlan(sofa, "2026-12-15")!.done, true);
+  assert.equal(purchasesMonth(bought.planning, "2026-12-15").remaining, 0);
+  // Paid at once: no plan.
+  assert.equal(installmentPlan(purchase({ id: "x", name: "X", price: 1, bought: { date: "2026-12-01", price: 1 } }), "2026-12-15"), null);
+});
+
+test("plano parcelado no cartão e lançado usa as parcelas do cartão no controle", () => {
+  const s = base();
+  s.planning!.cards = [{ id: "nu", name: "Nubank", closingDay: 5, dueDay: 12, limit: 1000000 }];
+  s.planning!.purchases = [purchase({ id: "n", name: "Notebook", price: 600000 })];
+  const result = buyPurchase(
+    s,
+    "n",
+    {
+      date: "2026-12-10",
+      price: 600000,
+      record: true,
+      installments: 6,
+      owner: "shared",
+      payment: { method: "card", cardId: "nu", installments: 6 },
+    },
+    uuid,
+  )!;
+  assert.equal(result.transactions.length, 6);
+  const good = householdGoods(result.planning)[0];
+  assert.equal(good.bought.recorded, true);
+  assert.equal(good.bought.installments, 6);
 });

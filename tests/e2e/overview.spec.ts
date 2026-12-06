@@ -133,8 +133,9 @@ test("lançamento adicionado tem Desfazer e Transações resume numa linha", asy
   const d = page.getByRole("dialog", { name: "Novo lançamento" });
   await d.getByLabel("Valor (R$)").fill("30,00");
   await d.getByLabel("Descrição", { exact: true }).fill("Padaria do teste");
-  await expect(d.getByLabel("Visibilidade")).toHaveValue("shared");
-  await expect(d.getByLabel("Visibilidade").locator("option")).toHaveText(["Da casa", "Só meu"]);
+  const visibility = d.getByRole("group", { name: "Visibilidade" });
+  await expect(visibility.getByRole("radio", { name: "Da casa" })).toBeChecked();
+  await expect(visibility.locator("label")).toHaveText(["Da casa", "Só meu"]);
   await d.getByRole("button", { name: "Salvar lançamento" }).click();
   const toast = page.locator(".toast");
   await expect(toast).toContainText("Lançamento adicionado.");
