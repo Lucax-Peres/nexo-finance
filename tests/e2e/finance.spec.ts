@@ -485,7 +485,7 @@ test("orçamento pessoal: renda, divisão ajustável, gastos por parte e persist
   await expect(needs).toContainText("gastos de R$ 2.500,00");
   expect(errors).toEqual([]);
 });
-test("acerto do casal, previsão do fim do mês e simuladores de investimento", async ({
+test("quem pagou, previsão do fim do mês e simuladores de investimento", async ({
   page,
 }) => {
   // Fixed indicators: the test must not depend on the Banco Central being up.
@@ -552,102 +552,8 @@ test("acerto do casal, previsão do fim do mês e simuladores de investimento", 
     /Deve sobrar|Pode faltar/,
   );
 
-  // Couple: 400 shared, half each; "Você" paid 300, so the partner owes 100.
-  await page
-    .getByRole("button", { name: "Acerto do casal", exact: true })
-    .click();
-  // Local space: the two names are asked once and replace "Parceiro(a)".
-  const names = page.locator(".couple-names");
-  await names.getByLabel("Seu nome").fill("Lucas");
-  await names.getByLabel("Quem divide com você").fill("Ana");
-  await names.getByRole("button", { name: "Salvar nomes" }).click();
-  await expect(names).toHaveCount(0);
-  const main = page.locator(".couple-main");
-  const hero = main.locator("h2");
-  await expect(hero).toHaveText(/Ana deve R\$\s100,00 para você/);
-  await expect(page.getByText("Parceiro(a)")).toHaveCount(0);
-  // The amount is said once, in the sentence: the button does not repeat it.
-  await expect(main.getByRole("button", { name: "Registrar acerto" })).toHaveText(
-    "Registrar acerto",
-  );
-  const table = main.locator(".couple-table");
-  await expect(table.locator("tr", { hasText: "Pagou" })).toContainText(
-    /R\$\s300,00\s*R\$\s100,00/,
-  );
-  await expect(table.locator("tr", { hasText: "Acertou" })).toHaveCount(0);
-  // "vs. mês anterior" only shows with a previous month; spending more is never green.
-  await expect(main.locator(".couple-foot .better")).toHaveCount(0);
-  await main.getByRole("button", { name: "Registrar acerto" }).click();
-  await main.getByRole("button", { name: "Confirmar acerto" }).click();
-  await expect(hero).toContainText("Tudo certo entre vocês");
-  await expect(page.locator(".toast")).toContainText("Acerto registrado.");
-  await expect(
-    page.locator(".toast").getByRole("button", { name: "Desfazer" }),
-  ).toBeVisible();
-  // Paid and settled are separate rows: Ana paid 100 and settled 100.
-  await expect(table.locator("tr", { hasText: "Acertou" })).toContainText(
-    /—\s*R\$\s100,00/,
-  );
-  await page.locator("summary", { hasText: "Acertos registrados" }).click();
-  await page
-    .getByRole("button", { name: "Desfazer acerto de R$ 100,00" })
-    .click();
-  await expect(hero).toContainText("R$ 100,00");
-  await page.locator("summary", { hasText: "Despesas do mês" }).click();
-  await page
-    .getByRole("group", { name: "Quem pagou Luz casal" })
-    .getByRole("button", { name: "Você" })
-    .click();
-  await expect(hero).toContainText("R$ 200,00");
-  // Nobody else paid: the "Quem pagou" bar is all one color, never half and half.
-  await expect(main.locator(".couple-paidbar-track i")).toHaveAttribute(
-    "style",
-    /width: 100%/,
-  );
-  await page.locator("summary", { hasText: "Como vocês dividem" }).click();
-  await page.getByRole("radio", { name: "Personalizado" }).click();
-  await page.locator(".couple-range input").fill("70");
-  await page.getByRole("button", { name: "Salvar divisão" }).click();
-  // "Você" now carries 70% (280) and paid 400: Ana owes 120.
-  await expect(hero).toContainText("R$ 120,00");
-
-  // "Enviar resumo" uses the phone's share sheet, with names instead of "Você".
-  await page.evaluate(() => {
-    Object.defineProperty(navigator, "share", {
-      configurable: true,
-      value: async (data: ShareData) => {
-        (window as unknown as { shared: ShareData }).shared = data;
-      },
-    });
-  });
-  await main.getByRole("button", { name: "Enviar resumo" }).click();
-  const shared = await page.evaluate(
-    () => (window as unknown as { shared: ShareData }).shared.text,
-  );
-  expect(shared).toContain("Acerto: Ana deve R$");
-  expect(shared).toContain("para Lucas");
-
-  // Pix: the key of who receives turns the settlement into a Pix of the exact amount.
-  await main.getByRole("button", { name: "Chaves Pix" }).click();
-  const keys = page.locator(".couple-section", { hasText: "Chaves Pix" });
-  await keys.getByRole("button", { name: "Cadastrar sua chave pix" }).click();
-  await keys.getByLabel("Sua chave Pix").fill("(65) 99999-8888");
-  await keys.getByRole("button", { name: "Salvar chave" }).click();
-  await expect(keys.getByRole("alert")).toContainText("+55");
-  await keys.getByLabel("Sua chave Pix").fill("+55 65 99999-8888");
-  await keys.getByLabel(/Cidade/).fill("Cuiabá");
-  await keys.getByRole("button", { name: "Salvar chave" }).click();
-  await expect(keys).toContainText("+55 (65) 99999-8888");
-  await main.getByRole("button", { name: "Receber com Pix" }).click();
-  const pix = page.getByRole("dialog", { name: "Receber com Pix" });
-  const code = await pix.getByLabel("Pix copia e cola").inputValue();
-  expect(code).toContain("0114+5565999998888");
-  expect(code).toContain("5406120.00");
-  expect(code).toContain("5905Lucas6006Cuiaba");
-  await expect(pix.getByRole("img", { name: /QR Code do Pix/ })).toBeVisible();
-  await pix.getByRole("button", { name: "Já recebi" }).click();
-  await expect(pix).toBeHidden();
-  await expect(hero).toContainText("Tudo certo entre vocês");
+  // "Acerto do casal" is no longer in the menu.
+  await expect(page.getByRole("button", { name: "Acerto do casal", exact: true })).toHaveCount(0);
 
   // Investments: indicators and the three simulators.
   await page
@@ -925,12 +831,9 @@ test("login real, persistência privada, isolamento entre os dois membros e orig
   await expect(house.getByText("Pessoa Convidada")).toBeVisible();
   await expect(house.getByLabel("Seu nome na casa")).toHaveValue("Pessoa A");
   await expect(house.getByRole("button", { name: "Convidar" })).toHaveCount(0);
-  await house.getByRole("button", { name: "Acerto do casal" }).click();
+  await expect(house.getByRole("button", { name: "Acerto do casal" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await expect(house).toBeHidden();
-  await expect(page.locator(".breadcrumb strong")).toHaveText(
-    "Acerto do casal",
-  );
-  await page.getByRole("button", { name: "Visão geral", exact: true }).click();
 
   await add("Só pessoa A", "me");
   await add("Despesa da casa", "shared");

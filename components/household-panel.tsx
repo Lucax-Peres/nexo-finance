@@ -88,8 +88,8 @@ const slotTitle = (slot: number) =>
   slot === 0 ? "Vaga de convidado" : `Vaga de membro ${slot}`;
 const slotText = (slot: number) =>
   slot === 0
-    ? "Vê e lança despesas da casa, sem entrar no acerto."
-    : "Divide a casa com você e participa do acerto do casal.";
+    ? "Vê e lança despesas da casa, sem entrar na divisão."
+    : "Divide a casa com você e participa da divisão das despesas.";
 
 function entryHint(entry: NonNullable<HouseholdInfo["entry"]>) {
   if (entry.google && entry.mail)
@@ -396,7 +396,7 @@ function MyName({
     <form className="house-card house-my-name" onSubmit={save}>
       <label htmlFor="house-my-name">
         <strong>Seu nome na casa</strong>
-        <small>Aparece para as outras pessoas, no acerto e no seu perfil.</small>
+        <small>Aparece para as outras pessoas e no seu perfil.</small>
       </label>
       <div className="house-invite-row">
         <input
@@ -433,13 +433,6 @@ function MyName({
 }
 
 const shortcuts = [
-  {
-    id: "couple",
-    icon: HeartHandshake,
-    title: "Acerto do casal",
-    text: "Quem pagou o quê e quanto falta acertar",
-    membersOnly: true,
-  },
   {
     id: "budgets",
     icon: PiggyBank,
@@ -491,8 +484,7 @@ export default function HouseholdPanel({
         </section>
         <p className="house-muted house-local">
           No modo local, os lançamentos ficam só neste navegador e ninguém mais
-          tem acesso. Entre na sua conta para dividir a casa com outra pessoa e
-          fazer o acerto do casal.
+          tem acesso. Entre na sua conta para dividir a casa com outra pessoa.
         </p>
         <Button className="form-submit" onClick={onLogin}>
           <LogIn size={16} />
@@ -690,14 +682,14 @@ export default function HouseholdPanel({
             <HeartHandshake size={16} />
             <span>
               <strong>Membros</strong> veem os lançamentos da casa e
-              participam do acerto do casal.
+              participam da divisão das despesas.
             </span>
           </li>
           <li>
             <UserPlus size={16} />
             <span>
               <strong>O convidado</strong> vê e lança despesas da casa,
-              sem entrar no acerto.
+              sem entrar na divisão.
             </span>
           </li>
           <li>

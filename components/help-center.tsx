@@ -6,7 +6,6 @@ import {
   BookOpen,
   CalendarDays,
   ChartNoAxesCombined,
-  HeartHandshake,
   Landmark,
   LockKeyhole,
   PiggyBank,
@@ -181,21 +180,6 @@ const guides = [
       "Use as sugestões como apoio: elas não substituem a conferência dos seus dados.",
     ],
     action: { page: "workspace", label: "Abrir Ferramentas" },
-  },
-  {
-    title: "Fazer o acerto do casal",
-    category: "Analisar",
-    icon: HeartHandshake,
-    summary:
-      "Entenda como as despesas da casa se dividem entre vocês dois.",
-    steps: [
-      "Lance as despesas “Da casa” e informe quem pagou.",
-      "Em Acerto do casal, o quadro do topo diz quem deve quanto para quem; abaixo ficam a divisão, as chaves Pix e os acertos registrados.",
-      "Com a chave Pix de quem recebe cadastrada, “Pagar com Pix” mostra o QR Code e o Pix copia e cola com o valor exato; depois de pagar no banco, toque em “Já paguei”.",
-      "Acertos registrados são anotações para controle: o dinheiro só sai pelo app do banco.",
-      "Use “Enviar resumo” para mandar o mês do casal na conversa.",
-    ],
-    action: { page: "couple", label: "Abrir Acerto do casal" },
   },
   {
     title: "Simular investimentos",

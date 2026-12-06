@@ -123,10 +123,6 @@ test("primeiro uso: três passos, nada de −R$ 0,00 e páginas vazias que expli
   await page.getByRole("button", { name: "Contas e assinaturas", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Nenhuma conta fixa ainda" })).toBeVisible();
   await expect(page.locator(".recurring-stats")).toHaveCount(0);
-  await page.getByRole("button", { name: "Acerto do casal", exact: true }).click();
-  await expect(page.getByRole("heading", { name: /^Nenhuma despesa da casa em / })).toBeVisible();
-  await page.getByRole("button", { name: "Ver divisão e acertos" }).click();
-  await expect(page.locator(".couple-page")).toBeVisible();
 });
 
 test("lançamento adicionado tem Desfazer e Transações resume numa linha", async ({ page }) => {

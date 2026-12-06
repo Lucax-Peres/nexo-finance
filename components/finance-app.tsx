@@ -63,7 +63,6 @@ import {
   BellRing,
   SlidersHorizontal,
   Repeat,
-  HeartHandshake,
   Landmark,
   ArrowUpDown,
   ChevronUp,
@@ -128,11 +127,9 @@ import AlertsCenter, {
 } from "./alerts-center";
 import { bucketLabels, personalBudgetSummary } from "@/lib/personal-budget";
 import AdvancedTools from "./advanced-tools";
-import CouplePage from "./couple-page";
 import MonthForecast from "./month-forecast";
 import InvestPage from "./invest-page";
 import {
-  sharedExpenses,
   withPayer,
   type Slot,
 } from "@/lib/couple";
@@ -219,7 +216,6 @@ const nav = [
   { id: "planning", label: "Contas e assinaturas", icon: Repeat, group: "Planejamento" },
   { id: "budgets", label: "Orçamento pessoal", icon: PiggyBank, group: "Planejamento" },
   { id: "invest", label: "Investimentos", icon: Landmark, group: "Planejamento" },
-  { id: "couple", label: "Acerto do casal", icon: HeartHandshake, group: "Casal" },
   { id: "purchases", label: "Planos de compra", icon: ShoppingBag, group: "Casal" },
   { id: "categories", label: "Categorias e regras", icon: Tags, group: "Ajustes" },
   { id: "workspace", label: "Ferramentas", icon: ChartNoAxesCombined, group: "Ajustes" },
@@ -239,7 +235,6 @@ const monthPages = [
   "planning",
   "budgets",
   "workspace",
-  "couple",
 ];
 // Phone bottom bar: the most used tabs; everything else stays in the menu.
 // Everything "Limpar filtros" resets besides the search box and the category.
@@ -772,7 +767,7 @@ export default function FinanceApp({
   usePullToRefresh(pullIndicator, mode === "private" && !modal, pullRefresh);
   useMonthSwipe(
     mainArea,
-    !modal && ["overview", "transactions", "calendar", "couple"].includes(page),
+    !modal && ["overview", "transactions", "calendar"].includes(page),
     stepMonth,
   );
   const visible = useMemo(
@@ -947,11 +942,6 @@ export default function FinanceApp({
   );
   const hasData = hasFinanceData(state),
     steps = firstSteps(state, incomeKnown);
-  // Acerto do casal with nothing to split this month: a short explanation first.
-  const coupleEmpty =
-    !sharedExpenses(state, month).length &&
-    !(state.settlements ?? []).some((s) => s.date.startsWith(month));
-  const [coupleOpen, setCoupleOpen] = useState(false);
   // "Comece em 3 passos" can be put away on this device once there is data.
   const [stepsOff, setStepsOff] = useState(false);
   useEffect(() => {
@@ -3115,36 +3105,6 @@ export default function FinanceApp({
                 )}
               </>
             )}
-            {page === "couple" &&
-              (coupleEmpty && !coupleOpen ? (
-                <EmptyState
-                  icon={HeartHandshake}
-                  title={`Nenhuma despesa da casa em ${monthLabel(month).split(" de ")[0].toLowerCase()}`}
-                  actions={
-                    <>
-                      <Button onClick={() => openEntry({ owner: "shared" })}>
-                        <Plus size={16} /> Lançar despesa da casa
-                      </Button>
-                      <Button variant="outline" onClick={() => setCoupleOpen(true)}>
-                        Ver divisão e acertos
-                      </Button>
-                    </>
-                  }
-                >
-                  Quando vocês lançam gastos “Da casa” e dizem quem pagou, o
-                  Oika mostra aqui quem deve quanto para quem.
-                </EmptyState>
-              ) : (
-                <CouplePage
-                  state={state}
-                  month={month}
-                  today={currentDate()}
-                  busy={busy}
-                  privateMode={mode === "private"}
-                  mutate={mutate}
-                  notify={setToast}
-                />
-              ))}
             {page === "purchases" && (
               <PurchasesPage
                 state={state}
@@ -4572,7 +4532,6 @@ export default function FinanceApp({
                     page: "workspace",
                     action: "navigate",
                   },
-                  { label: "Acerto do casal", page: "couple", action: "navigate" },
                   { label: "Planos de compra", page: "purchases", action: "navigate" },
                   {
                     label: "Ajuda e documentação",
