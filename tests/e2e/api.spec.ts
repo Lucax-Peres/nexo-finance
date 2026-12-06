@@ -1040,6 +1040,23 @@ test("API: autenticação, privacidade, persistência, deduplicação e logout r
       })
     ).status(),
   ).toBe(404);
+  // An entry left by a good removed earlier: found and taken out on the server.
+  expect(
+    (
+      await a.post("/api/finance", {
+        data: {
+          action: "transactions",
+          transactions: [{ id: "orphan-api", date: "2026-12-03", description: "Mesa órfã API", amount: -30000, category: "other", owner: "shared", account: "Conta principal", kind: "expense", externalId: "purchase:gone-api:1" }],
+        },
+      })
+    ).status(),
+  ).toBe(200);
+  expect((await a.post("/api/finance", { data: { action: "purchaseOrphansRemove" } })).status()).toBe(200);
+  expect(
+    (await (await b.get("/api/finance")).json()).transactions.some(
+      (t: { description: string }) => t.description === "Mesa órfã API",
+    ),
+  ).toBe(false);
   await a.post("/api/finance", {
     data: { action: "planning", planning: { ...currentPlanning, purchases: [] } },
   });

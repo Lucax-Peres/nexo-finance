@@ -34,6 +34,7 @@ import {
   priorityLabel,
   purchasesMonth,
   purchasesSummary,
+  orphanPurchaseEntries,
   purchaseEntries,
   savingPlan,
   unrecordPurchase,
@@ -442,6 +443,7 @@ export default function PurchasesPage({
     goods = householdGoods(planning),
     summary = purchasesSummary(planning, today),
     month = purchasesMonth(planning, today),
+    orphans = orphanPurchaseEntries(state),
     [tab, setTab] = useState<"planned" | "goods">("planned"),
     [open, setOpen] = useState<{ id: string; panel: "save" | "buy" | "edit" | "warranty" } | null>(null),
     [error, setError] = useState(""),
@@ -598,19 +600,55 @@ export default function PurchasesPage({
     if (ok) notify(`“${p.name}” saiu dos gastos e do Calendário.`);
   }
 
+  /** Entries left by goods removed earlier leave Transações and the Calendário. */
+  async function removeOrphans() {
+    if (
+      !window.confirm(
+        `Tirar dos gastos ${orphans.length === 1 ? "o lançamento" : `os ${orphans.length} lançamentos`} de compras antigas (${orphans.map((t) => t.description).join(", ")})? ${orphans.length === 1 ? "Ele sai" : "Eles saem"} de Transações e do Calendário; os planos de compra continuam como estão.`,
+      )
+    )
+      return;
+    const ids = new Set(orphans.map((t) => t.id));
+    const ok = await mutate({ action: "purchaseOrphansRemove" }, (s) => ({
+      ...s,
+      transactions: s.transactions.filter((t) => !ids.has(t.id)),
+    }));
+    if (ok) notify("Compras antigas fora dos gastos e do Calendário.");
+  }
+
   function remove(p: Purchase, fromGoods = false) {
     if (
       !window.confirm(
         fromGoods
-          ? `Remover “${p.name}” dos bens da casa? Os lançamentos da compra continuam em Transações.`
+          ? `Remover “${p.name}” dos bens da casa?${purchaseEntries(state, p.id).length ? " Os lançamentos da compra também saem de Transações e do Calendário." : ""}`
           : `Remover “${p.name}” dos planos de compra?`,
       )
     )
       return;
-    void savePurchases(
-      (list) => list.filter((item) => item.id !== p.id),
-      fromGoods ? "Item removido dos bens da casa." : "Plano de compra removido.",
-    );
+    const linked = new Set(purchaseEntries(state, p.id).map((t) => t.id));
+    const updated: Planning = {
+      ...planning,
+      purchases: (planning.purchases ?? []).filter((item) => item.id !== p.id),
+    };
+    // The good and the spending it recorded go together (nothing is left behind).
+    void (async () => {
+      if (
+        linked.size &&
+        !(await mutate({ action: "purchaseUnrecord", id: p.id }, (s) => ({
+          ...s,
+          transactions: s.transactions.filter((t) => !linked.has(t.id)),
+        })))
+      )
+        return;
+      const ok = await mutate({ action: "planning", planning: updated }, (s) => ({
+        ...s,
+        planning: updated,
+      }));
+      if (ok) {
+        setOpen(null);
+        notify(fromGoods ? "Item removido dos bens da casa." : "Plano de compra removido.");
+      }
+    })();
   }
 
   return (
@@ -661,6 +699,28 @@ export default function PurchasesPage({
           </span>
         </Stat>
       </section>
+      {orphans.length > 0 && (
+        <div className="cal-planned purchases-orphans" role="note">
+          <span className="cal-planned-icon" aria-hidden="true">
+            <EyeOff size={18} />
+          </span>
+          <div>
+            <strong>
+              {orphans.length === 1
+                ? "1 compra antiga ainda conta como gasto"
+                : `${orphans.length} compras antigas ainda contam como gasto`}
+            </strong>
+            <small>
+              {orphans.map((t) => `${t.description} (${money(-t.amount)})`).join(", ")}:
+              lançadas quando foram marcadas como compradas e que ficaram em
+              Transações e no Calendário depois de saírem dos bens da casa.
+            </small>
+          </div>
+          <Button size="sm" disabled={busy} onClick={() => void removeOrphans()}>
+            Tirar dos gastos
+          </Button>
+        </div>
+      )}
       <p className="purchases-note muted">
         Os planos de compra não contam como gasto nem entram no Calendário, a
         menos que vocês escolham ao marcar como comprado.

@@ -22,6 +22,7 @@ import {
   householdGoods,
   plannedPurchases,
   purchasesSummary,
+  orphanPurchaseEntries,
   savingPlan,
   unrecordPurchase,
   warrantyState,
@@ -530,4 +531,18 @@ test("lista de meses: inclui meses com itens do Calendário e compras, não só 
   s.planning!.payments = [{ id: "p", name: "IPTU", amount: 1000, date: "2026-06-10", paid: true }];
   s.personalSchedule = { payments: [], inflows: [{ id: "i", name: "Freela", amount: 500, date: "2026-08-01", repeat: "once", received: [] }] };
   assert.deepEqual(recordedMonths(s).sort(), ["2026-06", "2026-08", "2026-11"]);
+});
+
+test("lançamentos de bens removidos ficam órfãos e são achados para sair dos gastos", () => {
+  const s = base();
+  s.planning!.purchases = [
+    purchase({ id: "plan", name: "Escrivaninha", price: 96300 }),
+    { ...purchase({ id: "good", name: "Geladeira", price: 300000 }), bought: { date: "2026-12-01", price: 300000 } },
+  ];
+  s.transactions = [
+    tx({ date: "2026-12-03", amount: -96300, description: "Escrivaninha", externalId: "purchase:gone-1:abc" }),
+    tx({ date: "2026-12-01", amount: -300000, description: "Geladeira", externalId: "purchase:good:def" }),
+    tx({ date: "2026-12-02", amount: -5000, description: "Mercado" }),
+  ];
+  assert.deepEqual(orphanPurchaseEntries(s).map((t) => t.description), ["Escrivaninha"]);
 });

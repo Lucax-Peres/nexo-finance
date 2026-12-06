@@ -25,9 +25,12 @@ test("dinheiro: zero nunca aparece com sinal de menos", () => {
 
 test("período: mês atual, meses à frente e anteriores, sem buracos", () => {
   const p = periodMonths(["2026-08", "2026-12", "2026-10"], "2026-12", "2026-12");
-  assert.equal(p.first, "2026-08");
+  // Twelve months back always; older data reaches further.
+  assert.equal(p.first, "2025-12");
+  assert.equal(periodMonths(["2024-03"], "2026-12", "2026-12").first, "2024-03");
   assert.equal(p.last, "2027-06");
-  assert.deepEqual(p.before, ["2026-11", "2026-10", "2026-09", "2026-08"]);
+  assert.deepEqual(p.before.slice(0, 4), ["2026-11", "2026-10", "2026-09", "2026-08"]);
+  assert.equal(p.before.length, 12);
   assert.deepEqual(p.ahead.slice(0, 2), ["2027-01", "2027-02"]);
   assert.equal(p.ahead.length, 6);
   // A month picked beyond the horizon stays reachable.

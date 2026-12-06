@@ -6,8 +6,8 @@ export const shiftMonth = (month: string, by: number) =>
   addMonths(`${month}-01`, by).slice(0, 7);
 
 /**
- * The months the period can show: every month from the oldest with data to
- * the calendar's horizon (June of next year), without gaps, so stepping one
+ * The months the period can show: every month from the oldest with data (and
+ * at least twelve months back) to the calendar's horizon (June of next year), without gaps, so stepping one
  * month at a time never skips one. Grouped as the select shows them: the
  * current month first, then the months ahead ("Planejar", nearest first) and
  * the months before ("Anteriores", most recent first).
@@ -17,8 +17,10 @@ export function periodMonths(
   current: string,
   selected: string,
 ) {
-  const horizon = `${Number(current.slice(0, 4)) + 1}-06`;
-  const known = [...dataMonths, current, selected, horizon].sort();
+  const horizon = `${Number(current.slice(0, 4)) + 1}-06`,
+    // A year back is always there, with or without data, to look at the past.
+    yearBack = shiftMonth(current, -12);
+  const known = [...dataMonths, current, selected, horizon, yearBack].sort();
   const all: string[] = [];
   for (
     let m = known[0];
