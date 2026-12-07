@@ -156,10 +156,10 @@ Verificação final online em 04/11/2026: publicação `dpl_Hj8C4o34W6sfFEDaPNS1
 
 Use Node.js 24. Consulte [organização do código](docs/ARCHITECTURE.md), [contribuição](CONTRIBUTING.md), [segurança](SECURITY.md) e [Git/publicação](docs/DEPLOYMENT.md). A CI verifica testes e build sem credenciais de produção.
 
-O código-fonte deste projeto é privado. O GitHub guarda o histórico do aplicativo; os dados financeiros, bancos locais, extratos, backups e segredos permanecem fora do repositório.
+O código-fonte deste projeto é público no GitHub, que guarda o histórico do aplicativo; os dados financeiros, bancos locais, extratos, backups e segredos permanecem fora do repositório.
 
 ## Apresentação
 
-- **Vídeo da apresentação:** _ADICIONAR LINK DO VÍDEO_
+- **Vídeo da apresentação:** [assistir no Google Drive](https://drive.google.com/file/d/12tLq3G_7nE_Hv2QmXYkRHFzbPU_Q8I94/view?usp=drive_link)
 - [Apresentação em PowerPoint](outputs/NEXO-Finance-Apresentacao.pptx)
 - [Roteiro de 30 minutos](scripts/ROTEIRO-APRESENTACAO.md)
