@@ -3,6 +3,7 @@ import { IBM_Plex_Sans, Newsreader } from "next/font/google";
 import "./theme.css";
 import "./globals.css";
 import "./styles/base.css";
+import "./styles/motion.css";
 import { themeBootScript, themeChrome } from "@/lib/theme-boot";
 import { ThemeSync } from "@/components/theme-toggle";
 // Self-hosted at build time: the browser never contacts Google for the fonts.

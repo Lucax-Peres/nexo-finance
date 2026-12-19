@@ -1,5 +1,4 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -9,6 +8,7 @@ import {
   TrendingUp,
 } from "@/components/icons";
 import { Button, cn } from "./ui/button";
+import AnimatedNumber from "./animated-number";
 import DailyAllowance from "./daily-allowance";
 import { DateBadge } from "./calendar-tools";
 import { brl } from "@/lib/money";
@@ -22,31 +22,6 @@ import { dueLabel, type DueItem } from "@/lib/reminders";
 // Hidden as "R$ •••" in discreet mode.
 const money = (n: number) => brl(n || 0);
 
-/** Eases a number toward its new value so totals visibly "count" when the month or filter changes. */
-export function useCountUp(target: number, duration = 550) {
-  const [shown, setShown] = useState(target);
-  const current = useRef(target);
-  useEffect(() => {
-    const start = current.current;
-    if (start === target) return;
-    const instant = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    const began = performance.now();
-    let frame = 0;
-    const tick = (now: number) => {
-      const progress = instant ? 1 : Math.min(1, (now - began) / duration);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      current.current = Math.round(start + (target - start) * eased);
-      setShown(current.current);
-      if (progress < 1) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [target, duration]);
-  return shown;
-}
-
 export type Kpi = {
   id: string;
   label: string;
@@ -57,14 +32,13 @@ export type Kpi = {
 };
 
 function KpiItem({ kpi }: { kpi: Kpi }) {
-  const shown = useCountUp(kpi.value);
   return (
     <div
       role="listitem"
       className={cn("kpi", kpi.id, kpi.value < 0 && "negative")}
     >
       <span className="kpi-label">{kpi.label}</span>
-      <strong className="kpi-value">{money(shown)}</strong>
+      <strong className="kpi-value"><AnimatedNumber cents={kpi.value} format={money} /></strong>
       <small className="kpi-hint">{kpi.hint}</small>
       {kpi.onOpen && (
         <button
@@ -116,7 +90,6 @@ export default function OverviewHero({
       f.incomeKnown || f.received > 0 || f.incomePending > 0
         ? dailyAllowance(f, today)
         : null,
-    amount = useCountUp(Math.abs(f.projected)),
     shownBills = bills.slice(0, 3),
     more = bills.length - shownBills.length;
   const title = past
@@ -156,7 +129,7 @@ export default function OverviewHero({
             )}
             {title}
           </span>
-          <strong className="hero-amount">{money(amount)}</strong>
+          <strong className="hero-amount"><AnimatedNumber cents={Math.abs(f.projected)} format={money} /></strong>
           <small>{note}</small>
           {!past && !f.incomeKnown && (
             <button type="button" className="text-button" onClick={onAskIncome}>
