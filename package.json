@@ -14,6 +14,7 @@
     "setup": "tsx scripts/setup.ts",
     "provision": "tsx scripts/provision.ts",
     "test": "tsx --test tests/*.test.ts",
+    "screens": "tsx scripts/screens.ts",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
     "test:api": "playwright test tests/e2e/api.spec.ts",
