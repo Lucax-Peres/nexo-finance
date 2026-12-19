@@ -32,14 +32,55 @@ export function prefersReducedMotion(): boolean {
 }
 
 /**
- * The texts a counting number may show. In discreet mode only the final one:
- * a half-counted value would leak the amount's size ("R$ •••" never counts).
+ * What a counting number shows: in discreet mode or with reduced motion, the
+ * final value only (never the half-counted one); otherwise the count's frame.
  */
-export function framesToShow(
-  hidden: boolean,
-  frames: number[],
-  format: (cents: number) => string,
-): string[] {
-  if (hidden) return [format(frames[frames.length - 1])];
-  return frames.map(format);
+export function displayCents(
+  instant: boolean,
+  cents: number,
+  shown: number,
+): number {
+  return instant ? cents : shown;
+}
+
+/** The clock and scheduler a count runs on (requestAnimationFrame in the app). */
+export type Clock = {
+  now: () => number;
+  request: (cb: (now: number) => void) => number;
+  cancel: (id: number) => void;
+};
+
+/**
+ * Runs one count from `from` to `to`, calling `emit` with each frame. Stops
+ * the moment `instant()` is true (discreet mode, reduced motion) by emitting
+ * the final value once. Returns a function that cancels it.
+ */
+export function runCount(opts: {
+  from: number;
+  to: number;
+  duration: number;
+  instant: () => boolean;
+  emit: (cents: number) => void;
+  clock: Clock;
+}): () => void {
+  const { from, to, duration, instant, emit, clock } = opts;
+  if (from === to) return () => {};
+  if (instant()) {
+    emit(to);
+    return () => {};
+  }
+  const frames = countUpFrames(from, to, duration),
+    began = clock.now();
+  let id = 0;
+  const tick = (now: number) => {
+    if (instant()) return emit(to);
+    const i = Math.min(
+      frames.length - 1,
+      Math.floor(((now - began) / duration) * frames.length),
+    );
+    emit(frames[i]);
+    if (i < frames.length - 1) id = clock.request(tick);
+  };
+  id = clock.request(tick);
+  return () => clock.cancel(id);
 }

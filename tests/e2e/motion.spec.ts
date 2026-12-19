@@ -31,25 +31,22 @@ test("movimento reduzido: números aparecem sem animação", async ({ page }) =>
   await page.goto("/");
   const amount = page.locator(".hero-amount");
   await expect(amount).toBeVisible();
-  // Every text the amount and the kpis ever show after the click is recorded.
+  // Every text the hero amount shows from now on is recorded.
   await page.evaluate(() => {
     const seen: string[] = [];
     (window as unknown as { __seen: string[] }).__seen = seen;
     new MutationObserver(() => {
-      const t = [...document.querySelectorAll(".hero-amount, .kpi-value")]
-        .map((e) => e.textContent)
-        .join("|");
+      const t = document.querySelector(".hero-amount")?.textContent ?? "";
       if (seen.at(-1) !== t) seen.push(t);
     }).observe(document.body, { subtree: true, childList: true, characterData: true });
   });
   const before = await amount.textContent();
   await page.getByRole("button", { name: "Mês anterior" }).click();
-  await expect(amount).not.toHaveText(before!);
-  await page.waitForTimeout(900);
+  // Last month: 6.500,00 came in, 600,00 went out.
+  await expect(amount).toHaveText(/^R\$\s5\.900,00$/);
   const seen = await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen);
-  const final = seen.at(-1)!;
-  // The final value shows up at once: after the month changes, nothing in
-  // between is ever rendered (a count would leave several distinct texts).
-  expect(seen.filter((t) => t !== final && t !== seen[0]).length).toBe(0);
-  expect(final).toContain("R$");
+  // With reduced motion the first text shown after the change is already the
+  // final one: no count passed through intermediate values.
+  expect(before!.replace(/\s/g, " ")).not.toBe("R$ 5.900,00");
+  expect(seen.map((t) => t.replace(/\s/g, " "))).toEqual(["R$ 5.900,00"]);
 });

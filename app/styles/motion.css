@@ -61,8 +61,9 @@ html[data-month-step="prev"]::view-transition-new(page-content) {
 /* Retorno ao salvar: a linha nova nasce com fundo accent-soft e o fundo
    se desfaz em --dur-3 (sem brilho, só a cor de fundo). */
 tbody tr.row-new {
+  --row-hold: 1400ms; /* tempo com o fundo cheio antes de desfazer */
   background-color: rgb(var(--accent-soft));
-  animation: row-settle var(--dur-3) var(--ease-out) 1400ms forwards;
+  animation: row-settle var(--dur-3) var(--ease-out) var(--row-hold) forwards;
 }
 @keyframes row-settle {
   to {
@@ -81,9 +82,12 @@ tbody tr.row-new {
 .nav-item {
   transition:
     transform var(--dur-1) var(--ease-out),
+    background var(--dur-2) var(--ease-out),
     background-color var(--dur-2) var(--ease-out),
     border-color var(--dur-2) var(--ease-out),
-    color var(--dur-2) var(--ease-out);
+    color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out),
+    filter var(--dur-2) var(--ease-out);
 }
 .btn:focus-visible,
 .segmented button:focus-visible,
