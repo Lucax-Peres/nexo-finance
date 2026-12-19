@@ -23,7 +23,7 @@ import {
   Target,
   TrendingUp,
   Trophy,
-} from "lucide-react";
+} from "@/components/icons";
 import { cn } from "./ui/button";
 import {
   cdiPercentToAnnual,

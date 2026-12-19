@@ -23,8 +23,8 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
-  type LucideIcon,
-} from "lucide-react";
+  type Icon,
+} from "@/components/icons";
 import MoveSheet from "./move-sheet";
 import { moveEntry, whyNotMovable, whyTransactionFixed } from "@/lib/move";
 import { Button } from "./ui/button";
@@ -106,7 +106,7 @@ const monthTitle = (month: string) =>
     year: "numeric",
     timeZone: "UTC",
   });
-const kindIcon: Record<CalendarEntry["kind"] | "warranty", LucideIcon> = {
+const kindIcon: Record<CalendarEntry["kind"] | "warranty", Icon> = {
   payment: CalendarClock,
   bill: Repeat,
   card: CreditCard,

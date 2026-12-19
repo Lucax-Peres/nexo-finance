@@ -1,26 +1,17 @@
-import {
-  Banknote,
-  Car,
-  Heart,
-  House,
-  ShoppingBag,
-  Sparkles,
-  Tags,
-  Utensils,
-  Zap,
-} from "lucide-react";
+import { Tags, type Icon } from "@/components/icons";
+import { food, health, home, income, leisure, shopping, sporadic, transport } from "@/components/icons/category";
 import type { Category } from "@/lib/domain";
 import { groupOf } from "@/lib/categories";
 
-export const categoryIcons: Record<string, typeof House> = {
-  home: House,
-  food: Utensils,
-  transport: Car,
-  shopping: ShoppingBag,
-  health: Heart,
-  leisure: Sparkles,
-  sporadic: Zap,
-  income: Banknote,
+export const categoryIcons: Record<string, Icon> = {
+  home,
+  food,
+  transport,
+  shopping,
+  health,
+  leisure,
+  sporadic,
+  income,
 };
 
 /** A category's icon: its own, its group's, or a tag for the ones made by the household. */

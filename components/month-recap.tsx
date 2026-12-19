@@ -22,7 +22,7 @@ import {
   Target,
   Wallet,
   X,
-} from "lucide-react";
+} from "@/components/icons";
 import { Button } from "./ui/button";
 import type { State } from "@/lib/domain";
 import {

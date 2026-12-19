@@ -1,7 +1,7 @@
 "use client";
 import { useInk } from "@/lib/theme";
 import { useRef, useState } from "react";
-import { ArrowRight, Hash, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowRight, Hash, TrendingDown, TrendingUp } from "@/components/icons";
 import type { Category, Transaction } from "@/lib/domain";
 import { brl, brlCompact } from "@/lib/money";
 import { categoryVsAverage, tagTotals, yearPortrait } from "@/lib/reports";

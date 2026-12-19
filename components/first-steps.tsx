@@ -1,6 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { Check, Plus, Repeat, Upload } from "lucide-react";
+import { Check, Plus, Repeat, Upload } from "@/components/icons";
 import { Button, cn } from "./ui/button";
 import type { FirstStepId } from "@/lib/onboarding";
 import { parseReais } from "@/lib/transaction-filters";

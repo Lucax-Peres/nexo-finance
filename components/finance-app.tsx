@@ -71,7 +71,7 @@ import {
   BarChart3,
   Bookmark,
   StickyNote,
-} from "lucide-react";
+} from "@/components/icons";
 import { flushSync } from "react-dom";
 import { Button, cn } from "./ui/button";
 import {

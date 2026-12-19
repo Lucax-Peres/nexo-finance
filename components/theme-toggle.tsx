@@ -1,5 +1,5 @@
 "use client";
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun } from "@/components/icons";
 import { setTheme, useTheme, useThemeSync } from "@/lib/theme";
 
 /** Keeps the page's theme in sync with the device preference and the system. */

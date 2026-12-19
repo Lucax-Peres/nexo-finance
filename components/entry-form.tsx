@@ -20,7 +20,7 @@ import {
   Sparkles,
   Trash2,
   TriangleAlert,
-} from "lucide-react";
+} from "@/components/icons";
 import { Button, cn } from "./ui/button";
 import { AmountInput } from "./amount-input";
 import { categoryIcon } from "./category-icons";

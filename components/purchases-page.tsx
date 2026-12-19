@@ -14,7 +14,7 @@ import {
   ShoppingBag,
   Trash2,
   Wallet,
-} from "lucide-react";
+} from "@/components/icons";
 import { Button, cn } from "./ui/button";
 import Sheet from "./sheet";
 import type { State } from "@/lib/domain";

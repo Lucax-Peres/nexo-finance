@@ -12,7 +12,7 @@ import {
   Trash2,
   Tv,
   X,
-} from "lucide-react";
+} from "@/components/icons";
 import { Button, cn } from "./ui/button";
 import type { State } from "@/lib/domain";
 import { emptyPlanning, type Planning } from "@/lib/planning";

@@ -7,7 +7,7 @@ import {
   Check,
   TrendingDown,
   TrendingUp,
-} from "lucide-react";
+} from "@/components/icons";
 import { Button, cn } from "./ui/button";
 import DailyAllowance from "./daily-allowance";
 import { DateBadge } from "./calendar-tools";

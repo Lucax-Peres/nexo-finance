@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { CalendarCheck } from "lucide-react";
+import { CalendarCheck } from "@/components/icons";
 import { Button } from "./ui/button";
 import Sheet from "./sheet";
 import type { State } from "@/lib/domain";

@@ -11,7 +11,7 @@ import {
   Mail,
   ShieldCheck,
   Fingerprint,
-} from "lucide-react";
+} from "@/components/icons";
 import { authClient } from "@/lib/auth-client";
 import { googleMark } from "@/lib/palette";
 import BankerStage, { type BankerMood } from "./banker-robot";

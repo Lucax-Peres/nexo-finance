@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { EyeOff, Fingerprint, Lock, SunMoon, Trash2 } from "lucide-react";
+import { EyeOff, Fingerprint, Lock, SunMoon, Trash2 } from "@/components/icons";
 import { setTheme, type ThemePref } from "@/lib/theme";
 import { authClient } from "@/lib/auth-client";
 import { devicePrefs, useDevicePref, writeDevicePref } from "@/lib/device-prefs";

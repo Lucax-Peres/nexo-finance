@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Download } from "lucide-react";
+import { Download } from "@/components/icons";
 interface InstallPrompt extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
