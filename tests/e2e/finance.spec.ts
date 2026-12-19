@@ -1,6 +1,7 @@
 import { test, expect, type Locator } from "@playwright/test";
 import ExcelJS from "exceljs";
 import { themeChrome } from "../../lib/theme-boot";
+import { origin } from "./origin";
 
 /** "Tipo" in the entry form: Saiu or Entrou, the rarer ones under "Mais opções". */
 async function pickType(form: Locator, type: string) {
@@ -864,11 +865,11 @@ test("login real, persistência privada, isolamento entre os dois membros e orig
     (t: { description: string }) => t.description === "Só pessoa A",
   );
   const second = await browser.newContext({
-    baseURL: "http://127.0.0.1:3001",
+    baseURL: origin,
     extraHTTPHeaders: { "x-forwarded-for": "203.0.113.77" },
   });
   const login = await second.request.post("/api/auth/sign-in/email", {
-    headers: { Origin: "http://127.0.0.1:3001" },
+    headers: { Origin: origin },
     data: {
       email: "test-b@example.test",
       password: "TestOnly-Long-Password-2026",
@@ -880,14 +881,14 @@ test("login real, persistência privada, isolamento entre os dois membros e orig
     other.transactions.map((t: { description: string }) => t.description),
   ).toEqual(["Despesa da casa"]);
   await second.request.post("/api/finance", {
-    headers: { Origin: "http://127.0.0.1:3001" },
+    headers: { Origin: origin },
     data: { action: "delete", id: personal.id },
   });
   expect(
     (await (await page.request.get("/api/finance")).json()).transactions,
   ).toHaveLength(2);
   const duplicate = await page.request.post("/api/finance", {
-    headers: { Origin: "http://127.0.0.1:3001" },
+    headers: { Origin: origin },
     data: { action: "transactions", transactions: before.transactions },
   });
   expect((await duplicate.json()).inserted).toBe(0);
@@ -931,7 +932,7 @@ test("login real, persistência privada, isolamento entre os dois membros e orig
   expect(
     (
       await request.post("/api/auth/sign-up/email", {
-        headers: { Origin: "http://127.0.0.1:3001" },
+        headers: { Origin: origin },
         data: {
           email: "third@example.test",
           password: "Long-third-password123",
@@ -1617,7 +1618,7 @@ test("retrato do ano no celular: o primeiro toque mostra os valores, o segundo a
   browser,
 }) => {
   const context = await browser.newContext({
-    baseURL: "http://127.0.0.1:3001",
+    baseURL: origin,
     hasTouch: true,
     isMobile: true,
     viewport: { width: 390, height: 844 },

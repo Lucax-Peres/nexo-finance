@@ -1,7 +1,7 @@
 /**
  * Reference screenshots for the visual redesign.
  *
- * Starts the production build in local mode (no DATABASE_URL) on port 3002,
+ * Starts the production build in local mode (no DATABASE_URL) on port SCREENS_PORT (default 3002),
  * seeds the browser store with demoState(), then photographs every page in
  * both themes and both viewports.
  *
@@ -15,7 +15,7 @@ import { demoState, type State } from "../lib/domain";
 import { emptyPlanning, type Purchase } from "../lib/planning";
 import type { MarketData } from "../lib/market";
 
-const PORT = 3002;
+const PORT = Number(process.env.SCREENS_PORT ?? 3002);
 const URL = `http://127.0.0.1:${PORT}`;
 const label = process.argv[2] ?? "atual";
 const out = `work/screens/${label}`;
