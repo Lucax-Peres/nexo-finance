@@ -2322,7 +2322,13 @@ export default function FinanceApp({
                   </td>
                   <td className="cell-category">
                     <span className="category-pill">
-                      <i style={{ background: ink(c) }} />
+                      <span
+                        className="category-pill-icon"
+                        style={{ color: ink(c) }}
+                        aria-hidden="true"
+                      >
+                        <Icon size={15} />
+                      </span>
                       {c?.name ?? "Outros"}
                     </span>
                   </td>
@@ -2372,7 +2378,7 @@ export default function FinanceApp({
                   </td>
                   <td
                     className={cn(
-                      "align-right amount cell-amount",
+                      "align-right amount cell-amount num",
                       t.amount > 0 && "positive",
                     )}
                   >
@@ -2790,7 +2796,7 @@ export default function FinanceApp({
               </div>
             )}
             {page === "overview" && (
-              <>
+              <div className="overview-grid">
                 {!hasData && firstStepsCard}
                 {!ready ? (
                   <div className="panel hero hero-loading" aria-hidden="true">
@@ -3103,7 +3109,7 @@ export default function FinanceApp({
                 </div>
                 </>
                 )}
-              </>
+              </div>
             )}
             {page === "purchases" && (
               <PurchasesPage

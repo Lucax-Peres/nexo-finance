@@ -1,0 +1,1019 @@
+/*
+ * Layout do redesign: menu lateral, barra do topo, Visão geral, Transações
+ * e Calendário.
+ *
+ * Carregado por último (app/layout.tsx). As regras de tamanho (padding,
+ * largura, altura) ficam com a especificidade mais baixa possível, para que
+ * o trilho de ícones do tablet e o menu recolhido de globals.css continuem
+ * valendo; cor e tipo sobem um nível quando precisam vencer.
+ *
+ * Espaço em múltiplos de 8px. Grade de 12 colunas no computador, uma coluna
+ * no celular.
+ */
+
+/* ===================================================================
+   Menu lateral
+   =================================================================== */
+.app-shell .sidebar {
+  background: rgb(var(--surface));
+  border-right: 1px solid rgb(var(--border));
+}
+.sidebar .household-card {
+  margin: 8px 0 24px;
+  width: 100%;
+  padding: 8px;
+  border-color: rgb(var(--border));
+  background: transparent;
+}
+.sidebar .household-card:hover {
+  background: rgb(var(--text) / 0.04);
+}
+.sidebar .household-icon {
+  width: 32px;
+  height: 32px;
+  border-color: rgb(var(--border));
+}
+
+/* Rótulo do grupo em versalete: pequeno, espaçado, sem competir com os itens. */
+.sidebar .nav-heading {
+  margin: 0 0 4px;
+  padding: 0 12px;
+  color: rgb(var(--text-3));
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.1em;
+  line-height: 24px;
+}
+.sidebar .nav-groups {
+  gap: 16px;
+}
+
+.nav-item {
+  min-height: 36px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+.sidebar .nav-item {
+  background: none;
+  box-shadow: none;
+  color: rgb(var(--text-2));
+  font-weight: 450;
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
+}
+.sidebar .nav-item svg {
+  color: rgb(var(--text-3));
+  transition: color var(--dur-1) var(--ease-out);
+}
+.sidebar .nav-item:hover {
+  background: rgb(var(--text) / 0.04);
+  color: rgb(var(--text));
+}
+.sidebar .nav-item:hover svg {
+  color: rgb(var(--text-2));
+}
+/* Ativo: tinta cheia e uma barra de 2px; nada de pílula com brilho. */
+.sidebar .nav-item.active {
+  background: none;
+  box-shadow: none;
+  color: rgb(var(--text));
+  font-weight: 550;
+}
+.sidebar .nav-item.active svg {
+  color: rgb(var(--accent));
+}
+.app-shell .sidebar .nav-item.active::before {
+  content: "";
+  display: block;
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  height: auto;
+  border-radius: 0;
+  background: rgb(var(--accent));
+}
+.sidebar .sidebar-bottom {
+  border-top: 1px solid rgb(var(--border));
+}
+.sidebar .profile {
+  border-top-color: rgb(var(--border));
+}
+@media (max-width: 760px) {
+  .nav-groups .nav-item,
+  .sidebar-bottom .nav-item {
+    min-height: 44px;
+  }
+}
+
+/* ===================================================================
+   Barra do topo
+   =================================================================== */
+.topbar {
+  height: 64px;
+}
+.app-shell .topbar {
+  background: rgb(var(--surface));
+  border-bottom: 1px solid rgb(var(--border));
+}
+.topbar .breadcrumb {
+  gap: 8px;
+  color: rgb(var(--text-3));
+  font-size: 13px;
+}
+.topbar .breadcrumb strong {
+  color: rgb(var(--text));
+  font-weight: 500;
+}
+.topbar .topbar-right {
+  gap: 4px;
+}
+.topbar .command-trigger {
+  min-height: 36px;
+  height: 36px;
+  margin-right: 8px;
+  padding: 0 8px 0 12px;
+  border-color: rgb(var(--border));
+  border-radius: var(--radius-sm);
+  background: rgb(var(--bg));
+  font-size: 13px;
+}
+.topbar .command-trigger kbd {
+  margin-left: 16px;
+}
+/* Botões de ícone: sem moldura; o fundo só aparece ao passar o mouse. */
+.app-shell .topbar-right > button:not(.avatar-button):not(.command-trigger) {
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: rgb(var(--text-2));
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
+}
+.app-shell .topbar-right > button:not(.avatar-button):not(.command-trigger):hover {
+  background: rgb(var(--text) / 0.05);
+  color: rgb(var(--text));
+}
+.app-shell .topbar .notification {
+  padding-left: 0;
+  border-left: 0;
+}
+.topbar .avatar-button {
+  margin-left: 8px;
+}
+@media (max-width: 760px) {
+  .topbar {
+    height: 56px;
+  }
+  .topbar .command-trigger {
+    margin-right: 0;
+  }
+  .topbar .avatar-button {
+    margin-left: 4px;
+  }
+}
+
+/* O título da página: serifada maior, a página respira antes do conteúdo. */
+.page-view > .page-heading {
+  margin: 32px 0 24px;
+}
+.page-heading h1 {
+  margin-top: 0;
+  font-size: var(--text-2xl);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+@media (max-width: 760px) {
+  .page-view > .page-heading {
+    margin: 24px 0 16px;
+  }
+  .page-heading h1 {
+    font-size: 24px;
+  }
+}
+
+/* ===================================================================
+   Visão geral: grade de 12 colunas
+   Ordem de leitura: o resultado do mês, a cascata (.overview-flow),
+   para onde vai o dinheiro, os seis meses, a previsão e os lançamentos.
+   =================================================================== */
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+  padding-bottom: 48px;
+}
+.overview-grid > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+}
+/* Os invólucros antigos somem da grade: os painéis entram nela direto. */
+.overview-grid > .chart-grid,
+.overview-grid > .bottom-grid {
+  display: contents;
+}
+.overview-grid > .hero {
+  order: 1;
+}
+.overview-grid > .recap-card,
+.overview-grid > .first-steps {
+  order: 2;
+}
+/* A cascata do fluxo de caixa (outra parte do redesign) ocupa a largura toda. */
+.overview-grid > .overview-flow {
+  order: 3;
+  grid-column: 1 / -1;
+}
+.overview-grid .spending {
+  order: 4;
+  grid-column: span 5;
+  align-self: stretch;
+  margin: 0;
+}
+.overview-grid .evolution {
+  order: 5;
+  grid-column: span 7;
+  align-self: stretch;
+  margin: 0;
+}
+.overview-grid > .forecast-card {
+  order: 6;
+}
+.overview-grid .recent {
+  order: 7;
+  grid-column: 1 / -1;
+  margin: 0;
+}
+@media (max-width: 1100px) {
+  .overview-grid .spending,
+  .overview-grid .evolution {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 760px) {
+  .overview-grid {
+    gap: 16px;
+    padding-bottom: 32px;
+  }
+}
+
+/* ===================================================================
+   Visão geral: o topo
+   Linha 1: o resultado como manchete | receita e despesa, depois saldo,
+   a pagar e a receber. Linha 2: quanto dá por dia | próximas contas.
+   As linhas finas se alinham na mesma coluna (6 de 12).
+   =================================================================== */
+.hero {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+.hero.pos {
+  --hero-tone: rgb(var(--income));
+}
+.hero.warn {
+  --hero-tone: rgb(var(--warning));
+}
+.hero.neg {
+  --hero-tone: rgb(var(--expense));
+}
+.hero-loading {
+  display: block;
+  min-height: 240px;
+  padding: 32px;
+}
+.hero-answer {
+  display: contents;
+}
+
+.hero-result {
+  grid-column: 1 / span 6;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  padding: 32px;
+}
+.hero-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: rgb(var(--text-2));
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+.hero-title svg {
+  color: var(--hero-tone);
+}
+.hero .hero-amount {
+  margin-top: 8px;
+  color: var(--hero-tone, rgb(var(--text)));
+  font-size: 64px;
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+.hero-result small {
+  max-width: 40ch;
+  margin-top: 16px;
+  color: rgb(var(--text-2));
+  font-size: 14px;
+  line-height: 1.5;
+}
+.hero-result .text-button {
+  margin-top: 8px;
+}
+
+/* O mês em números: células separadas por linhas finas, sem cartões. */
+.hero-kpis {
+  grid-column: 7 / -1;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-content: center;
+  min-width: 0;
+  border-left: 1px solid rgb(var(--border));
+}
+.kpi {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 24px;
+  grid-column: span 2;
+  order: 3;
+}
+.kpi.in,
+.kpi.out {
+  grid-column: span 3;
+  order: 1;
+  padding-top: 32px;
+}
+.kpi.out {
+  order: 2;
+  border-left: 1px solid rgb(var(--border));
+}
+.kpi.balance,
+.kpi.due,
+.kpi.receivable {
+  border-top: 1px solid rgb(var(--border));
+  padding-bottom: 32px;
+}
+.kpi.balance {
+  order: 3;
+}
+.kpi.due {
+  order: 4;
+  border-left: 1px solid rgb(var(--border));
+}
+.kpi.receivable {
+  order: 5;
+  border-left: 1px solid rgb(var(--border));
+}
+.kpi-label {
+  overflow: hidden;
+  color: rgb(var(--text-2));
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kpi-value {
+  color: rgb(var(--text));
+  font-size: var(--text-lg);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.kpi.in .kpi-value,
+.kpi.out .kpi-value {
+  font-size: var(--text-2xl);
+}
+.kpi.in .kpi-value {
+  color: rgb(var(--income));
+}
+.kpi.balance.negative .kpi-value {
+  color: rgb(var(--expense));
+}
+.kpi-hint {
+  color: rgb(var(--text-3));
+  font-size: 12px;
+  line-height: 1.4;
+}
+.kpi.due .kpi-label::before,
+.kpi.receivable .kpi-label::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: rgb(var(--warning));
+  vertical-align: 1px;
+}
+.kpi.receivable .kpi-label::before {
+  background: rgb(var(--info));
+}
+.kpi-link {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: none;
+}
+.kpi:has(.kpi-link) {
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+.kpi:has(.kpi-link):hover {
+  background: rgb(var(--text) / 0.03);
+}
+.kpi-link:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Linha 2: quanto dá por dia, sem caixa dentro da caixa. */
+.hero .hero-allowance {
+  grid-column: 1 / span 6;
+  grid-row: 2;
+  align-self: stretch;
+  margin: 0;
+  padding: 24px 32px 32px;
+  border: 0;
+  border-top: 1px solid rgb(var(--border));
+  border-radius: 0;
+  background: none;
+  gap: 24px;
+}
+.hero .allowance-ring {
+  width: 96px;
+  height: 96px;
+}
+.hero .allowance-center strong {
+  font-family: var(--font-serif);
+  font-size: var(--text-md);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.hero .allowance-center.long strong {
+  font-size: 13px;
+}
+.hero .allowance-center small {
+  font-size: 11px;
+}
+.hero .allowance-eyebrow {
+  font-size: 12px;
+  font-weight: 500;
+}
+.hero .allowance-value {
+  font-size: var(--text-xl);
+}
+.hero .allowance-text {
+  gap: 8px;
+}
+.hero .allowance-text small {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.hero-bills {
+  grid-column: 7 / -1;
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 24px 32px 24px;
+  border-top: 1px solid rgb(var(--border));
+  border-left: 1px solid rgb(var(--border));
+}
+.hero-bills header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.hero-bills h2 {
+  font-size: var(--text-md);
+}
+.hero-bills header .text-button {
+  white-space: nowrap;
+}
+.hero-bills ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Uma conta por linha, separadas por linhas finas. */
+.hero-bill {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 64px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgb(var(--border));
+}
+.hero-bill:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.hero-bill-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.hero-bill-text strong {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hero-bill-text small {
+  color: rgb(var(--text-2));
+  font-size: 12px;
+}
+.hero-bill.overdue .hero-bill-text small {
+  color: rgb(var(--expense));
+}
+.hero-bill.today .hero-bill-text small {
+  color: rgb(var(--warning));
+}
+.hero-bill-amount {
+  flex-shrink: 0;
+  font-family: var(--font-serif);
+  font-size: var(--text-md);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.hero-bill .btn {
+  flex-shrink: 0;
+  min-width: 80px;
+  min-height: 36px;
+}
+.hero-bill-inline {
+  display: none;
+}
+.hero-bills-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  border: 1px dashed rgb(var(--border-strong));
+  border-radius: var(--radius);
+  color: rgb(var(--text-2));
+  font-size: 13px;
+  line-height: 1.45;
+}
+.hero-bills-empty svg {
+  color: rgb(var(--accent));
+}
+
+/* Até 1250px as duas colunas apertam os rótulos: uma coluna, na mesma ordem. */
+@media (max-width: 1250px) {
+  .hero-result,
+  .hero-kpis,
+  .hero .hero-allowance,
+  .hero-bills {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  .hero-result {
+    order: 1;
+    padding-bottom: 24px;
+  }
+  .hero-kpis {
+    order: 2;
+    border-left: 0;
+    border-top: 1px solid rgb(var(--border));
+  }
+  .kpi.in,
+  .kpi.out {
+    padding-top: 24px;
+  }
+  .kpi.balance,
+  .kpi.due,
+  .kpi.receivable {
+    padding-bottom: 24px;
+  }
+  .hero .hero-allowance {
+    order: 3;
+  }
+  .hero-bills {
+    order: 4;
+    border-left: 0;
+  }
+}
+@media (max-width: 760px) {
+  .hero-result {
+    padding: 24px 24px 16px;
+  }
+  .hero .hero-amount {
+    font-size: 44px;
+  }
+  .hero-result small {
+    margin-top: 8px;
+    font-size: 13px;
+  }
+  /*
+   * No celular a resposta, o dia a dia e a próxima conta cabem acima da barra
+   * de baixo (tests/e2e/overview.spec.ts): o mês em números vai para o fim,
+   * numa faixa que desliza de lado, receita e despesa primeiro. Cada número
+   * vira um cartão pequeno: o que passa da borda fica dentro do seu cartão.
+   */
+  .hero .hero-allowance {
+    order: 2;
+  }
+  .hero-bills {
+    order: 3;
+  }
+  .hero-kpis {
+    order: 4;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(144px, 42%);
+    gap: 8px;
+    align-content: stretch;
+    padding: 16px 24px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 16px;
+    scrollbar-width: none;
+  }
+  .hero-kpis::-webkit-scrollbar {
+    display: none;
+  }
+  .hero-kpis .kpi {
+    grid-column: auto;
+    padding: 16px;
+    border: 1px solid rgb(var(--border));
+    border-radius: var(--radius);
+    scroll-snap-align: start;
+  }
+  .hero-kpis .kpi .kpi-value {
+    font-size: var(--text-lg);
+  }
+  .kpi-label,
+  .kpi-hint {
+    font-size: 11px;
+  }
+  .hero .hero-allowance {
+    gap: 16px;
+    padding: 16px 24px;
+  }
+  .hero .allowance-ring {
+    width: 72px;
+    height: 72px;
+  }
+  .hero .allowance-center strong {
+    font-size: 13px;
+  }
+  .hero .allowance-center.long strong {
+    font-size: 11px;
+  }
+  .hero .allowance-center small {
+    font-size: 10px;
+  }
+  .hero .allowance-value {
+    font-size: var(--text-lg);
+  }
+  .hero .allowance-text small {
+    font-size: 12px;
+  }
+  .hero .allowance-usual {
+    display: none;
+  }
+  .hero-bills {
+    padding: 16px 24px 16px;
+  }
+  .hero-bill {
+    gap: 12px;
+    min-height: 64px;
+  }
+  .hero-bill .btn {
+    min-width: 72px;
+    min-height: 44px;
+  }
+  /* O valor entra na linha do vencimento, para o nome ter espaço. */
+  .hero-bill-amount {
+    display: none;
+  }
+  .hero-bill-inline {
+    display: inline;
+    color: rgb(var(--text));
+    font-weight: 500;
+  }
+  .hero-bills header .text-button {
+    min-height: 44px;
+  }
+}
+
+/* Selo de data (contas do topo, agenda do Calendário): número em serifada. */
+.cal-date {
+  width: 40px;
+  height: 48px;
+  border-color: rgb(var(--border));
+  border-radius: var(--radius-sm);
+  background: transparent;
+}
+.cal-date strong {
+  font-family: var(--font-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 500;
+  font-size: var(--text-lg);
+}
+.cal-date small {
+  margin-top: 0;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+/* ===================================================================
+   Transações: linhas compactas agrupadas por dia
+   =================================================================== */
+/* Valor em .num, à direita; a despesa em tinta, a receita no verde. */
+.cell-amount.num {
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+/* Categoria: ícone na cor dela e o nome em text-2, sem etiqueta. */
+.cell-category .category-pill {
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: rgb(var(--text-2));
+  font-size: 13px;
+}
+.category-pill-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.cell-date {
+  color: rgb(var(--text-3));
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.tx-table tbody tr:not(.tx-day):hover,
+.recent tbody tr:hover {
+  background: rgb(var(--text) / 0.025);
+}
+/* O dia: um cabeçalho discreto, sem faixa de fundo. */
+.tx-day td {
+  background: none;
+}
+.tx-day strong {
+  color: rgb(var(--text-2));
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.tx-day span {
+  color: rgb(var(--text-3));
+  font-size: 12px;
+}
+.tx-day b,
+.tx-day .neg {
+  color: rgb(var(--text-2));
+  font-weight: 500;
+}
+.tx-day .pos {
+  color: rgb(var(--income));
+}
+
+@media (min-width: 761px) {
+  /* No computador o ícone vai para a coluna da categoria. */
+  .tx-table .transaction-icon,
+  .recent .transaction-icon {
+    display: none;
+  }
+  .tx-table td {
+    padding-top: 8px;
+    padding-bottom: 8px;
+    height: 48px;
+  }
+  .recent td {
+    padding-top: 8px;
+    padding-bottom: 8px;
+    height: 48px;
+  }
+  .tx-table .transaction-name strong,
+  .recent .transaction-name strong {
+    font-size: 14px;
+    font-weight: 450;
+  }
+  .tx-table .transaction-name small {
+    margin-top: 2px;
+  }
+  /* Cabeçalho da tabela em versalete, como os grupos do menu. */
+  .tx-table thead th,
+  .recent thead th {
+    padding-top: 8px;
+    padding-bottom: 8px;
+    color: rgb(var(--text-3));
+    font-size: 13px;
+    font-weight: 500;
+    font-variant-caps: all-small-caps;
+    letter-spacing: 0.08em;
+    text-transform: none;
+  }
+  /* A coluna do botão de excluir só ocupa o botão: o valor encosta na direita. */
+  .tx-table th:last-child,
+  .tx-table td.cell-actions {
+    width: 1%;
+    padding-left: 8px;
+  }
+  /* O dia abre o grupo; a linha fina de baixo da última linha o fecha. */
+  .tx-table .tx-day td {
+    padding: 16px var(--gutter) 4px;
+    border-bottom: 0;
+  }
+}
+/* O topo agora tem 64px: o cabeçalho da tabela gruda logo abaixo dele. */
+@media (min-width: 1200px) {
+  .tx-table thead th {
+    top: 64px;
+  }
+}
+@media (max-width: 760px) {
+  /* No cartão do celular o ícone já está à esquerda: a categoria fica só no texto. */
+  .tx-table .category-pill-icon {
+    display: none;
+  }
+  .tx-table .cell-category .category-pill {
+    font-size: 12px;
+  }
+  .tx-table .cell-date {
+    font-size: 12px;
+  }
+  .tx-table tr:not(.tx-day) {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .tx-table tr.tx-day {
+    padding-top: 24px;
+    background: none;
+  }
+  .tx-table .cell-amount.num {
+    font-size: var(--text-md);
+  }
+}
+
+/* ===================================================================
+   Calendário: grade de linhas finas
+   =================================================================== */
+.calendar-weekdays,
+.calendar-grid {
+  gap: 0;
+}
+.calendar-weekdays span {
+  padding: 0 8px 8px;
+  color: rgb(var(--text-3));
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.08em;
+  text-transform: none;
+}
+.calendar-grid {
+  border-top: 1px solid rgb(var(--border));
+  border-left: 1px solid rgb(var(--border));
+}
+.calendar-grid .calendar-day,
+.calendar-grid > .calendar-blank {
+  min-height: 112px;
+  border: 0;
+  border-right: 1px solid rgb(var(--border));
+  border-bottom: 1px solid rgb(var(--border));
+  border-radius: 0;
+}
+/* globals.css apaga as bordas dos dias vazios com !important; aqui elas
+   voltam, senão a grade fica com um dente no começo do mês. */
+.calendar-grid > .calendar-blank {
+  border-color: rgb(var(--border)) !important;
+  border-top-color: transparent !important;
+  border-left-color: transparent !important;
+}
+.calendar-grid .calendar-day {
+  gap: 4px;
+  padding: 8px;
+  background: none;
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+.calendar-grid .calendar-day.weekend {
+  background: rgb(var(--text) / 0.015);
+}
+.calendar-grid .calendar-day:hover {
+  background: rgb(var(--text) / 0.035);
+}
+.calendar-grid .calendar-day:focus-visible {
+  outline-offset: -2px;
+}
+.calendar-grid .calendar-day.heat {
+  background: rgb(var(--expense) / calc(var(--heat) * 0.16));
+}
+.calendar-grid .calendar-day.heat:hover {
+  background: rgb(var(--expense) / calc(0.04 + var(--heat) * 0.16));
+}
+.calendar-grid .calendar-day.selected {
+  box-shadow: inset 0 0 0 1px rgb(var(--accent));
+}
+.calendar-grid .calendar-number {
+  width: 28px;
+  height: 28px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  color: rgb(var(--text-2));
+  font-size: 13px;
+  font-weight: 500;
+}
+.calendar-grid .calendar-day.past .calendar-number {
+  color: rgb(var(--text-3));
+}
+/* Hoje: o número num círculo de tinta verde. */
+.calendar-grid .calendar-day.today {
+  border-color: rgb(var(--border));
+}
+.calendar-grid .calendar-day.today .calendar-number {
+  background: rgb(var(--accent));
+  color: rgb(var(--on-accent));
+  font-weight: 600;
+}
+.calendar-grid .calendar-chip {
+  font-size: 11px;
+}
+/* O valor do dia: .num pequeno, sem bolinha. */
+.calendar-launched.num {
+  gap: 4px;
+  color: rgb(var(--text-2));
+  font-size: 13px;
+  font-weight: 500;
+}
+.calendar-launched.num::before {
+  display: none;
+}
+.calendar-launched.num.in {
+  color: rgb(var(--income));
+}
+.calendar-launched.num small {
+  font-family: var(--font-sans);
+}
+/* A célula encolhe com a tela; o valor encolhe junto, sem ser cortado
+   ("+R$ 8.500,00" tem cerca de 6,2em de largura). */
+.calendar-grid .calendar-day {
+  container-type: inline-size;
+}
+.calendar-grid .calendar-launched.num {
+  font-size: clamp(9px, 15.5cqi, 13px);
+}
+@media (max-width: 1250px) {
+  .calendar-grid .calendar-day {
+    padding: 8px 6px;
+  }
+}
+
+/* Celular: o mapa do mês com o mesmo círculo para hoje. */
+@media (max-width: 760px) {
+  .cal-heat-grid {
+    gap: 4px;
+  }
+  .cal-heat-grid .cal-heat-day.today {
+    box-shadow: none;
+  }
+  .cal-heat-day.today::before {
+    content: "";
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: rgb(var(--accent));
+    transform: translate(-50%, -50%);
+  }
+  .cal-heat-day.today {
+    isolation: isolate;
+    color: rgb(var(--on-accent));
+    font-weight: 600;
+  }
+  .cal-heat-day.today::before {
+    z-index: -1;
+  }
+  .cal-heat-day.selected:not(.today) {
+    box-shadow: inset 0 0 0 1px rgb(var(--text));
+  }
+}

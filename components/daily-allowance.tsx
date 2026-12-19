@@ -5,7 +5,7 @@ import type { DailyAllowance as Allowance } from "@/lib/month-end";
 import { cn } from "./ui/button";
 
 const SIZE = 104,
-  STROKE = 9,
+  STROKE = 6,
   RADIUS = (SIZE - STROKE) / 2,
   CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
