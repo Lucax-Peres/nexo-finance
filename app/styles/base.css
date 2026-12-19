@@ -1,0 +1,140 @@
+/*
+ * Base do redesign: tipo, raio, sombra, espaço e movimento.
+ *
+ * Carregado depois de globals.css (app/layout.tsx), então, com a mesma
+ * especificidade, as regras daqui vencem. As partes do redesign (ícones,
+ * gráficos, animações, layout) usam estas variáveis; os nomes são contrato.
+ */
+:root {
+  /* Fontes: next/font serve os arquivos (app/layout.tsx). */
+  --font-sans: var(--font-plex), "Helvetica Neue", Arial, sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, "Times New Roman", serif;
+
+  /* Escala de tipo. A serifada só a partir de --text-xl (valores e títulos). */
+  --text-2xs: 10px;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-2xl: 28px;
+  --text-3xl: 40px;
+
+  /* Raio: cartões nunca passam de 14px; pílulas e círculos usam 999px e 50%. */
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+
+  /*
+   * Sombras curtas e sem cor. O papel --shadow é preto no escuro e sépia no
+   * claro; --shadow-k atenua no tema claro.
+   * 1: cartões e controles apoiados na página. 2: o que flutua (menu, modal,
+   * aviso, dica de gráfico).
+   */
+  --shadow-1:
+    0 1px 2px rgb(var(--shadow) / calc(0.3 * var(--shadow-k))),
+    0 2px 8px -4px rgb(var(--shadow) / calc(0.3 * var(--shadow-k)));
+  --shadow-2:
+    0 2px 4px rgb(var(--shadow) / calc(0.28 * var(--shadow-k))),
+    0 14px 28px -12px rgb(var(--shadow) / calc(0.6 * var(--shadow-k)));
+
+  /* Espaço, em passos de 4px. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Movimento: só as variáveis; quem anima respeita prefers-reduced-motion. */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-1: 120ms;
+  --dur-2: 220ms;
+  --dur-3: 420ms;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
+}
+
+/* Valor em destaque: serifada com algarismos alinhados e de largura fixa. */
+.num {
+  font-family: var(--font-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+/*
+ * Os valores grandes das telas (cartões de resumo, saldo previsto, totais,
+ * retrospectiva) seguem a regra de .num. Valores pequenos, em listas e
+ * tabelas, ficam na sem serifa com tabular-nums.
+ */
+.hero-amount,
+.kpi-value,
+.allowance-value,
+.stat-value,
+.stats-grid .stat-value,
+.spend-ring-center strong,
+.donut-center strong,
+.import-summary strong,
+.budget-numbers strong,
+.advanced-stats strong,
+.pb-numbers strong,
+.forecast-result strong,
+.couple-amount,
+.couple-main .couple-amount,
+.couple-closing-grid strong,
+.indicator strong,
+.sim-headline strong,
+.recurring-stat strong,
+.cal-stat strong,
+.year-stats strong,
+.tx-stat dd,
+.pix-amount,
+.purchases-page .purchases-summary .purchases-stat strong,
+.entry-amount-field input,
+.recap-total strong,
+.recap-result strong,
+.recap-big-number,
+.recap-move strong,
+.recap-ring strong {
+  font-family: var(--font-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+/* A unidade ao lado do valor ("/dia até o fim do mês") volta à sem serifa. */
+.allowance-value span {
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+}
+
+/* Títulos das telas e dos painéis na serifada; h3 para baixo na sem serifa. */
+h1,
+h2 {
+  font-family: var(--font-serif);
+  font-variant-numeric: lining-nums;
+}
+.page-heading h1 {
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+.panel-heading h2,
+.panel h2 {
+  font-weight: 560;
+  letter-spacing: -0.005em;
+}
+
+/* Marca: o nome em serifada, como num cabeçalho de jornal. */
+.brand {
+  font-family: var(--font-serif);
+  font-weight: 600;
+}
+.brand-finance {
+  font-family: var(--font-sans);
+}

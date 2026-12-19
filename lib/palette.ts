@@ -87,7 +87,8 @@ export const palette: Record<"dark" | "light", Record<Role, string>> = {
     info: "#3F5A6E",
     "info-soft": "#DDE6EC",
     focus: "#1F5B45",
-    shadow: "#000000",
+    // Warm umber, not black: on paper a shadow reads as brown ink.
+    shadow: "#3B2A1A",
     "chart-1": "#1F5B45",
     "chart-2": "#A4492F",
     "chart-3": "#8A5F14",

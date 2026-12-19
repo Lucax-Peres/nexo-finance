@@ -1,5 +1,6 @@
 import { test, expect, type Locator } from "@playwright/test";
 import ExcelJS from "exceljs";
+import { themeChrome } from "../../lib/theme-boot";
 
 /** "Tipo" in the entry form: Saiu or Entrou, the rarer ones under "Mais opções". */
 async function pickType(form: Locator, type: string) {
@@ -1507,7 +1508,7 @@ test("tema claro e escuro: botão no topo, escolha guardada no aparelho e sem pi
   await expect(html).toHaveAttribute("data-theme", "light");
   expect(
     await page.evaluate(() => document.querySelector('meta[name="theme-color"]')?.getAttribute("content")),
-  ).toBe("#f4f6f9");
+  ).toBe(themeChrome.light);
   await page.getByRole("button", { name: "Usar tema escuro" }).click();
   await expect(html).toHaveAttribute("data-theme", "dark");
   // "Automático" follows the system.

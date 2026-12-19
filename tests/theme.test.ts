@@ -147,3 +147,90 @@ test("tema: theme.css está em dia com a paleta", () => {
       assert.ok(block.includes(`--${r}: ${R} ${G} ${B};`), `${t}: --${r} desatualizado`);
     }
 });
+
+/** Each innermost rule as its selector (or keyframe step) and its body. */
+const rules = (css: string) =>
+  [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{};]*)\{([^{}]*)\}/g)].map((m) => ({
+    selector: m[1].trim(),
+    body: m[2],
+  }));
+/** Splits a box-shadow value into its layers (commas outside parentheses). */
+const layers = (value: string) => {
+  const out: string[] = [];
+  let depth = 0, cur = "";
+  for (const ch of value) {
+    if (ch === "(") depth++;
+    if (ch === ")") depth--;
+    if (ch === "," && depth === 0) { out.push(cur.trim()); cur = ""; } else cur += ch;
+  }
+  return [...out, cur.trim()].filter(Boolean);
+};
+
+test("superfícies: nenhum raio acima de 14px em cartões", () => {
+  for (const { f, css } of sheets) {
+    const big = declarations(css)
+      .filter((d) => /^border(-[a-z]+)*-radius$/.test(d.prop))
+      .filter((d) =>
+        [...d.value.matchAll(/(\d+(?:\.\d+)?)(px|%|rem|em)/g)].some(
+          ([tok, n, unit]) => tok !== "999px" && tok !== "50%" && (unit !== "px" || Number(n) > 14),
+        ),
+      )
+      .map((d) => `${d.prop}: ${d.value}`);
+    assert.deepEqual([...new Set(big)], [], f);
+  }
+});
+
+test("superfícies: sem halo", () => {
+  // Neutral colours draw a shadow or a solid ring; any other colour is a halo
+  // unless it is a drawn line (inset, no blur) or a focus indication.
+  const neutral = /^rgb\(var\(--(shadow|bg|surface|surface-2|sunken|border|border-strong)\)|^var\(--shadow-[12]\)$/;
+  for (const { f, css } of sheets) {
+    const found: string[] = [];
+    for (const { selector, body } of rules(css))
+      for (const { prop, value } of declarations(body)) {
+        if (prop === "box-shadow" && value !== "none")
+          for (const layer of layers(value)) {
+            const color = layer.match(/(rgb|color-mix)\(.*\)|var\(--[a-z0-9-]+\)|currentColor/)?.[0] ?? "";
+            const lengths = layer.replace(color, "").replace("inset", "").trim().split(/\s+/);
+            const blur = lengths[2] ?? "0";
+            const drawn = /\binset\b/.test(layer) && /^0(px)?$/.test(blur);
+            if (!neutral.test(color) && !drawn && !selector.includes(":focus"))
+              found.push(`${selector} { box-shadow: ${layer} }`);
+          }
+        if (prop === "text-shadow" && value !== "none") found.push(`${selector} { text-shadow: ${value} }`);
+        if (prop === "filter" && /drop-shadow\(|blur\(/.test(value)) found.push(`${selector} { filter: ${value} }`);
+        // Translucent blur is glass; only the phone's bottom menu keeps it.
+        if (/backdrop-filter$/.test(prop) && value !== "none" && !/^\.bottom-nav$/.test(selector))
+          found.push(`${selector} { ${prop}: ${value} }`);
+      }
+    assert.deepEqual(found, [], f);
+  }
+});
+
+test("superfícies: sombra neutra só pelas variáveis --shadow-1 e --shadow-2", () => {
+  for (const { f, css } of sheets) {
+    if (f.endsWith("base.css")) continue;
+    const raw = declarations(css)
+      .filter((d) => d.prop === "box-shadow" && /var\(--shadow\)/.test(d.value))
+      .map((d) => d.value);
+    assert.deepEqual(raw, [], f);
+  }
+});
+
+test("superfícies: base.css define o contrato de tipo, raio, sombra e movimento", () => {
+  const base = readFileSync("app/styles/base.css", "utf8");
+  for (const v of [
+    "--font-serif:", "--font-sans:",
+    "--radius-sm: 6px;", "--radius: 10px;", "--radius-lg: 14px;",
+    "--shadow-1:", "--shadow-2:",
+    "--ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);",
+    "--dur-1: 120ms;", "--dur-2: 220ms;", "--dur-3: 420ms;",
+  ])
+    assert.ok(base.includes(v), v);
+  assert.match(base, /\.num\s*\{[^}]*font-family:\s*var\(--font-serif\)[^}]*font-variant-numeric:\s*lining-nums tabular-nums/);
+  const layout = readFileSync("app/layout.tsx", "utf8");
+  assert.ok(layout.indexOf('"./globals.css"') < layout.indexOf('"./styles/base.css"'), "base.css depois de globals.css");
+  assert.match(layout, /Newsreader/);
+  assert.match(layout, /IBM_Plex_Sans/);
+  assert.doesNotMatch(layout, /\bInter\b/);
+});
