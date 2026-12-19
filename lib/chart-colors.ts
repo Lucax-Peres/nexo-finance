@@ -1,4 +1,5 @@
 import type { Theme } from "./theme";
+import { palette, type Role } from "./palette";
 import { hex, oklchToRgb, parseHex, rgbToOklch } from "./oklch";
 
 /**
@@ -17,23 +18,16 @@ export function awayFromIncome(color: string) {
  * Colours for the Recharts charts, which take them as SVG attributes (where
  * CSS variables do not apply), one set per theme.
  */
-export const chartColors = (theme: Theme) =>
-  theme === "light"
-    ? {
-        income: "#0f8a7f",
-        incomeFill: "#0f8a7f",
-        expense: "#6e61b1",
-        expenseFill: "#6e61b1",
-        grid: "#e3e8ef",
-        tick: "#5f6b7c",
-        tooltip: { background: "#ffffff", border: "1px solid #d9e0e8", color: "#1b2027" },
-      }
-    : {
-        income: "#28d8ca",
-        incomeFill: "#25d5cb",
-        expense: "#9790ef",
-        expenseFill: "#8f8ae8",
-        grid: "#233044",
-        tick: "#7b8ba3",
-        tooltip: { background: "#131f31", border: "1px solid #2a3b52", color: "#eaf2ff" },
-      };
+export const chartColors = (theme: Theme) => {
+  const p = palette[theme === "light" ? "light" : "dark"];
+  return {
+    income: p.income,
+    incomeFill: p.income,
+    expense: p.expense,
+    expenseFill: p.expense,
+    grid: p.border,
+    tick: p["text-3"],
+    tooltip: { background: p["surface-2"], border: `1px solid ${p["border-strong"]}`, color: p.text },
+    series: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => p[`chart-${n}` as Role]),
+  };
+};
