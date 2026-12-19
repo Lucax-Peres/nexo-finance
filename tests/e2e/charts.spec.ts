@@ -47,15 +47,17 @@ test("fluxo do mês: mês negativo termina abaixo de zero na cor de despesa", as
   // Polled: when motion is allowed the bars grow in from the zero line. The
   // total ends at zero and starts a third of the scale to its left (−500 of
   // a scale running from −500 to 1.000).
-  const zeroX = Number(await flow.locator(".recharts-reference-line line").getAttribute("x1"));
+  // Both read on every try: the chart lays itself out again once its width is known.
+  const zero = flow.locator(".recharts-reference-line line");
   await expect
-    .poll(() =>
-      total.evaluate((r, zero) => {
+    .poll(async () => {
+      const zeroX = Number(await zero.getAttribute("x1"));
+      return total.evaluate((r, zero) => {
         const x = Number(r.getAttribute("x")),
           w = Number(r.getAttribute("width"));
         return Math.abs(x + w - zero) < 1 && x < zero - 10;
-      }, zeroX),
-    )
+      }, zeroX);
+    })
     .toBe(true);
   await expect(page.locator("body")).not.toContainText("NaN");
   expect(errors).toEqual([]);

@@ -191,7 +191,8 @@ import {
 } from "@/lib/categories";
 import { CategoryAverage, DailySpending, TagReport, YearPortrait } from "./reports";
 import { CashflowWaterfall } from "./charts/cashflow-waterfall";
-import { ChartTooltip, useChartMotion } from "./charts/chart-tooltip";
+import { ChartTooltip } from "./charts/chart-tooltip";
+import { useChartMotion } from "./charts/use-chart-motion";
 import { fullMonth, spendingByGroup, waterfallSteps } from "@/lib/chart-data";
 import { BRAND, BrandMark } from "./brand";
 import { monthDues, openBills } from "@/lib/dues";
@@ -2964,7 +2965,7 @@ export default function FinanceApp({
                                     <text
                                       className="chart-end-label"
                                       x={d.cx - 8}
-                                      y={d.cy + (above ? -22 : 18)}
+                                      y={d.cy + (above ? -22 : 24)}
                                       textAnchor="end"
                                     >
                                       <tspan className="chart-end-name">{label}</tspan>

@@ -875,31 +875,6 @@ main {
   color: rgb(var(--text-2));
   white-space: nowrap;
 }
-.chart-legend {
-  display: flex;
-  justify-content: flex-end;
-  gap: 18px;
-  padding: 23px 24px 0;
-  font-size: 9px;
-  color: rgb(var(--text-2));
-}
-.chart-legend > span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.chart-legend i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  display: inline-block;
-}
-.cyan-dot {
-  background: rgb(var(--income));
-}
-.purple-dot {
-  background: rgb(var(--expense));
-}
 .area-chart {
   height: 235px;
   padding: 13px 18px 0;
@@ -2437,11 +2412,6 @@ tbody tr:hover {
     padding-left: 9px;
     padding-right: 14px;
   }
-  .chart-legend {
-    padding-top: 22px;
-    font-size: 8px;
-    gap: 14px;
-  }
   .chart-footer {
     font-size: 8px;
     margin: 15px 17px 0;
@@ -3360,7 +3330,6 @@ input[type="checkbox"] {
   font-size: 12px;
 }
 .subtle-chip,
-.chart-legend,
 .budget-foot,
 .category-pill,
 .owner-pill,
@@ -13730,35 +13699,6 @@ input[type="number"] {
   text-decoration-color: rgb(var(--text-2) / 0.6);
 }
 
-/* Últimos seis meses: o mês em curso, tracejado. */
-.chart-legend {
-  flex-wrap: wrap;
-  row-gap: 6px;
-}
-.chart-legend i.dash-key {
-  width: 14px;
-  height: 0;
-  border-top: 2px dashed rgb(var(--text-2));
-  border-radius: 0;
-}
-.chart-tip {
-  display: grid;
-  gap: 4px;
-  padding: 9px 12px;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  box-shadow: var(--shadow-2);
-}
-.chart-tip span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.chart-tip i {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-}
 
 /* Saldo do mês: valores no eixo e o fim do mês escrito. */
 .timeline-chart {

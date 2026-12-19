@@ -1,7 +1,8 @@
 "use client";
 import { useTheme } from "@/lib/theme";
 import { chartColors } from "@/lib/chart-colors";
-import { ChartTooltip, useChartMotion } from "./charts/chart-tooltip";
+import { ChartTooltip } from "./charts/chart-tooltip";
+import { useChartMotion } from "./charts/use-chart-motion";
 import { useEffect, useMemo, useState } from "react";
 import {
   Area,
@@ -585,7 +586,7 @@ export default function InvestPage() {
                                 <text
                                   className="chart-end-label"
                                   x={d.cx - 8}
-                                  y={d.cy + (above ? -22 : 18)}
+                                  y={d.cy + (above ? -22 : 24)}
                                   textAnchor="end"
                                 >
                                   <tspan className="chart-end-name">{label}</tspan>

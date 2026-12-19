@@ -12,7 +12,8 @@ import {
 } from "recharts";
 import { BarChart3 } from "@/components/icons";
 import EmptyState from "../empty-state";
-import { ChartTooltip, useChartMotion, type TooltipRow } from "./chart-tooltip";
+import { ChartTooltip, type TooltipRow } from "./chart-tooltip";
+import { useChartMotion } from "./use-chart-motion";
 import { chartColors } from "@/lib/chart-colors";
 import { fullMonth, type WaterfallStep } from "@/lib/chart-data";
 import { brl, brlCompact, brlWhole, moneyHidden } from "@/lib/money";

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { CalendarDays } from "@/components/icons";
 import EmptyState from "../empty-state";
 import { fullDate, fullMonth, type HeatmapDay } from "@/lib/chart-data";
-import { brl } from "@/lib/money";
+import { brl, moneyHidden } from "@/lib/money";
 
 const weekdays = ["D", "S", "T", "Q", "Q", "S", "S"];
 const weekdayNames = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
@@ -110,7 +110,7 @@ export function SpendingHeatmap({
           </div>
         </div>
         <div className="heat-side">
-          <div className="heat-readout" aria-live="polite">
+          <div className="heat-readout">
             <small>{shown ? fullDate(shown.date) : "Dia mais pesado"}</small>
             <strong className="num">
               {shown
@@ -122,7 +122,9 @@ export function SpendingHeatmap({
             <span>
               {shown
                 ? shown.cents
-                  ? `${Math.round((shown.cents / total) * 100)}% do que saiu no mês`
+                  ? moneyHidden()
+                    ? "Saiu neste dia"
+                    : `${Math.round((shown.cents / total) * 100)}% do que saiu no mês`
                   : isFuture(shown.date)
                     ? "O Calendário mostra o que vence nele"
                     : "Nada saiu neste dia"

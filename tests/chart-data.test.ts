@@ -2,6 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { dailySpending, heatmapDays, spendingByGroup, waterfallSteps } from "../lib/chart-data";
 import { categories as builtIn, type Transaction } from "../lib/domain";
+import { readFileSync } from "node:fs";
+import { contrast, parseHex, type Rgb } from "../lib/oklch";
+import { palette } from "../lib/palette";
+import { heatLevels } from "../lib/heatmap-levels";
 
 test("cascata: receita, despesas e total", () => {
   const steps = waterfallSteps(500000, [
@@ -157,4 +161,53 @@ test("calor: gasto por dia vem só das saídas que contam", () => {
     tx({ date: "2026-03-02", amount: -800, kind: "card_payment" }),
   ];
   assert.deepEqual(dailySpending(rows), [{ date: "2026-03-01", cents: 1000 }]);
+});
+
+// The heatmap's tones: lib/heatmap-levels.ts, mirrored in app/styles/charts.css.
+
+const rgb = (h: string) => parseHex(h).rgb;
+/** The tone of a level as painted: the expense colour at its alpha over the card. */
+const tone = (t: "dark" | "light", level: number): Rgb => {
+  const p = palette[t];
+  if (level === 0) return rgb(p.sunken);
+  const a = heatLevels[level].alpha,
+    fg = rgb(p.expense),
+    bg = rgb(p.surface);
+  return fg.map((c, i) => Math.round(c * a + bg[i] * (1 - a))) as Rgb;
+};
+
+test("calor: o CSS repete os tons de lib/heatmap-levels.ts", () => {
+  const css = readFileSync("app/styles/charts.css", "utf8");
+  assert.equal(heatLevels.length, 5);
+  heatLevels.forEach((l, level) => {
+    const body = css.match(new RegExp(`\\.heat-day\\[data-level="${level}"\\][^{]*\\{([^}]*)\\}`))?.[1];
+    assert.ok(body, `nível ${level} sem regra`);
+    const bg = body.match(/background:\s*rgb\(var\(--([a-z0-9-]+)\)(?:\s*\/\s*([\d.]+))?\)/)!;
+    if (level === 0) assert.equal(bg[1], "sunken");
+    else {
+      assert.equal(bg[1], "expense", `nível ${level}`);
+      assert.equal(Number(bg[2] ?? 1), l.alpha, `alfa do nível ${level}`);
+    }
+    assert.equal(body.match(/color:\s*rgb\(var\(--([a-z0-9-]+)\)\)/)?.[1], l.ink, `tinta do nível ${level}`);
+  });
+});
+
+test("calor: número do dia com contraste AA em todo nível, nos dois temas", () => {
+  for (const t of ["dark", "light"] as const)
+    heatLevels.forEach((l, level) => {
+      const c = contrast(rgb(palette[t][l.ink]), tone(t, level));
+      assert.ok(c >= 4.5, `${t}, nível ${level}: ${l.ink} = ${c.toFixed(2)}:1`);
+    });
+});
+
+test("calor: cada nível se distingue do anterior, nos dois temas", () => {
+  // No WCAG rule covers neighbouring fills; 1.2:1 is the floor at which the
+  // steps of a one-hue ramp still read apart side by side (1.05:1, the old
+  // light level 1 over level 0, looked identical). The day's value is always
+  // in its label and readout as well, so tone is never the only cue.
+  for (const t of ["dark", "light"] as const)
+    for (let level = 1; level < heatLevels.length; level++) {
+      const c = contrast(tone(t, level), tone(t, level - 1));
+      assert.ok(c >= 1.2, `${t}, nível ${level - 1}→${level}: ${c.toFixed(2)}:1`);
+    }
 });
