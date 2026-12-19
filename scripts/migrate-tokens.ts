@@ -4,21 +4,34 @@
  * lib/palette.ts (`rgb(var(--surface))`).
  *
  * Each token is classified in OKLCH (lib/oklch.ts), taking into account the
- * property it is used in:
- *  - neutrals (chroma < 0.06) go by lightness: bg/sunken, surface,
- *    surface-2, border/border-strong, text-3, text-2, text; white with
- *    transparency becomes `text` with the same alpha, black becomes `shadow`;
- *  - chromatic colours go by hue: 140–215° accent/income, 340–30° expense,
- *    30–100° warning, 215–320° info; dark ones become the `*-soft` role.
- * Hand corrections, found by looking at the screenshots, live in `fix` below.
+ * property it is used in (see `classify` for the exact steps):
+ *  - black is `shadow`; dark text (L < 0.33) of any hue is `on-accent`;
+ *  - low-chroma tints (C ≥ 0.02, hue outside the navy/steel 215–282°) used as
+ *    backgrounds become their family's `*-soft`;
+ *  - neutrals (C < 0.06) as backgrounds go by lightness, calibrated on the
+ *    old page (L 0.18) and panels (0.22): < 0.172 sunken, < 0.212 bg,
+ *    < 0.25 surface, < 0.33 surface-2, < 0.39 border, < 0.45 border-strong,
+ *    < 0.62 text-3, < 0.78 text-2, then text; as borders/outlines/shadows:
+ *    < 0.36 border, < 0.47 border-strong, then the text steps; white with
+ *    transparency is `text` with the same alpha;
+ *  - chromatic colours go by hue: 140–175° income, 175–215° accent,
+ *    215–320° info, 30–115° warning, 115–140° income, the rest expense;
+ *    as backgrounds below L 0.45 (borders, shadows below 0.35) they become
+ *    the `*-soft` role; accent above L 0.85 is `accent-strong`; accent or
+ *    income outlines are `focus`.
+ * Hand corrections, found by looking at the screenshots, live in `fix` and
+ * `fixBySelector` below.
  *
  * Decorative gradients (glows, sheens, two-tone surfaces) become the solid
  * role of their first stop; coloured glows in box-shadow are dropped; focus
  * rings drawn with box-shadow become an outline in the focus colour.
  *
- * Run:  npx tsx scripts/migrate-tokens.ts          (writes work/token-map.json
- *                                                  and work/token-report.txt)
- *       npx tsx scripts/migrate-tokens.ts --apply  (also rewrites globals.css)
+ * It must run on the globals.css of commit 31eec58 (the last one with the
+ * `--c-` tokens):
+ *   git show 31eec58:app/globals.css > app/globals.css
+ *   npx tsx scripts/migrate-tokens.ts          (writes work/token-map.json
+ *                                               and work/token-report.txt)
+ *   npx tsx scripts/migrate-tokens.ts --apply  (also rewrites globals.css)
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { parseHex, rgbToOklch } from "../lib/oklch";
@@ -123,6 +136,9 @@ const fixBySelector: [RegExp, string, Kind | "*", Role][] = [
   [/\.purple-dot/, "*", "*", "expense"],
   // Selected tab in Planos de compra: the selected tint of the nav.
   [/\.purchases-tabs button\[aria-selected="true"\]/, "*", "bg", "accent-soft"],
+  // The loading shimmer and the empty-day stripes need two tones.
+  [/^\.skeleton$/, "22344b", "bg", "border"],
+  [/^\.calendar-blank$/, "0c1420", "bg", "sunken"],
   // Switch knobs sit on the accent track when on.
   [/:checked \+ \.cal-switch::after/, "*", "bg", "on-accent"],
 ];
@@ -294,8 +310,14 @@ function flattenBackground(value: string, selector: string): string {
       const inner = layer.slice(layer.indexOf("(") + 1, -1);
       const stops = layers(inner).filter((p) => /rgb\(|color-mix\(|transparent/.test(p));
       const colors = stops.map((s) => s.replace(/\s+-?[\d.]+(%|px)?(\s+-?[\d.]+(%|px)?)?$/, "").trim());
-      // A shimmer (a → b → a) is motion, not ornament.
-      if (colors.length >= 3 && colors[0] === colors[colors.length - 1] && !/transparent/.test(layer)) {
+      // An animated shimmer (a → b → a) is motion, not ornament.
+      if (
+        /^linear-gradient\(/.test(layer) &&
+        animated.has(selector) &&
+        colors.length >= 3 &&
+        colors[0] === colors[colors.length - 1] &&
+        !/transparent/.test(layer)
+      ) {
         kept.push(layer);
         continue;
       }
@@ -339,9 +361,12 @@ function cleanShadow(value: string, prop: string, selector: string): string | nu
     }
     out.push(layer);
   }
-  if (out.length === 0) return prop === "filter" ? "none" : "none";
+  if (out.length === 0) return "none";
   return out.join(", ");
 }
+
+/** Rules with an animation: a gradient there may be the moving part. */
+const animated = new Set(declarations(css).filter((d) => /^animation(-name)?$/.test(d.prop)).map((d) => d.selector));
 
 const edits: { start: number; end: number; text: string }[] = [];
 for (const d of declarations(css)) {
@@ -365,6 +390,23 @@ for (const e of edits)
     throw new Error(`focus edit misplaced at ${e.start}: ${css.slice(e.start, e.start + 40)}`);
 edits.sort((a, b) => b.start - a.start);
 for (const e of edits) css = css.slice(0, e.start) + e.text + css.slice(e.end);
+
+/** Removes a whole block, `header { … }`, nested braces included. */
+function removeBlock(text: string, header: string) {
+  const at = text.indexOf(`\n${header} {`);
+  if (at < 0) throw new Error(`block not found: ${header}`);
+  let depth = 0,
+    i = text.indexOf("{", at);
+  for (; i < text.length; i++) {
+    if (text[i] === "{") depth++;
+    else if (text[i] === "}" && --depth === 0) break;
+  }
+  return text.slice(0, at) + text.slice(i + 1);
+}
+// The sheen sweeping over the sign-in button lost its gradient: rule and
+// animation go.
+css = removeBlock(css, ".auth-submit::before");
+css = removeBlock(css, "@keyframes auth-shine");
 
 const left = css.match(/--c-[0-9a-f]{6}/g);
 if (left) throw new Error(`tokens not migrated: ${[...new Set(left)].join(", ")}`);

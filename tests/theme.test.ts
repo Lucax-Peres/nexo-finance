@@ -65,6 +65,20 @@ test("tema: nenhuma cor literal no CSS", () => {
   }
 });
 
+test("tema: nenhum degradê decorativo (cônico ou radial)", () => {
+  for (const { f, css } of sheets) {
+    const found = declarations(css).filter(
+      (d) =>
+        /conic-gradient\(/.test(d.value) ||
+        // A radial gradient only masks or draws a hard-edged dot (the radio).
+        (/radial-gradient\(/.test(d.value) &&
+          !/mask/.test(d.prop) &&
+          !/^radial-gradient\(circle, rgb\(var\(--[a-z0-9-]+\)\) 0 \d+px, transparent \d+px\)$/.test(d.value)),
+    );
+    assert.deepEqual(found, [], f);
+  }
+});
+
 test("tema: nenhuma cor literal nos componentes", () => {
   const sources = files("components", (f) => f.endsWith(".tsx"))
     .concat(files("app", (f) => /\.tsx?$/.test(f)))

@@ -21,23 +21,33 @@ const builtIn: Record<string, Role> = {
 };
 /** Series a category the household created can take: never the income green. */
 const spending: Role[] = ["chart-2", "chart-3", "chart-4", "chart-5", "chart-6", "chart-7", "chart-8"];
-const oklchOf = (hex: string) => rgbToOklch(parseHex(hex).rgb);
-const spendingHues = spending.map((r) => ({ r, h: oklchOf(palette.dark[r]).h }));
+const oklab = (hex: string) => {
+  const { l, c, h } = rgbToOklch(parseHex(hex).rgb);
+  const r = (h * Math.PI) / 180;
+  return { l, c, a: c * Math.cos(r), b: c * Math.sin(r) };
+};
+/** Every spending series, in both themes: a stored colour is one of them or near one. */
+const series = spending.flatMap((r) =>
+  (["dark", "light"] as const).map((t) => ({ r, hex: palette[t][r].toLowerCase(), ...oklab(palette[t][r]) })),
+);
 
 /**
  * The role that draws a category. Built-in categories have a fixed series; a
- * category the household created keeps the hue it was given, snapped to the
- * nearest spending series (greys and missing colours are the neutral ink).
+ * category the household created keeps the colour it was given, as the
+ * spending series it equals or is nearest to in OKLab (greys and missing
+ * colours are the neutral ink).
  */
 export function categoryRole(category?: { id?: string; color?: string }): Role {
   const fixed = category?.id ? builtIn[category.id] : undefined;
   if (fixed) return fixed;
-  const color = category?.color;
-  if (!color || !/^#([0-9a-fA-F]{3}){1,2}$/.test(color)) return "text-3";
-  const { c, h } = oklchOf(color);
-  if (c < 0.04) return "text-3";
-  const gap = (a: number) => Math.min(Math.abs(a - h), 360 - Math.abs(a - h));
-  return spendingHues.reduce((best, s) => (gap(s.h) < gap(best.h) ? s : best)).r;
+  const color = category?.color?.toLowerCase();
+  if (!color || !/^#([0-9a-f]{3}){1,2}$/.test(color)) return "text-3";
+  const exact = series.find((s) => s.hex === color);
+  if (exact) return exact.r;
+  const o = oklab(color);
+  if (o.c < 0.03) return "text-3";
+  const distance = (s: (typeof series)[number]) => Math.hypot(s.l - o.l, s.a - o.a, s.b - o.b);
+  return series.reduce((best, s) => (distance(s) < distance(best) ? s : best)).r;
 }
 
 /** The colour stored with a built-in category: its series in the dark theme. */

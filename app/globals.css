@@ -4219,7 +4219,7 @@ tbody tr.row-new {
 .skeleton {
   display: block;
   border-radius: 8px;
-  background: linear-gradient(90deg, rgb(var(--surface-2)) 0%, rgb(var(--surface-2)) 50%, rgb(var(--surface-2)) 100%);
+  background: linear-gradient(90deg, rgb(var(--surface-2)) 0%, rgb(var(--border)) 50%, rgb(var(--surface-2)) 100%);
   background-size: 200% 100%;
   animation: shimmer 1.2s ease-in-out infinite;
 }
@@ -4394,7 +4394,7 @@ tbody tr.row-new {
   flex-shrink: 0;
   padding: 3px;
   border-radius: 50%;
-  background: conic-gradient(from 200deg, rgb(var(--accent)), rgb(var(--chart-5)), rgb(var(--income)), rgb(var(--accent)));
+  background: rgb(var(--accent));
 }
 .user-photo .avatar-photo {
   box-shadow: 0 0 0 3px rgb(var(--border));
@@ -5008,16 +5008,6 @@ tbody tr.row-new {
     transform: translateX(5px);
   }
 }
-@keyframes auth-shine {
-  0%,
-  55% {
-    translate: -120% 0;
-  }
-  85%,
-  100% {
-    translate: 120% 0;
-  }
-}
 
 .auth-card {
   position: relative;
@@ -5279,15 +5269,6 @@ tbody tr.row-new {
   box-shadow:
     inset 0 1px 0 rgb(var(--text) / 0.333);
   isolation: isolate;
-}
-.auth-submit::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: none;
-  translate: -120% 0;
-  animation: auth-shine 4.5s ease-in-out infinite;
 }
 .auth-submit svg {
   transition: transform 0.2s;
@@ -9231,7 +9212,7 @@ th:hover .th-idle,
 }
 .calendar-blank {
   border-radius: 10px;
-  background: repeating-linear-gradient(135deg, rgb(var(--bg)) 0 6px, rgb(var(--bg)) 6px 12px);
+  background: repeating-linear-gradient(135deg, rgb(var(--bg)) 0 6px, rgb(var(--sunken)) 6px 12px);
   opacity: 0.6;
 }
 .calendar-day {

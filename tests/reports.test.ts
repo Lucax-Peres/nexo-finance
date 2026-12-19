@@ -17,7 +17,8 @@ import {
   orderedCategories,
   parentProblem,
 } from "../lib/categories";
-import { categoryRole } from "../lib/chart-colors";
+import { categoryRole, newCategoryColor } from "../lib/chart-colors";
+import { palette, type Role } from "../lib/palette";
 import {
   axisTicks,
   categoryVsAverage,
@@ -249,5 +250,13 @@ test("gráficos: categoria de gasto nunca usa a cor de entrada", () => {
   for (const color of ["#22d3c5", "#47d9a3", "#7c91ff", "#f8b86c", "#f47ba0"])
     assert.ok(!income.includes(categoryRole({ id: "x", color })), color);
   assert.equal(categoryRole({ id: "x", color: "#888888" }), "text-3");
+  // A stored series colour (the picker's default, a built-in default) draws
+  // as that series, in either theme's hex.
+  for (const t of ["dark", "light"] as const)
+    for (let n = 2; n <= 8; n++) {
+      const r = `chart-${n}` as Role;
+      assert.equal(categoryRole({ id: "x", color: palette[t][r] }), r, `${t}/${r}`);
+    }
+  assert.equal(categoryRole({ id: "x", color: newCategoryColor }), "chart-4");
   assert.equal(categoryRole(undefined), "text-3");
 });
