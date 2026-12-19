@@ -193,7 +193,7 @@ import { CategoryAverage, TagReport, YearPortrait } from "./reports";
 import { BRAND, BrandMark } from "./brand";
 import { monthDues, openBills } from "@/lib/dues";
 import { useTheme } from "@/lib/theme";
-import { chartColors } from "@/lib/chart-colors";
+import { chartColors, newCategoryColor } from "@/lib/chart-colors";
 import ThemeToggle from "./theme-toggle";
 import NotificationLinks from "./notification-links";
 import { MonthRecapCard, MonthRecapLauncher } from "./month-recap";
@@ -2276,8 +2276,8 @@ export default function FinanceApp({
                       <span
                         className="transaction-icon"
                         style={{
-                          color: ink(c?.color),
-                          background: `${c?.color ?? "#8899aa"}12`,
+                          color: ink(c),
+                          background: `${ink(c)}12`,
                         }}
                       >
                         <Icon size={17} />
@@ -2322,7 +2322,7 @@ export default function FinanceApp({
                   </td>
                   <td className="cell-category">
                     <span className="category-pill">
-                      <i style={{ background: ink(c?.color) }} />
+                      <i style={{ background: ink(c) }} />
                       {c?.name ?? "Outros"}
                     </span>
                   </td>
@@ -4117,8 +4117,8 @@ export default function FinanceApp({
                           <span
                             className="transaction-icon"
                             style={{
-                              color: ink(c.color),
-                              background: c.color + "15",
+                              color: ink(c),
+                              background: `${ink(c)}15`,
                             }}
                           >
                             <Icon size={18} />
@@ -4724,7 +4724,7 @@ export default function FinanceApp({
               </p>
               <label>
                 Cor
-                <input type="color" name="color" defaultValue="#22d3c5" />
+                <input type="color" name="color" defaultValue={newCategoryColor} />
               </label>
               <Button className="form-submit" disabled={busy}>
                 Criar categoria <Plus size={16} />

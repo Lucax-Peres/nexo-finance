@@ -289,8 +289,8 @@ export default function RecurringPage({
                           <span
                             className="recurring-icon"
                             style={{
-                              color: ink(category?.color, "#9fb0c6"),
-                              background: `${category?.color ?? "#8899aa"}1f`,
+                              color: ink(category),
+                              background: `${ink(category)}1f`,
                             }}
                             aria-hidden="true"
                           >

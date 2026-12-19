@@ -1,4 +1,4 @@
-import { isEconomic, summarize, type State, type Transaction } from "./domain";
+import { categories as builtIn, isEconomic, summarize, type State, type Transaction } from "./domain";
 import { addMonths } from "./planning";
 import { groupOf } from "./categories";
 import { realized } from "./planned";
@@ -35,6 +35,7 @@ export type MonthRecap = {
     amount: number;
     date: string;
     categoryName: string;
+    categoryId: string;
     color: string;
   } | null;
   /** Whether the month before had spending to compare with. */
@@ -127,9 +128,8 @@ export function monthRecap(
     previousExpenses = summarize(before).expenses;
   const category = (id: string) =>
     state.categories.find((c) => c.id === id) ?? {
+      ...builtIn.find((c) => c.id === "other")!,
       id,
-      name: "Outros",
-      color: "#7f91ac",
     };
   const spent = rows
     .filter((t) => t.amount < 0)
@@ -204,6 +204,7 @@ export function monthRecap(
           date: spent.date,
           categoryName: category(groupOf(spent.category, state.categories))
             .name,
+          categoryId: groupOf(spent.category, state.categories),
           color: category(groupOf(spent.category, state.categories)).color,
         }
       : null,

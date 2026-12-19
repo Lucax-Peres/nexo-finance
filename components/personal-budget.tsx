@@ -226,7 +226,7 @@ export default function PersonalBudgetView({
                     <i
                       style={{
                         width: `${Math.min(100, ratio * 100)}%`,
-                        background: over ? "#f47b91" : undefined,
+                        background: over ? "rgb(var(--expense))" : undefined,
                       }}
                     />
                   </div>
@@ -275,7 +275,7 @@ export default function PersonalBudgetView({
           {categories.map((c) => (
             <label key={c.id} className="pb-category">
               <span>
-                <i style={{ background: ink(c.color) }} />
+                <i style={{ background: ink(c) }} />
                 {c.name}
               </span>
               <select

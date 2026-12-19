@@ -1,5 +1,5 @@
 "use client";
-import { useChartInk } from "@/lib/theme";
+import { useInk } from "@/lib/theme";
 import { useRef, useState } from "react";
 import { ArrowRight, Hash, TrendingDown, TrendingUp } from "lucide-react";
 import type { Category, Transaction } from "@/lib/domain";
@@ -33,8 +33,8 @@ export function CategoryAverage({
   onPick: (category: string) => void;
   onMore?: () => void;
 }) {
-  // Charts keep spending away from the green-teal of income.
-  const ink = useChartInk();
+  // Category colours come from the palette series (lib/chart-colors.ts).
+  const ink = useInk();
   const all = categoryVsAverage(rows, categories, month, today),
     items = limit ? all.slice(0, limit) : all,
     scale = Math.max(1, ...items.map((c) => Math.max(c.current, c.average))),
@@ -65,7 +65,7 @@ export function CategoryAverage({
                 aria-label={`${c.name}: ${brl(c.current)} no mês${c.change === null ? (c.months ? ", nada no mesmo período dos meses anteriores" : "") : `, ${Math.abs(c.change)}% ${c.change >= 0 ? "acima" : "abaixo"} da média de ${brl(c.average)}`}. Ver lançamentos`}
               >
                 <span className="compare-name">
-                  <i style={{ background: ink(c.color) }} />
+                  <i style={{ background: ink(c) }} />
                   {c.name}
                 </span>
                 <span className="compare-value">{brl(c.current)}</span>
@@ -74,7 +74,7 @@ export function CategoryAverage({
                     className="now"
                     style={{
                       width: `${(c.current / scale) * 100}%`,
-                      background: ink(c.color),
+                      background: ink(c),
                     }}
                   />
                   {c.average > 0 && (

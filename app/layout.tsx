@@ -2,8 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./theme.css";
 import "./globals.css";
-import "./light.css";
-import { themeBootScript } from "@/lib/theme-boot";
+import { themeBootScript, themeChrome } from "@/lib/theme-boot";
 import { ThemeSync } from "@/components/theme-toggle";
 // Self-hosted at build time: the browser never contacts Google for the font.
 const inter = Inter({
@@ -17,7 +16,7 @@ export const metadata: Metadata = {
     "Finanças da casa, em sintonia. Aplicação com espaço privado e armazenamento local.",
 };
 export const viewport: Viewport = {
-  themeColor: "#0b1628",
+  themeColor: themeChrome.dark,
   colorScheme: "dark light",
 };
 export default function RootLayout({

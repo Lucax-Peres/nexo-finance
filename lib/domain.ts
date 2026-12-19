@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { defaultCategoryColor } from "./chart-colors";
 
 export const categorySchema = z.object({
   id: z.string().min(1).max(80),
@@ -120,15 +121,15 @@ export type State = {
   coupleNames?: [string, string];
 };
 export const categories: Category[] = [
-  { id: "home", name: "Moradia", color: "#7c91ff" },
-  { id: "food", name: "Alimentação", color: "#22d3c5" },
-  { id: "transport", name: "Transporte", color: "#f8b86c" },
-  { id: "shopping", name: "Compras", color: "#c28bfa" },
-  { id: "leisure", name: "Lazer", color: "#f47ba0" },
-  { id: "health", name: "Saúde", color: "#6ca7f8" },
-  { id: "sporadic", name: "Gastos esporádicos", color: "#f5d76e" },
-  { id: "income", name: "Rendimentos", color: "#47d9a3" },
-  { id: "other", name: "Outros", color: "#7f91ac" },
+  { id: "home", name: "Moradia", color: defaultCategoryColor("home") },
+  { id: "food", name: "Alimentação", color: defaultCategoryColor("food") },
+  { id: "transport", name: "Transporte", color: defaultCategoryColor("transport") },
+  { id: "shopping", name: "Compras", color: defaultCategoryColor("shopping") },
+  { id: "leisure", name: "Lazer", color: defaultCategoryColor("leisure") },
+  { id: "health", name: "Saúde", color: defaultCategoryColor("health") },
+  { id: "sporadic", name: "Gastos esporádicos", color: defaultCategoryColor("sporadic") },
+  { id: "income", name: "Rendimentos", color: defaultCategoryColor("income") },
+  { id: "other", name: "Outros", color: defaultCategoryColor("other") },
 ];
 /**
  * Adds built-in categories a household created before they existed (for

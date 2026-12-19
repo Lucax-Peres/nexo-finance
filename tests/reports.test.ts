@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  categories,
   emptyState,
   parseTags,
   transactionSchema,
@@ -16,8 +17,7 @@ import {
   orderedCategories,
   parentProblem,
 } from "../lib/categories";
-import { awayFromIncome } from "../lib/chart-colors";
-import { parseHex, rgbToOklch } from "../lib/oklch";
+import { categoryRole } from "../lib/chart-colors";
 import {
   axisTicks,
   categoryVsAverage,
@@ -236,13 +236,18 @@ test("eixo: poucos valores redondos que cobrem o zero e os extremos", () => {
   assert.deepEqual(axisTicks(0, 0), [0, 100]);
 });
 
-test("gráficos: categoria verde-azulada não se confunde com a cor de entrada", () => {
-  const hue = (c: string) => rgbToOklch(parseHex(c).rgb).h;
-  // Alimentação (teal) moves to sky blue, far from the income teal (#28d8ca).
-  const food = awayFromIncome("#22d3c5");
-  assert.notEqual(food, "#22d3c5");
-  assert.ok(Math.abs(hue(food) - hue("#28d8ca")) >= 30);
-  // Other hues and greys stay as they are.
-  for (const c of ["#7c91ff", "#f8b86c", "#f47ba0", "#7f91ac"])
-    assert.equal(awayFromIncome(c), c);
+test("gráficos: categoria de gasto nunca usa a cor de entrada", () => {
+  const income = ["chart-1", "accent", "income"];
+  // Built-in spending categories: one series each, none of them the income green.
+  const spending = categories.filter((c) => c.id !== "income");
+  const roles = spending.map((c) => categoryRole(c));
+  assert.equal(new Set(roles).size, roles.length);
+  for (const r of roles) assert.ok(!income.includes(r), r);
+  assert.equal(categoryRole({ id: "income" }), "chart-1");
+  // Created categories keep their hue, snapped to a spending series; a teal
+  // one (the old Alimentação) does not become income.
+  for (const color of ["#22d3c5", "#47d9a3", "#7c91ff", "#f8b86c", "#f47ba0"])
+    assert.ok(!income.includes(categoryRole({ id: "x", color })), color);
+  assert.equal(categoryRole({ id: "x", color: "#888888" }), "text-3");
+  assert.equal(categoryRole(undefined), "text-3");
 });

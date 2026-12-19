@@ -525,7 +525,7 @@ export default function EntryForm({
                 key={c.id}
                 aria-pressed={category === c.id}
                 title={categoryLabel(c, categories)}
-                style={{ ["--chip-ink" as string]: ink(c.color) }}
+                style={{ ["--chip-ink" as string]: ink(c) }}
                 onClick={() => {
                   categoryTouched.current = true;
                   setCategory(c.id);

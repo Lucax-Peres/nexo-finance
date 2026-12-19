@@ -24,6 +24,12 @@ export const roles: Role[] = [
   "chart-5", "chart-6", "chart-7", "chart-8",
 ];
 
+/**
+ * Google's sign-in mark, which its brand guidelines require in its own four
+ * colours on any theme. Not part of the palette.
+ */
+export const googleMark = { blue: "#4285F4", green: "#34A853", yellow: "#FBBC05", red: "#EA4335" } as const;
+
 export const palette: Record<"dark" | "light", Record<Role, string>> = {
   dark: {
     bg: "#141311",

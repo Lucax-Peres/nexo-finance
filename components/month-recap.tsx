@@ -35,6 +35,7 @@ import {
 } from "@/lib/recap";
 import { brl, moneyHidden } from "@/lib/money";
 import { useInk, useTheme, type Theme } from "@/lib/theme";
+import { palette } from "@/lib/palette";
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const DISMISSED = "nexo-recap-dismissed";
@@ -69,7 +70,10 @@ const rise = (order: number): CSSProperties =>
 
 type Slide = { id: string; label: string; tone: string; body: ReactNode };
 
-function slidesOf(recap: MonthRecap, ink: (color?: string) => string): Slide[] {
+function slidesOf(
+  recap: MonthRecap,
+  ink: (category?: { id?: string; color?: string }) => string,
+): Slide[] {
   const name = recapMonthName(recap.month),
     before = recapMonthName(recap.previousMonth),
     top = Math.max(recap.income, recap.expenses, 1),
@@ -155,7 +159,7 @@ function slidesOf(recap: MonthRecap, ink: (color?: string) => string): Slide[] {
             <i
               className="recap-dot"
               aria-hidden="true"
-              style={{ background: ink(recap.biggest.color) }}
+              style={{ background: ink({ id: recap.biggest.categoryId, color: recap.biggest.color }) }}
             />
             {recap.biggest.categoryName} · dia{" "}
             {Number(recap.biggest.date.slice(8, 10))}
@@ -286,41 +290,19 @@ async function recapImage(recap: MonthRecap, theme: Theme) {
   canvas.height = H;
   const g = canvas.getContext("2d");
   if (!g) throw Error("Sem canvas.");
-  const p =
-    theme === "light"
-      ? {
-          bg: "#f4f6f9",
-          text: "#1b2027",
-          muted: "#5b6677",
-          accent: "#0f8a7f",
-          income: "#0b7a61",
-          expense: "#a45868",
-          glow2: "#6e61b1",
-          rule: "#d9e0e8",
-        }
-      : {
-          bg: "#0b1220",
-          text: "#eaf0fa",
-          muted: "#8191a9",
-          accent: "#31d7cb",
-          income: "#6fe0bd",
-          expense: "#f47b91",
-          glow2: "#a69aef",
-          rule: "#223044",
-        };
-  const rgba = (hex: string, a: number) =>
-    `rgba(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)}, ${a})`;
-  const glow = (x: number, y: number, r: number, color: string, a: number) => {
-    const gradient = g.createRadialGradient(x, y, 0, x, y, r);
-    gradient.addColorStop(0, rgba(color, a));
-    gradient.addColorStop(1, rgba(color, 0));
-    g.fillStyle = gradient;
-    g.fillRect(0, 0, W, H);
-  };
+  const c = palette[theme],
+    p = {
+      bg: c.bg,
+      text: c.text,
+      muted: c["text-2"],
+      accent: c.accent,
+      income: c.income,
+      expense: c.expense,
+      rule: c.border,
+    };
+  // A flat page: the palette's paper, no glows.
   g.fillStyle = p.bg;
   g.fillRect(0, 0, W, H);
-  glow(W * 0.92, 40, 760, p.accent, 0.28);
-  glow(60, H - 40, 760, p.glow2, 0.2);
   const font = getComputedStyle(document.body).fontFamily || "sans-serif";
   const text = (
     value: string,

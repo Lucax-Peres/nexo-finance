@@ -1,5 +1,5 @@
 "use client";
-import { useChartInk } from "@/lib/theme";
+import { useInk } from "@/lib/theme";
 import { useState } from "react";
 import { brl } from "@/lib/money";
 
@@ -29,8 +29,8 @@ export default function SpendingRing({
   caption: string;
   onPick?: (id: string) => void;
 }) {
-  // Charts keep spending away from the green-teal of income.
-  const ink = useChartInk();
+  // Category colours come from the palette series (lib/chart-colors.ts).
+  const ink = useInk();
   const [active, setActive] = useState<string | null>(null);
   const sum = slices.reduce((s, c) => s + c.value, 0);
   const visible = slices.filter((c) => c.value / Math.max(sum, 1) > 0.004);
@@ -72,7 +72,7 @@ export default function SpendingRing({
               cx={SIZE / 2}
               cy={SIZE / 2}
               r={RADIUS}
-              stroke={ink(a.color)}
+              stroke={ink(a)}
               strokeWidth={active === a.id ? STROKE + 4 : STROKE}
               strokeDasharray={`${a.dash} ${CIRCUMFERENCE}`}
               strokeDashoffset={-a.offset}
@@ -107,7 +107,7 @@ export default function SpendingRing({
                 onBlur={() => setActive(null)}
                 aria-label={`${a.name}: ${brl(a.value)}, ${a.share}%. Ver lançamentos`}
               >
-                <i style={{ background: ink(a.color) }} />
+                <i style={{ background: ink(a) }} />
                 <span>{a.name}</span>
                 <strong>{brl(a.value)}</strong>
                 <small>{a.share}%</small>

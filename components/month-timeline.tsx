@@ -93,8 +93,8 @@ export default function MonthTimeline({ timeline }: { timeline: Timeline }) {
           >
             <defs>
               <linearGradient id="timeline-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" style={{ stopColor: "var(--timeline-line)" }} stopOpacity="0.22" />
-                <stop offset="100%" style={{ stopColor: "var(--timeline-line)" }} stopOpacity="0" />
+                <stop offset="0%" style={{ stopColor: "rgb(var(--accent))" }} stopOpacity="0.22" />
+                <stop offset="100%" style={{ stopColor: "rgb(var(--accent))" }} stopOpacity="0" />
               </linearGradient>
             </defs>
             {ticks
