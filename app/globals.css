@@ -10695,7 +10695,9 @@ textarea::placeholder {
   font-weight: 600;
 }
 .spend-ring-legend small {
-  color: rgb(var(--text-3));
+  color: rgb(var(--text-2));
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 .spend-ring-legend-rest i {
