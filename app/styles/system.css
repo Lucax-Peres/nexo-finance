@@ -367,9 +367,6 @@ th,
 .couple-table thead th {
   color: rgb(var(--text));
 }
-.owner-pill {
-  font-size: 11px;
-}
 
 /* ===== Títulos de subseção ===== */
 
@@ -573,17 +570,5 @@ th,
 @media (max-width: 760px) {
   .heading-actions .btn {
     font-size: 12px;
-  }
-}
-
-/* ===== Valores em serifada a partir de 20px ===== */
-
-.kpi-value {
-  font-size: 20px;
-}
-@media (max-width: 760px) {
-  .hero-kpis .kpi .kpi-value,
-  .hero .allowance-value {
-    font-size: 20px;
   }
 }

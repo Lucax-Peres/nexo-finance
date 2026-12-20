@@ -373,7 +373,7 @@
 }
 .kpi-value {
   color: rgb(var(--text));
-  font-size: var(--text-lg);
+  font-size: 20px;
   line-height: 1.25;
   white-space: nowrap;
 }
@@ -626,7 +626,7 @@
     border-left: 0;
   }
   .hero-kpis .kpi .kpi-value {
-    font-size: var(--text-lg);
+    font-size: 20px;
   }
   .kpi-label,
   .kpi-hint {
@@ -637,7 +637,7 @@
     padding: 16px 24px;
   }
   .hero .allowance-value {
-    font-size: var(--text-lg);
+    font-size: 20px;
   }
   .hero .allowance-text small {
     font-size: 12px;
@@ -823,9 +823,6 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-  }
-  .tx-table .cell-amount {
-    font-size: var(--text-base);
   }
 }
 

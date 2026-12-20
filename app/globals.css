@@ -258,7 +258,6 @@ strong {
 }
 .brand-finance {
   display: block;
-  font-size: 9px;
   letter-spacing: 4.7px;
   font-weight: 400;
   color: rgb(var(--text-2));
@@ -307,7 +306,6 @@ strong {
 .household-card span {
   display: block;
   color: rgb(var(--text-2));
-  font-size: 10px;
   margin-top: 4px;
 }
 .household-icon {
@@ -442,7 +440,6 @@ strong {
 }
 .profile small {
   display: block;
-  font-size: 9px;
   color: rgb(var(--text-2));
   margin-top: 4px;
 }
@@ -502,6 +499,8 @@ strong {
   color: rgb(var(--text-2));
   padding: 2px 5px;
   font-family: inherit;
+}
+.command-shortcuts kbd {
   font-size: 9px;
 }
 .offline-badge {
@@ -900,16 +899,11 @@ main {
   gap: 8px;
   border: 0;
   border-top: 1px solid rgb(var(--border));
-  color: rgb(var(--text-2));
   background: none;
   width: 100%;
   padding: 13px;
   font-size: 9px;
   margin-top: 17px;
-}
-.panel-link:hover {
-  color: rgb(var(--accent));
-  background: rgb(var(--surface-2));
 }
 .bottom-grid {
   display: grid;
@@ -927,9 +921,6 @@ main {
   padding: 3px 0;
   white-space: nowrap;
 }
-.text-button:hover {
-  color: rgb(var(--accent-strong));
-}
 .table-scroll {
   /* Keeps visually hidden (absolute) labels inside the scroll area instead of widening the page. */
   position: relative;
@@ -944,9 +935,6 @@ table {
   text-align: left;
 }
 th {
-  color: rgb(var(--text-3));
-  font-size: 9px;
-  font-weight: 400;
   padding: 15px 18px;
   border-bottom: 1px solid rgb(var(--border));
 }
@@ -1017,7 +1005,6 @@ tbody tr:hover {
   display: inline-flex;
   gap: 4px;
   align-items: center;
-  font-size: 8px;
   color: rgb(var(--text-2));
 }
 .owner-pill.shared {
@@ -1160,7 +1147,6 @@ tbody tr:hover {
   color: rgb(var(--accent));
 }
 .count-badge {
-  font-size: 10px;
   color: rgb(var(--text-2));
   background: rgb(var(--surface-2));
   padding: 3px 7px;
@@ -2260,7 +2246,6 @@ tbody tr:hover {
     gap: 9px;
   }
   .heading-actions .btn {
-    font-size: 10px;
     min-height: 36px;
   }
   .filter-bar {
@@ -3189,10 +3174,6 @@ input[type="checkbox"] {
 .footer {
   font-size: 11px;
 }
-th {
-  font-size: 11px;
-  letter-spacing: 0.2px;
-}
 td,
 .transaction-name strong {
   font-size: 13px;
@@ -3481,7 +3462,7 @@ tbody tr.row-selected {
   }
   .tx-table .cell-amount {
     order: 2;
-    font-size: 14px;
+    font-size: var(--text-base);
     white-space: nowrap;
   }
   .tx-table .cell-category {
@@ -3694,7 +3675,6 @@ tbody tr.row-selected {
   border-radius: var(--radius);
   background: rgb(var(--warning));
   color: rgb(var(--on-accent));
-  font-size: 10px;
   font-weight: 800;
   animation: modal-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
@@ -3732,11 +3712,6 @@ tbody tr.row-selected {
   align-items: center;
   gap: 8px;
   margin: 0 0 10px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  color: rgb(var(--text-2));
 }
 .alerts-group h3 span {
   padding: 1px 7px;
@@ -5689,11 +5664,6 @@ tbody tr.row-selected {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: rgb(var(--text-2));
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
 }
 .tx-stat dt svg {
   color: var(--stat-tone);
@@ -5865,11 +5835,6 @@ tbody tr.row-selected {
 .filter-label {
   display: block;
   margin-bottom: 8px;
-  color: rgb(var(--text-2));
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
 }
 .type-chips {
   display: flex;
@@ -6048,11 +6013,6 @@ th:hover .th-idle,
     border-top: 1px solid rgb(var(--border));
     border-bottom: 1px solid rgb(var(--border));
     background: rgb(var(--surface));
-    color: rgb(var(--text-3));
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.6px;
-    text-transform: uppercase;
   }
   .tx-table th:first-child,
   .tx-table td:first-child {
@@ -6409,11 +6369,6 @@ th:hover .th-idle,
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: rgb(var(--accent));
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
 }
 .couple-hero h2 {
   display: flex;
@@ -6510,13 +6465,6 @@ th:hover .th-idle,
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin: 0;
-}
-.couple-member dt {
-  color: rgb(var(--text-2));
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
 }
 .couple-member dd {
   margin: 3px 0 0;
@@ -6713,11 +6661,6 @@ th:hover .th-idle,
 }
 .couple-history h3 {
   margin: 4px 22px 0;
-  color: rgb(var(--text-2));
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
 }
 .couple-settlements,
 .couple-months {
@@ -6890,13 +6833,6 @@ th:hover .th-idle,
   border: 1px solid rgb(var(--border));
   border-radius: var(--radius);
   background: rgb(var(--surface));
-}
-.sim-figures dt {
-  color: rgb(var(--text-2));
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
 }
 .sim-figures dd {
   margin: 4px 0 0;
@@ -8075,7 +8011,6 @@ th:hover .th-idle,
 .purchase-card h3,
 .purchase-good h3 {
   margin: 0 0 6px;
-  font-size: 16px;
 }
 .purchase-meta {
   display: flex;
@@ -9073,11 +9008,6 @@ th:hover .th-idle,
 }
 .device-settings h3 {
   margin: 0 0 6px;
-  color: rgb(var(--text-2));
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 .device-row {
   position: relative;
@@ -9186,11 +9116,6 @@ th:hover .th-idle,
 .entry-frequent > span {
   display: block;
   margin-bottom: 6px;
-  color: rgb(var(--text-2));
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .entry-chips {
   display: flex;
@@ -10247,10 +10172,6 @@ textarea::placeholder {
   flex-direction: column;
   gap: 3px;
 }
-.timeline-head strong {
-  font-size: 13px;
-  font-weight: 600;
-}
 .timeline-head small {
   color: rgb(var(--text-2));
   font-size: 11.5px;
@@ -11124,7 +11045,6 @@ textarea::placeholder {
 }
 .category-list .category-name .muted {
   margin-left: 0;
-  font-size: 10.5px;
 }
 .category-parent {
   width: auto;
@@ -11174,7 +11094,6 @@ textarea::placeholder {
 }
 .brand-finance {
   margin-top: 3px;
-  font-size: 10px;
   font-weight: 500;
   letter-spacing: 0.04em;
   color: rgb(var(--text-2));
@@ -12076,9 +11995,6 @@ svg.lucide {
   font-size: 10px;
   color: rgb(var(--text-2));
 }
-th {
-  color: rgb(var(--text-2));
-}
 .cal-weeks-tools {
   align-items: center;
   justify-content: space-between;
@@ -12348,9 +12264,6 @@ input[type="number"] {
 }
 .forecast-assumptions legend {
   padding: 0;
-  color: rgb(var(--text));
-  font-size: 13px;
-  font-weight: 600;
 }
 .forecast-assumptions p {
   margin: 4px 0 2px;
@@ -13279,13 +13192,6 @@ input[type="number"] {
   margin: 0;
   padding: 0;
 }
-.couple-section-body h3 {
-  color: rgb(var(--text-2));
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-}
 .couple-rule-form,
 .couple-names-edit {
   display: grid;
@@ -13648,13 +13554,6 @@ input[type="number"] {
   background: rgb(var(--accent-fill));
   color: rgb(var(--on-accent-fill));
 }
-.recap-card-text small {
-  color: rgb(var(--accent));
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-}
 .recap-card-text h2 {
   margin-top: 2px;
   font-size: 20px;
@@ -13819,13 +13718,6 @@ input[type="number"] {
 .recap-slide [style*="--rise"] {
   animation: recap-rise 0.55s var(--ease-out, ease) backwards;
   animation-delay: var(--rise);
-}
-.recap-slide small {
-  color: var(--tone-ink);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.7px;
-  text-transform: uppercase;
 }
 .recap-slide h2 {
   font-size: clamp(30px, 8vw, 40px);
