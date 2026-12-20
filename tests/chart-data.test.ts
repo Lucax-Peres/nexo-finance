@@ -4,6 +4,7 @@ import {
   dailySpending,
   endLabelSide,
   heatmapDays,
+  investAxis,
   spendingByGroup,
   waterfallSteps,
   yearSpendingMean,
@@ -256,6 +257,54 @@ test("retrato do ano: sem média com menos de dois meses fechados", () => {
     ),
     null,
   );
+});
+
+test("investimento: prazos de dois anos ou mais marcam só os anos", () => {
+  const axis = investAxis(36);
+  assert.deepEqual(axis.major, [
+    { month: 0, label: "0" },
+    { month: 12, label: "1a" },
+    { month: 24, label: "2a" },
+    { month: 36, label: "3a" },
+  ]);
+  // Light marks every quarter between the years.
+  assert.deepEqual(axis.minor, [3, 6, 9, 15, 18, 21, 27, 30, 33]);
+  // The term does not need to end on a whole year.
+  assert.deepEqual(
+    investAxis(30).major.map((t) => t.label),
+    ["0", "1a", "2a"],
+  );
+});
+
+test("investimento: prazos longos pulam anos e nunca passam de onze rótulos", () => {
+  for (const months of [24, 60, 61, 120, 121, 240, 359, 600]) {
+    const { major, minor } = investAxis(months);
+    assert.ok(major.length <= 11, `${months}: ${major.length} rótulos`);
+    assert.ok(major.every((t) => t.month % 12 === 0 && t.label === (t.month ? `${t.month / 12}a` : "0")));
+    // Evenly spaced.
+    const gaps = new Set(major.slice(1).map((t, i) => t.month - major[i].month));
+    assert.equal(gaps.size, 1, `${months}: ${[...gaps]}`);
+    assert.ok(minor.every((m) => m > 0 && m < months && !major.some((t) => t.month === m)));
+  }
+  assert.deepEqual(investAxis(120).major.map((t) => t.label), ["0", "1a", "2a", "3a", "4a", "5a", "6a", "7a", "8a", "9a", "10a"]);
+  assert.deepEqual(investAxis(240).major.map((t) => t.label), ["0", "2a", "4a", "6a", "8a", "10a", "12a", "14a", "16a", "18a", "20a"]);
+  assert.deepEqual(investAxis(240).minor.slice(0, 3), [12, 36, 60]);
+  assert.deepEqual(investAxis(600).major.map((t) => t.label), ["0", "5a", "10a", "15a", "20a", "25a", "30a", "35a", "40a", "45a", "50a"]);
+});
+
+test("investimento: menos de dois anos fica em meses, em passos iguais", () => {
+  assert.deepEqual(
+    investAxis(6).major.map((t) => t.label),
+    ["0", "1m", "2m", "3m", "4m", "5m", "6m"],
+  );
+  assert.deepEqual(investAxis(6).minor, []);
+  assert.deepEqual(
+    investAxis(18).major.map((t) => t.label),
+    ["0", "3m", "6m", "9m", "12m", "15m", "18m"],
+  );
+  assert.deepEqual(investAxis(18).minor, [1, 2, 4, 5, 7, 8, 10, 11, 13, 14, 16, 17]);
+  assert.deepEqual(investAxis(12).major.map((t) => t.label), ["0", "2m", "4m", "6m", "8m", "10m", "12m"]);
+  assert.deepEqual(investAxis(0).major, [{ month: 0, label: "0" }]);
 });
 
 test("rótulo do fim da linha: acima do ponto quando a linha não passa por ali", () => {

@@ -1,8 +1,9 @@
 /**
- * Data shaping for the two editorial charts: the month as a cascade (what
- * came in, what each group of spending took, what was left) and the month's
- * spending as a calendar heatmap. Everything is in cents; nothing here knows
- * about colours or React.
+ * Data shaping for the editorial charts: the month as a cascade (what came
+ * in, what each group of spending took, what was left), the month's spending
+ * as a calendar heatmap, the year portrait's average, the investment time
+ * axis and which side of a line its end label goes. Everything is in cents;
+ * nothing here knows about colours or React.
  */
 import { groupOf } from "./categories";
 import { isEconomic, type Category, type Transaction } from "./domain";
@@ -158,6 +159,35 @@ export function yearSpendingMean(
   const closed = months.filter((m) => !m.empty && m.month < current);
   if (closed.length < 2) return null;
   return Math.round(closed.reduce((s, m) => s + m.expenses, 0) / closed.length);
+}
+
+/**
+ * The time axis of the investment simulation, in one unit and evenly spaced:
+ * from two years on, whole years ("0, 1a, 2a…", skipping 2, 5 or 10 at a time
+ * so there are at most eleven labels) with light marks every quarter (every
+ * half year past five years, every year when years are skipped); under two
+ * years, months in steps of 1, 2, 3 or 6 with a light mark on each month in
+ * between. `major` are labelled, `minor` are only marks.
+ */
+export function investAxis(months: number) {
+  const total = Math.max(0, Math.floor(months));
+  const range = (step: number) =>
+    Array.from({ length: Math.floor(total / step) + 1 }, (_, i) => i * step);
+  let step: number, minorStep: number, label: (month: number) => string;
+  if (total < 24) {
+    step = [1, 2, 3, 6].find((s) => total / s <= 8) ?? 6;
+    minorStep = 1;
+    label = (m) => `${m}m`;
+  } else {
+    const years = total / 12,
+      yearStep = [1, 2, 5, 10].find((s) => years / s <= 10) ?? 10;
+    step = yearStep * 12;
+    minorStep = yearStep > 1 ? 12 : years <= 5 ? 3 : 6;
+    label = (m) => `${m / 12}a`;
+  }
+  const major = range(step).map((month) => ({ month, label: month ? label(month) : "0" }));
+  const minor = range(minorStep).filter((m) => m > 0 && m < total && m % step !== 0);
+  return { major, minor };
 }
 
 /**
