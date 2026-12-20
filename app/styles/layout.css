@@ -941,35 +941,32 @@
   border-color: rgb(var(--border));
 }
 .calendar-grid .calendar-day.today .calendar-number {
-  background: rgb(var(--accent));
-  color: rgb(var(--on-accent));
+  background: rgb(var(--accent-fill));
+  color: rgb(var(--on-accent-fill));
   font-weight: 600;
 }
 .calendar-grid .calendar-chip {
   font-size: 11px;
 }
-/* O valor do dia: .num pequeno, sem bolinha. */
-.calendar-launched.num {
+/* O valor do dia: sem serifa tabular, pequeno, sem bolinha. */
+.calendar-launched {
   gap: 4px;
   color: rgb(var(--text-2));
   font-size: 13px;
   font-weight: 500;
 }
-.calendar-launched.num::before {
+.calendar-launched::before {
   display: none;
 }
-.calendar-launched.num.in {
+.calendar-launched.in {
   color: rgb(var(--income));
-}
-.calendar-launched.num small {
-  font-family: var(--font-sans);
 }
 /* A célula encolhe com a tela; o valor encolhe junto, sem ser cortado
    ("+R$ 8.500,00" tem cerca de 6,2em de largura). */
 .calendar-grid .calendar-day {
   container-type: inline-size;
 }
-.calendar-grid .calendar-launched.num {
+.calendar-grid .calendar-launched {
   font-size: clamp(9px, 15.5cqi, 13px);
 }
 @media (max-width: 1250px) {
@@ -993,12 +990,12 @@
     width: 28px;
     height: 28px;
     border-radius: 50%;
-    background: rgb(var(--accent));
+    background: rgb(var(--accent-fill));
     transform: translate(-50%, -50%);
   }
   .cal-heat-day.today {
     isolation: isolate;
-    color: rgb(var(--on-accent));
+    color: rgb(var(--on-accent-fill));
     font-weight: 600;
   }
   .cal-heat-day.today::before {

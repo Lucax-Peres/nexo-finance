@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { contrast, parseHex, type Rgb } from "../lib/oklch";
+import { contrast, parseHex, rgbToOklch, type Rgb } from "../lib/oklch";
 import { palette, roles, type Role } from "../lib/palette";
 
 const theme = readFileSync("app/theme.css", "utf8");
@@ -114,6 +114,47 @@ test("paleta: contraste de texto (WCAG)", () => {
       for (const [fg, n] of min) assert.ok(cr(p[fg], p[bg]) >= n, `${t}: ${fg} sobre ${bg} = ${cr(p[fg], p[bg]).toFixed(2)}`);
     }
     assert.ok(cr(p["on-accent"], p.accent) >= 4.5, `${t}: on-accent sobre accent`);
+    for (const fill of ["accent-fill", "accent-fill-strong"] as const)
+      assert.ok(cr(p["on-accent-fill"], p[fill]) >= 4.5, `${t}: on-accent-fill sobre ${fill} = ${cr(p["on-accent-fill"], p[fill]).toFixed(2)}`);
+  }
+});
+
+test("paleta: no escuro o botão cheio é verde fundo, não a sálvia do texto", () => {
+  const d = palette.dark;
+  // The fill is darker than the text-and-lines accent and carries light text.
+  assert.ok(parseHex(d["accent-fill"]).rgb.every((v, i) => v < parseHex(d.accent).rgb[i]), "accent-fill mais escuro que accent");
+  assert.ok(cr(d["on-accent-fill"], d.bg) > cr(d["on-accent-fill"], d["accent-fill"]) / 3, "on-accent-fill claro");
+  assert.ok(cr(d["on-accent-fill"], d["accent-fill"]) >= 4.5);
+  // In light the fill is the bottle green itself.
+  assert.equal(palette.light["accent-fill"], palette.light.accent);
+});
+
+/** Distance in OKLab, where 0.02 is about the smallest step the eye tells apart. */
+const oklabGap = (a: string, b: string) => {
+  const [x, y] = [a, b].map((h) => {
+    const { l, c, h: hue } = rgbToOklch(rgb(h));
+    const r = (hue * Math.PI) / 180;
+    return [l, c * Math.cos(r), c * Math.sin(r)];
+  });
+  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+};
+
+test("paleta: terracota só para despesa, fora das categorias", () => {
+  for (const t of themes)
+    for (let n = 2; n <= 8; n++) {
+      const c = palette[t][`chart-${n}` as Role];
+      assert.ok(oklabGap(c, palette[t].expense) >= 0.07, `${t}: chart-${n} perto demais de expense (${oklabGap(c, palette[t].expense).toFixed(3)})`);
+    }
+});
+
+test("paleta: séries escuras = séries claras com mais luz, mesmo croma e matiz", () => {
+  for (let n = 2; n <= 8; n++) {
+    const r = `chart-${n}` as Role;
+    const light = rgbToOklch(rgb(palette.light[r])), dark = rgbToOklch(rgb(palette.dark[r]));
+    assert.ok(dark.l > light.l, `chart-${n}: mais claro no escuro`);
+    assert.ok(Math.abs(dark.c - light.c) <= 0.006, `chart-${n}: croma ${light.c.toFixed(3)} → ${dark.c.toFixed(3)}`);
+    const dh = Math.abs(((dark.h - light.h + 540) % 360) - 180);
+    assert.ok(dh <= 3, `chart-${n}: matiz ${light.h.toFixed(0)} → ${dark.h.toFixed(0)}`);
   }
 });
 
