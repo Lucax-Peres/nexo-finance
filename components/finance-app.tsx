@@ -2894,7 +2894,7 @@ export default function FinanceApp({
                         <h2>Últimos seis meses</h2>
                       </div>
                     </div>
-                    <div className="area-chart">
+                    <div className="area-chart chart-rules">
                       {!ready && <div className="skeleton skeleton-fill" />}
                       {ready && (
                         <ResponsiveContainer width="100%" height="100%">
@@ -2908,11 +2908,8 @@ export default function FinanceApp({
                             }}
                           >
                             {/* Lines only, no fill: the gridlines give the scale. */}
-                            <CartesianGrid
-                              stroke={palette.grid}
-                              strokeDasharray="2 4"
-                              vertical={false}
-                            />
+                            {/* Colour and dash from .chart-rules (charts.css). */}
+                            <CartesianGrid vertical={false} />
                             <XAxis
                               dataKey="name"
                               axisLine={false}

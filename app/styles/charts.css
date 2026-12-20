@@ -73,11 +73,12 @@
 }
 
 /*
- * Grade horizontal dos gráficos de linha (Últimos seis meses, Saldo do mês,
- * Investimentos): o mesmo fio tracejado, visível também no escuro (o papel
- * border puro some no cartão escuro, por isso border-strong com alfa).
+ * Grade horizontal dos gráficos de linha (Últimos seis meses e Investimentos,
+ * marcados com .chart-rules, e Saldo do mês): o mesmo fio tracejado, visível
+ * também no escuro (o papel border puro some no cartão escuro, por isso
+ * border-strong com alfa). É a única fonte da cor e do traço da grade.
  */
-.recharts-cartesian-grid-horizontal line,
+.chart-rules .recharts-cartesian-grid-horizontal line,
 .timeline-grid {
   stroke: rgb(var(--border-strong) / 0.7);
   stroke-dasharray: 2 4;

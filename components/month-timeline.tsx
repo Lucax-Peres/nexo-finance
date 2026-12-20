@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { brl, brlCompact, moneyHidden } from "@/lib/money";
 import { axisTicks, type monthTimeline } from "@/lib/reports";
-import { endLabelSide } from "@/lib/chart-data";
+import { END_LABEL_ROOM, endLabelSide } from "@/lib/chart-data";
 
 type Timeline = ReturnType<typeof monthTimeline>;
 
@@ -42,11 +42,16 @@ export default function MonthTimeline({ timeline }: { timeline: Timeline }) {
     end = points[points.length - 1],
     endTop = (y(end.value) / HEIGHT) * 100,
     // The end label sits off the point on a short leader, on the side the line
-    // does not cross under it (the label spans about the last 40% on a phone).
+    // does not cross under it. The line under the label is the last days of
+    // the month (END_LABEL_ROOM.stretch: the label spans about the last 40% of
+    // the plot on a phone); gap and reach are the leader and label heights as
+    // shares of the plot height (see END_LABEL_ROOM).
     endSide = endLabelSide(
-      points.slice(Math.floor((points.length - 1) * 0.6)).map((p) => y(p.value) / HEIGHT),
+      points
+        .slice(Math.floor((points.length - 1) * (1 - END_LABEL_ROOM.stretch)))
+        .map((p) => y(p.value) / HEIGHT),
       endTop / 100,
-      { gap: 0.1, reach: 0.24 },
+      END_LABEL_ROOM,
     ),
     hidden = moneyHidden(),
     labels = ticks.map((t) => (t === 0 ? "0" : brlCompact(t))),

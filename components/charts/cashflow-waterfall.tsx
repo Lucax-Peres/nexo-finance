@@ -42,7 +42,11 @@ export function CashflowWaterfall({
   steps: WaterfallStep[];
   /** "YYYY-MM", written out in the tooltip. */
   month?: string;
-  /** The month has entries, all still to come: the empty state says so. */
+  /**
+   * Some of the month's entries are still to come (dated after today). With
+   * no step to draw, the empty state then says nothing happened yet instead
+   * of nothing being entered.
+   */
   planned?: boolean;
 }) {
   const palette = chartColors(useTheme());

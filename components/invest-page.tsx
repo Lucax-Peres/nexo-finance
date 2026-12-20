@@ -506,7 +506,7 @@ export default function InvestPage() {
                     </dd>
                   </div>
                 </dl>
-                <div className="sim-chart">
+                <div className="sim-chart chart-rules">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart
                       data={chart}
@@ -518,11 +518,8 @@ export default function InvestPage() {
                           <stop offset="100%" stopColor={palette.incomeFill} stopOpacity={0} />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid
-                        stroke={palette.grid}
-                        strokeDasharray="2 4"
-                        vertical={false}
-                      />
+                      {/* Colour and dash from .chart-rules (charts.css). */}
+                      <CartesianGrid vertical={false} />
                       <XAxis
                         dataKey="month"
                         type="number"

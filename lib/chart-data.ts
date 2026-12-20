@@ -191,6 +191,16 @@ export function investAxis(months: number) {
 }
 
 /**
+ * Room the "Fim do mês" label of "Saldo do mês, dia a dia" takes, as a share
+ * of the plot height (170px on a computer, 130px on a phone): the leader puts
+ * the label's near edge 14px from the point (`gap`, about 0.1) and the label
+ * (about 17px tall) ends some 31px away (`reach`, 0.24 on the phone, the
+ * tighter case). `stretch` is the share of the month's days under the label's
+ * width: it is right-aligned and about 120px wide, some 40% of a phone's plot.
+ */
+export const END_LABEL_ROOM = { gap: 0.1, reach: 0.24, stretch: 0.4 };
+
+/**
  * Which side of a line's last point its label goes, so the label does not sit
  * on the line. Heights run from 0 (top) to 1 (bottom); `stretch` is the line
  * under the label's width, `gap` how far the label's near edge sits from the
