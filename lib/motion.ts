@@ -22,13 +22,24 @@ export function countUpFrames(
   return frames;
 }
 
-/** True when the person asked the system for less motion. */
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+const canAsk = () =>
+  typeof window !== "undefined" && typeof window.matchMedia === "function";
+
+/**
+ * True when the person asked the system for less motion. The one definition
+ * of "reduced motion" in the app: counting numbers and charts both read it.
+ */
 export function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
+  return canAsk() && window.matchMedia(REDUCED_MOTION).matches;
+}
+
+/** Calls `change` whenever that preference flips. Returns the unsubscribe. */
+export function onReducedMotionChange(change: () => void): () => void {
+  if (!canAsk()) return () => {};
+  const media = window.matchMedia(REDUCED_MOTION);
+  media.addEventListener("change", change);
+  return () => media.removeEventListener("change", change);
 }
 
 /**

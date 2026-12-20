@@ -2,7 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { countUpFrames, displayCents, runCount, type Clock } from "../lib/motion";
+import {
+  countUpFrames,
+  displayCents,
+  onReducedMotionChange,
+  prefersReducedMotion,
+  runCount,
+  type Clock,
+} from "../lib/motion";
 import { setMoneyHidden } from "../lib/money";
 import AnimatedNumber from "../components/animated-number";
 
@@ -94,4 +101,36 @@ test("contagem normal: passa por valores intermediários e termina no final", ()
   while (m.step());
   assert.ok(out.length > 5);
   assert.equal(out.at(-1), 99999);
+});
+
+test("movimento reduzido: uma fonte só, que segue a preferência do sistema", () => {
+  // On the server there is no window: no preference, nothing to listen to.
+  assert.equal(prefersReducedMotion(), false);
+  assert.doesNotThrow(onReducedMotionChange(() => {}));
+
+  let matches = true;
+  const listeners = new Set<() => void>();
+  const g = globalThis as { window?: unknown };
+  g.window = {
+    matchMedia: (query: string) => ({
+      get matches() {
+        return query === "(prefers-reduced-motion: reduce)" && matches;
+      },
+      addEventListener: (_: string, cb: () => void) => listeners.add(cb),
+      removeEventListener: (_: string, cb: () => void) => listeners.delete(cb),
+    }),
+  };
+  try {
+    assert.equal(prefersReducedMotion(), true);
+    let calls = 0;
+    const stop = onReducedMotionChange(() => calls++);
+    matches = false;
+    listeners.forEach((cb) => cb());
+    assert.equal(calls, 1);
+    assert.equal(prefersReducedMotion(), false);
+    stop();
+    assert.equal(listeners.size, 0);
+  } finally {
+    delete g.window;
+  }
 });

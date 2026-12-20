@@ -1,12 +1,6 @@
 "use client";
 import { useSyncExternalStore } from "react";
-
-const query = "(prefers-reduced-motion: reduce)";
-const subscribe = (change: () => void) => {
-  const media = window.matchMedia(query);
-  media.addEventListener("change", change);
-  return () => media.removeEventListener("change", change);
-};
+import { onReducedMotionChange, prefersReducedMotion } from "@/lib/motion";
 
 /**
  * Whether charts may animate their entry: false when the system asks for
@@ -15,8 +9,8 @@ const subscribe = (change: () => void) => {
  */
 export function useChartMotion() {
   return useSyncExternalStore(
-    subscribe,
-    () => !window.matchMedia(query).matches,
+    onReducedMotionChange,
+    () => !prefersReducedMotion(),
     () => false,
   );
 }
