@@ -59,7 +59,9 @@
   box-shadow: none;
   color: rgb(var(--text-2));
   font-weight: 450;
+  /* O toque afunda o item (transform, de motion.css) com a mesma curva. */
   transition:
+    transform var(--dur-1) var(--ease-out),
     background-color var(--dur-1) var(--ease-out),
     color var(--dur-1) var(--ease-out);
 }
