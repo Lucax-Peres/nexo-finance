@@ -1,10 +1,13 @@
 "use client";
 import { useInk } from "@/lib/theme";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ArrowRight, Hash, TrendingDown, TrendingUp } from "@/components/icons";
 import type { Category, Transaction } from "@/lib/domain";
 import { brl, brlCompact } from "@/lib/money";
 import { categoryVsAverage, tagTotals, yearPortrait } from "@/lib/reports";
+import { dailySpending, heatmapDays } from "@/lib/chart-data";
+import { realized } from "@/lib/planned";
+import { SpendingHeatmap } from "./charts/spending-heatmap";
 
 const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const monthName = (month: string) => monthNames[Number(month.slice(5, 7)) - 1] ?? month;
@@ -127,6 +130,28 @@ export function CategoryAverage({
       )}
     </section>
   );
+}
+
+/**
+ * What went out on each day of the month, as a calendar heatmap (entries that
+ * already happened; planned ones are in the Calendário). A day opens there.
+ */
+export function DailySpending({
+  rows,
+  month,
+  today,
+  onPickDay,
+}: {
+  rows: Transaction[];
+  month: string;
+  today: string;
+  onPickDay: (date: string) => void;
+}) {
+  const days = useMemo(
+    () => heatmapDays(month, dailySpending(realized(rows, today))),
+    [rows, month, today],
+  );
+  return <SpendingHeatmap days={days} today={today} onPickDay={onPickDay} />;
 }
 
 /** The year in twelve pairs of bars, with the best and the worst month. */

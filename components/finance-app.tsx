@@ -157,7 +157,7 @@ import {
   readOfflineMutations,
   clearOfflineMutation,
 } from "@/lib/offline-sync";
-import { brl, setMoneyHidden } from "@/lib/money";
+import { brl, brlCompact, setMoneyHidden } from "@/lib/money";
 import OverviewHero, { type Kpi } from "./overview-hero";
 import FirstSteps from "./first-steps";
 import PeriodPicker from "./period-picker";
@@ -189,7 +189,11 @@ import {
   orderedCategories,
   parentProblem,
 } from "@/lib/categories";
-import { CategoryAverage, TagReport, YearPortrait } from "./reports";
+import { CategoryAverage, DailySpending, TagReport, YearPortrait } from "./reports";
+import { CashflowWaterfall } from "./charts/cashflow-waterfall";
+import { ChartTooltip } from "./charts/chart-tooltip";
+import { useChartMotion } from "./charts/use-chart-motion";
+import { fullMonth, spendingByGroup, waterfallSteps } from "@/lib/chart-data";
 import { BRAND, BrandMark } from "./brand";
 import { monthDues, openBills } from "@/lib/dues";
 import { useTheme } from "@/lib/theme";
@@ -1065,6 +1069,7 @@ export default function FinanceApp({
       bridge = chartPartial && i >= 4;
     return {
       name: d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", ""),
+      month: key,
       partial,
       income: s.income,
       expenses: s.expenses,
@@ -1074,6 +1079,12 @@ export default function FinanceApp({
       DespesasHoje: bridge ? s.expenses / 100 : null,
     };
   });
+  // Fluxo do mês: what came in, what each group took, what was left.
+  const flowSteps = useMemo(
+    () => waterfallSteps(totals.income, spendingByGroup(happened, state.categories)),
+    [totals.income, happened, state.categories],
+  );
+  const chartMotion = useChartMotion();
   const personalSummary = state.personalBudget?.income
     ? personalBudgetSummary(state, state.personalBudget, month)
     : null;
@@ -2811,6 +2822,11 @@ export default function FinanceApp({
                     />
                   )
                 )}
+                {ready && hasData && (
+                  <section className="overview-flow">
+                    <CashflowWaterfall steps={flowSteps} month={month} />
+                  </section>
+                )}
                 {ready && hasData && month === currentMonth() && (
                   <MonthRecapCard state={state} today={currentDate()} />
                 )}
@@ -2844,22 +2860,6 @@ export default function FinanceApp({
                         <h2>Últimos seis meses</h2>
                       </div>
                     </div>
-                    <div className="chart-legend">
-                      <span>
-                        <i className="cyan-dot" />
-                        Entrou
-                      </span>
-                      <span>
-                        <i className="purple-dot" />
-                        Saiu
-                      </span>
-                      {chartPartial && (
-                        <span>
-                          <i className="dash-key" />
-                          Mês em curso, até hoje
-                        </span>
-                      )}
-                    </div>
                     <div className="area-chart">
                       {!ready && <div className="skeleton skeleton-fill" />}
                       {ready && (
@@ -2867,53 +2867,28 @@ export default function FinanceApp({
                           <AreaChart
                             data={chart}
                             margin={{
-                              top: 10,
+                              top: 36,
                               right: 16,
-                              left: 0,
+                              left: 16,
                               bottom: chartPartial ? 24 : 14,
                             }}
                           >
                             <defs>
-                              <linearGradient
-                                id="income-fill"
-                                x1="0"
-                                y1="0"
-                                x2="0"
-                                y2="1"
-                              >
-                                <stop
-                                  offset="0%"
-                                  stopColor={palette.incomeFill}
-                                  stopOpacity={0.19}
-                                />
-                                <stop
-                                  offset="95%"
-                                  stopColor={palette.incomeFill}
-                                  stopOpacity={0}
-                                />
-                              </linearGradient>
-                              <linearGradient
-                                id="expense-fill"
-                                x1="0"
-                                y1="0"
-                                x2="0"
-                                y2="1"
-                              >
-                                <stop
-                                  offset="0%"
-                                  stopColor={palette.expenseFill}
-                                  stopOpacity={0.11}
-                                />
-                                <stop
-                                  offset="95%"
-                                  stopColor={palette.expenseFill}
-                                  stopOpacity={0}
-                                />
-                              </linearGradient>
+                              {(
+                                [
+                                  ["income-fill", palette.incomeFill, 0.16],
+                                  ["expense-fill", palette.expenseFill, 0.1],
+                                ] as const
+                              ).map(([id, color, top]) => (
+                                <linearGradient key={id} id={id} x1="0" y1="0" x2="0" y2="1">
+                                  <stop offset="0%" stopColor={color} stopOpacity={top} />
+                                  <stop offset="100%" stopColor={color} stopOpacity={0} />
+                                </linearGradient>
+                              ))}
                             </defs>
                             <CartesianGrid
                               stroke={palette.grid}
-                              strokeDasharray="3 5"
+                              strokeDasharray="2 4"
                               vertical={false}
                             />
                             <XAxis
@@ -2929,115 +2904,107 @@ export default function FinanceApp({
                                 payload: { value: string };
                               }) => (
                                 <g transform={`translate(${p.x},${p.y})`}>
-                                  <text
-                                    dy={18}
-                                    textAnchor="middle"
-                                    fill={palette.tick}
-                                    fontSize={12}
-                                  >
+                                  <text dy={18} textAnchor="middle" className="chart-tick">
                                     {p.payload.value}
                                   </text>
                                   {chart[p.index]?.partial && (
-                                    <text
-                                      dy={32}
-                                      textAnchor="middle"
-                                      fill={palette.tick}
-                                      fontSize={10.5}
-                                    >
+                                    <text dy={32} textAnchor="middle" className="chart-tick small">
                                       até hoje
                                     </text>
                                   )}
                                 </g>
                               )}
                             />
-                            <YAxis
-                              axisLine={false}
-                              tickLine={false}
-                              width={52}
-                              tick={{ fill: palette.tick, fontSize: 11 }}
-                              tickFormatter={(v: number) =>
-                                discreet
-                                  ? ""
-                                  : v >= 1000
-                                    ? `${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil`
-                                    : String(Math.round(v))
-                              }
-                            />
+                            {/* No y axis: the last values are written on the lines and the tooltip gives each month. */}
+                            <YAxis hide domain={[0, "auto"]} />
                             <Tooltip
+                              cursor={{ stroke: palette.tick, strokeWidth: 1, strokeDasharray: "2 3" }}
+                              isAnimationActive={false}
                               content={({ active, payload }) => {
                                 const row = payload?.[0]?.payload as
                                   | (typeof chart)[number]
                                   | undefined;
                                 if (!active || !row) return null;
+                                const left = row.income - row.expenses;
                                 return (
-                                  <div
-                                    className="chart-tip"
-                                    style={{ ...palette.tooltip, borderRadius: 10 }}
-                                  >
-                                    <b>
-                                      {row.name}
-                                      {row.partial ? " · até hoje" : ""}
-                                    </b>
-                                    <span>
-                                      <i style={{ background: palette.income }} />
-                                      Entrou {money(row.income)}
-                                    </span>
-                                    <span>
-                                      <i style={{ background: palette.expense }} />
-                                      Saiu {money(row.expenses)}
-                                    </span>
-                                  </div>
+                                  <ChartTooltip
+                                    title={fullMonth(row.month)}
+                                    note={row.partial ? "até hoje" : undefined}
+                                    rows={[
+                                      { label: "Entrou", value: money(row.income), color: palette.income, dashed: row.partial },
+                                      { label: "Saiu", value: money(row.expenses), color: palette.expense, dashed: row.partial },
+                                      { label: left < 0 ? "Faltou" : "Sobrou", value: money(Math.abs(left)), total: true },
+                                    ]}
+                                  />
                                 );
                               }}
                             />
-                            <Area
-                              type="monotone"
-                              dataKey="Receitas"
-                              stroke={palette.income}
-                              strokeWidth={2.5}
-                              fill="url(#income-fill)"
-                            />
-                            <Area
-                              type="monotone"
-                              dataKey="Despesas"
-                              stroke={palette.expense}
-                              strokeWidth={2.5}
-                              fill="url(#expense-fill)"
-                            />
-                            {chartPartial &&
-                              (
-                                [
-                                  ["ReceitasHoje", palette.income],
-                                  ["DespesasHoje", palette.expense],
-                                ] as const
-                              ).map(([key, color]) => (
+                            {(
+                              [
+                                ["Receitas", "ReceitasHoje", "Entrou", "income", palette.income, "url(#income-fill)"],
+                                ["Despesas", "DespesasHoje", "Saiu", "expenses", palette.expense, "url(#expense-fill)"],
+                              ] as const
+                            ).flatMap(([key, todayKey, label, field, color, fill]) => {
+                              const last = chart[5],
+                                value = last[field],
+                                other = last[field === "income" ? "expenses" : "income"],
+                                // The higher line is labelled above its end, the lower one
+                                // below it (or above too when it sits near the bottom).
+                                above = value >= other || value < other * 0.25;
+                              const end = (d: { cx?: number; cy?: number; index?: number }) =>
+                                d.index === 5 && d.cx !== undefined && d.cy !== undefined ? (
+                                  <g key={`${key}-end`}>
+                                    <circle
+                                      cx={d.cx}
+                                      cy={d.cy}
+                                      r={3.5}
+                                      fill={palette.tooltip.background}
+                                      stroke={color}
+                                      strokeWidth={1.5}
+                                    />
+                                    <text
+                                      className="chart-end-label"
+                                      x={d.cx - 8}
+                                      y={d.cy + (above ? -22 : 24)}
+                                      textAnchor="end"
+                                    >
+                                      <tspan className="chart-end-name">{label}</tspan>
+                                      <tspan className="num chart-end-value" x={d.cx - 8} dy={13}>
+                                        {brlCompact(value)}
+                                      </tspan>
+                                    </text>
+                                  </g>
+                                ) : (
+                                  <g key={`${key}-${d.index}`} />
+                                );
+                              return [
                                 <Area
                                   key={key}
-                                  type="linear"
+                                  type="monotone"
                                   dataKey={key}
                                   stroke={color}
-                                  strokeWidth={2}
-                                  strokeDasharray="5 5"
-                                  fill="none"
-                                  isAnimationActive={false}
-                                  activeDot={false}
-                                  dot={(d: { cx?: number; cy?: number; index?: number }) =>
-                                    d.index === 5 && d.cx !== undefined && d.cy !== undefined ? (
-                                      <circle
-                                        key={`${key}-end`}
-                                        cx={d.cx}
-                                        cy={d.cy}
-                                        r={4}
-                                        fill={palette.tooltip.background}
-                                        stroke={color}
-                                        strokeWidth={2}
-                                      />
-                                    ) : (
-                                      <g key={`${key}-${d.index}`} />
-                                    )
-                                  }
-                                />
-                              ))}
+                                  strokeWidth={1.5}
+                                  fill={fill}
+                                  isAnimationActive={chartMotion}
+                                  activeDot={{ r: 3.5, strokeWidth: 1.5, stroke: color, fill: palette.tooltip.background }}
+                                  dot={chartPartial ? false : end}
+                                />,
+                                chartPartial && (
+                                  <Area
+                                    key={todayKey}
+                                    type="linear"
+                                    dataKey={todayKey}
+                                    stroke={color}
+                                    strokeWidth={1.5}
+                                    strokeDasharray="3 4"
+                                    fill="none"
+                                    isAnimationActive={false}
+                                    activeDot={false}
+                                    dot={end}
+                                  />
+                                ),
+                              ];
+                            })}
                           </AreaChart>
                         </ResponsiveContainer>
                       )}
@@ -4213,6 +4180,16 @@ export default function FinanceApp({
                   month={month}
                   today={currentDate()}
                   onPick={pickCategory}
+                />
+                <DailySpending
+                  rows={ownerRows}
+                  month={month}
+                  today={currentDate()}
+                  onPickDay={(day) => {
+                    setMonth(day.slice(0, 7));
+                    setCalendarDay(day);
+                    go("calendar");
+                  }}
                 />
                 <YearPortrait
                   rows={ownerRows}

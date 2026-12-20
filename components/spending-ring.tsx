@@ -5,12 +5,13 @@ import { brl } from "@/lib/money";
 
 type Slice = { id: string; name: string; color: string; value: number };
 
+// A thin ring (editorial: little ink); the hovered slice thickens a little.
 const SIZE = 196,
-  STROKE = 16,
+  STROKE = 11,
   RADIUS = (SIZE - STROKE) / 2,
   CIRCUMFERENCE = 2 * Math.PI * RADIUS,
   // Gap between slices, in the same unit as the circumference.
-  GAP = 3;
+  GAP = 4;
 
 /**
  * Spending by category as a single ring: one arc per category, a small gap
@@ -73,7 +74,7 @@ export default function SpendingRing({
               cy={SIZE / 2}
               r={RADIUS}
               stroke={ink(a)}
-              strokeWidth={active === a.id ? STROKE + 4 : STROKE}
+              strokeWidth={active === a.id ? STROKE + 5 : STROKE}
               strokeDasharray={`${a.dash} ${CIRCUMFERENCE}`}
               strokeDashoffset={-a.offset}
               onMouseEnter={() => setActive(a.id)}
@@ -86,7 +87,7 @@ export default function SpendingRing({
         </svg>
         <div className="spend-ring-center" aria-hidden="true">
           <small>{focus ? focus.name : "Saiu no mês"}</small>
-          <strong>{brl(focus ? focus.value : total)}</strong>
+          <strong className="num">{brl(focus ? focus.value : total)}</strong>
           <span>{focus ? `${focus.share}% do total` : caption}</span>
         </div>
       </div>
