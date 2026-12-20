@@ -2838,7 +2838,11 @@ export default function FinanceApp({
                 )}
                 {ready && hasData && (
                   <section className="overview-flow">
-                    <CashflowWaterfall steps={flowSteps} month={month} />
+                    <CashflowWaterfall
+                      steps={flowSteps}
+                      month={month}
+                      planned={visible.length > happened.length}
+                    />
                   </section>
                 )}
                 {ready && hasData && month === currentMonth() && (

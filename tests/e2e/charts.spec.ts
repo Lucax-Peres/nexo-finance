@@ -80,6 +80,20 @@ test("mês vazio: cascata e calendário de calor mostram o estado vazio", async 
   expect(errors).toEqual([]);
 });
 
+test("mês só com lançamentos por vir: a cascata diz que nada aconteceu ainda", async ({ page }) => {
+  const [y, m] = month.split("-").map(Number);
+  const next = `${m === 12 ? y + 1 : y}-${String((m % 12) + 1).padStart(2, "0")}`;
+  const data = negativeMonth();
+  data.transactions.push(row("f1", `${next}-10`, "Aluguel", -120000, "home"));
+  await seed(page, data);
+  await page.goto("/");
+  await expect(page.locator(".overview-flow .recharts-surface")).toBeVisible();
+  await page.getByRole("button", { name: "Próximo mês" }).click();
+  const flow = page.locator(".overview-flow");
+  await expect(flow.getByRole("heading", { name: "Nada aconteceu ainda neste mês" })).toBeVisible();
+  await expect(flow.locator(".recharts-surface")).toHaveCount(0);
+});
+
 test("calendário de calor: tocar num dia abre o Calendário nesse dia", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seed(page, negativeMonth());
