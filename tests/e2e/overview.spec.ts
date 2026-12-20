@@ -184,3 +184,25 @@ test("um aviso só no topo quando há vencimento e espaço local", async ({ page
   await expect(banner).toHaveCount(0);
   await expect(page.locator(".demo-banner")).toContainText("Espaço local");
 });
+
+test("aviso do topo: o Tab segue a ordem da esquerda para a direita", async ({ page }) => {
+  await seed(page, household());
+  await page.goto("/");
+  const banner = page.locator(".due-banner");
+  await expect(banner).toContainText("Espaço local");
+  const names = ["Ver avisos", "Acessar minha conta", "Dispensar este aviso"];
+  // Tab from the first link walks the rest in order.
+  await banner.getByRole("button", { name: names[0] }).focus();
+  for (const name of names.slice(1)) {
+    await page.keyboard.press("Tab");
+    await expect(banner.getByRole("button", { name })).toBeFocused();
+  }
+  // On the computer the three sit on one line, left to right in that order.
+  const boxes = await Promise.all(
+    names.map(async (name) => (await banner.getByRole("button", { name }).boundingBox())!),
+  );
+  for (let i = 1; i < boxes.length; i++) {
+    expect(Math.abs(boxes[i].y + boxes[i].height / 2 - (boxes[0].y + boxes[0].height / 2))).toBeLessThan(4);
+    expect(boxes[i].x).toBeGreaterThan(boxes[i - 1].x + boxes[i - 1].width);
+  }
+});

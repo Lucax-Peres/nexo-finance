@@ -249,7 +249,6 @@
   transform-origin: 50% 10%;
 }
 .due-banner-open {
-  order: 2;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -260,7 +259,6 @@
   white-space: nowrap;
 }
 .due-banner-close {
-  order: 3;
   display: grid;
   place-items: center;
   padding: 4px;
@@ -268,7 +266,8 @@
   background: none;
   color: rgb(var(--text-2));
 }
-/* O espaço local entra na mesma linha do aviso, depois de um traço fino. */
+/* O espaço local entra na mesma linha do aviso, depois de um traço fino.
+   A ordem no DOM é a da leitura: aviso, Ver avisos, espaço local, ×. */
 .due-banner.with-local {
   row-gap: 8px;
 }
@@ -276,7 +275,6 @@
   flex: 0 1 auto;
 }
 .due-banner .due-banner-local {
-  order: 1;
   display: flex;
   flex: 1 1 auto;
   align-items: center;
@@ -300,16 +298,26 @@
   font-size: 12px;
   font-weight: 600;
 }
+/* Celular: o espaço local desce para a própria linha; o × fica no canto de
+   cima, fora do fluxo, para não ir para a linha de baixo. */
 @media (max-width: 760px) {
   .due-banner {
+    position: relative;
     flex-wrap: wrap;
     row-gap: 6px;
   }
   .due-banner p {
     flex: 1 1 60%;
   }
+  .due-banner-open {
+    margin-right: 28px;
+  }
+  .due-banner-close {
+    position: absolute;
+    top: 8px;
+    right: 0;
+  }
   .due-banner .due-banner-local {
-    order: 4;
     flex: 1 1 100%;
     padding: 0;
     border-left: 0;
