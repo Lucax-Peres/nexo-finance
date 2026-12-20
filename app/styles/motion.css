@@ -58,14 +58,23 @@ html[data-month-step="prev"]::view-transition-new(page-content) {
   }
 }
 
-/* Retorno ao salvar: a linha nova nasce com fundo accent-soft e o fundo
-   se desfaz em --dur-3 (sem brilho, só a cor de fundo). */
+/* Retorno ao salvar: a linha nova nasce com fundo accent-soft, fica assim por
+   --row-hold e o fundo se desfaz em --dur-3 (sem brilho, só a cor de fundo).
+   O fundo existe só dentro da animação: com movimento reduzido a linha já
+   aparece no estado final, sem fundo. */
 tbody tr.row-new {
   --row-hold: 1400ms; /* tempo com o fundo cheio antes de desfazer */
-  background-color: rgb(var(--accent-soft));
-  animation: row-settle var(--dur-3) var(--ease-out) var(--row-hold) forwards;
+  animation: row-settle calc(var(--row-hold) + var(--dur-3)) linear both;
 }
 @keyframes row-settle {
+  from {
+    background-color: rgb(var(--accent-soft));
+  }
+  /* 1400 / (1400 + 420): o fim do tempo cheio; dali o fundo se desfaz. */
+  77% {
+    background-color: rgb(var(--accent-soft));
+    animation-timing-function: var(--ease-out);
+  }
   to {
     background-color: transparent;
   }
