@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { brl, brlCompact, moneyHidden } from "@/lib/money";
 import { axisTicks, type monthTimeline } from "@/lib/reports";
+import { endLabelSide } from "@/lib/chart-data";
 
 type Timeline = ReturnType<typeof monthTimeline>;
 
@@ -40,6 +41,13 @@ export default function MonthTimeline({ timeline }: { timeline: Timeline }) {
     shown = active === null ? null : points[active],
     end = points[points.length - 1],
     endTop = (y(end.value) / HEIGHT) * 100,
+    // The end label sits off the point on a short leader, on the side the line
+    // does not cross under it (the label spans about the last 40% on a phone).
+    endSide = endLabelSide(
+      points.slice(Math.floor((points.length - 1) * 0.6)).map((p) => y(p.value) / HEIGHT),
+      endTop / 100,
+      { gap: 0.1, reach: 0.24 },
+    ),
     hidden = moneyHidden(),
     labels = ticks.map((t) => (t === 0 ? "0" : brlCompact(t))),
     longest = Math.max(...labels.map((l) => l.length)),
@@ -91,27 +99,14 @@ export default function MonthTimeline({ timeline }: { timeline: Timeline }) {
             onPointerDown={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}
             onPointerLeave={() => setActive(null)}
           >
-            <defs>
-              <linearGradient id="timeline-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" style={{ stopColor: "rgb(var(--accent))" }} stopOpacity="0.22" />
-                <stop offset="100%" style={{ stopColor: "rgb(var(--accent))" }} stopOpacity="0" />
-              </linearGradient>
-            </defs>
             {ticks
               .filter((t) => t !== 0)
               .map((t) => (
                 <line key={t} className="timeline-grid" x1={0} x2={WIDTH} y1={y(t)} y2={y(t)} />
               ))}
             <line className="timeline-zero" x1={0} x2={WIDTH} y1={y(0)} y2={y(0)} />
-            {hasPast && (
-              <>
-                <path
-                  className="timeline-area"
-                  d={`${path(0, split)} L${x(split)} ${y(0)} L${x(0)} ${y(0)} Z`}
-                />
-                <path className="timeline-line" d={path(0, split)} />
-              </>
-            )}
+            {/* Lines only, no fill, as in "Últimos seis meses". */}
+            {hasPast && <path className="timeline-line" d={path(0, split)} />}
             {hasFuture && (
               <path className="timeline-line forecast" d={path(hasPast ? split : 0, points.length - 1)} />
             )}
@@ -132,13 +127,17 @@ export default function MonthTimeline({ timeline }: { timeline: Timeline }) {
               style={{ left: `${(x(active!) / WIDTH) * 100}%`, top: `${(y(shown.value) / HEIGHT) * 100}%` }}
             />
           )}
-          {/* Where the month ends, written next to the last point. */}
+          {/* Where the month ends, written off the last point on a leader. */}
           <i
             className={`timeline-dot end ${end.value < 0 ? "neg" : "pos"}`}
             style={{ left: `${(x(points.length - 1) / WIDTH) * 100}%`, top: `${endTop}%` }}
           />
+          <i
+            className={`timeline-leader ${endSide}`}
+            style={{ left: `${(x(points.length - 1) / WIDTH) * 100}%`, top: `${endTop}%` }}
+          />
           <span
-            className={`timeline-end ${end.value < 0 ? "neg" : "pos"} ${endTop < 30 ? "below" : ""}`}
+            className={`timeline-end ${end.value < 0 ? "neg" : "pos"} ${endSide}`}
             style={{ top: `${endTop}%` }}
             aria-hidden="true"
           >

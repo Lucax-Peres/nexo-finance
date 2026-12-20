@@ -66,7 +66,6 @@ export const chartColors = (theme: Theme) => {
     income: p.income,
     incomeFill: p.income,
     expense: p.expense,
-    expenseFill: p.expense,
     grid: p.border,
     tick: p["text-3"],
     tooltip: { background: p["surface-2"], border: `1px solid ${p["border-strong"]}`, color: p.text },

@@ -157,7 +157,7 @@ import {
   readOfflineMutations,
   clearOfflineMutation,
 } from "@/lib/offline-sync";
-import { brl, brlCompact, setMoneyHidden } from "@/lib/money";
+import { brl, brlCompact, moneyHidden, setMoneyHidden } from "@/lib/money";
 import OverviewHero, { type Kpi } from "./overview-hero";
 import FirstSteps from "./first-steps";
 import PeriodPicker from "./period-picker";
@@ -194,6 +194,7 @@ import { CashflowWaterfall } from "./charts/cashflow-waterfall";
 import { ChartTooltip } from "./charts/chart-tooltip";
 import { useChartMotion } from "./charts/use-chart-motion";
 import { fullMonth, spendingByGroup, waterfallSteps } from "@/lib/chart-data";
+import { axisTicks } from "@/lib/reports";
 import { BRAND, BrandMark } from "./brand";
 import { monthDues, openBills } from "@/lib/dues";
 import { useTheme } from "@/lib/theme";
@@ -1079,6 +1080,13 @@ export default function FinanceApp({
       DespesasHoje: bridge ? s.expenses / 100 : null,
     };
   });
+  // The y reference of "Últimos seis meses", as in "Saldo do mês, dia a dia":
+  // a few round values, written on the left (not in discreet mode).
+  const chartTicks = axisTicks(0, Math.max(...chart.flatMap((c) => [c.income, c.expenses])), 4),
+    chartTickLabels = chartTicks.map((t) => (t === 0 ? "0" : brlCompact(t))),
+    chartAxisWidth = moneyHidden()
+      ? 0
+      : Math.ceil(Math.max(...chartTickLabels.map((l) => l.length)) * 6.2) + 10;
   // Fluxo do mês: what came in, what each group took, what was left.
   const flowSteps = useMemo(
     () => waterfallSteps(totals.income, spendingByGroup(happened, state.categories)),
@@ -2891,23 +2899,11 @@ export default function FinanceApp({
                             margin={{
                               top: 36,
                               right: 16,
-                              left: 16,
+                              left: 0,
                               bottom: chartPartial ? 24 : 14,
                             }}
                           >
-                            <defs>
-                              {(
-                                [
-                                  ["income-fill", palette.incomeFill, 0.16],
-                                  ["expense-fill", palette.expenseFill, 0.1],
-                                ] as const
-                              ).map(([id, color, top]) => (
-                                <linearGradient key={id} id={id} x1="0" y1="0" x2="0" y2="1">
-                                  <stop offset="0%" stopColor={color} stopOpacity={top} />
-                                  <stop offset="100%" stopColor={color} stopOpacity={0} />
-                                </linearGradient>
-                              ))}
-                            </defs>
+                            {/* Lines only, no fill: the gridlines give the scale. */}
                             <CartesianGrid
                               stroke={palette.grid}
                               strokeDasharray="2 4"
@@ -2937,8 +2933,29 @@ export default function FinanceApp({
                                 </g>
                               )}
                             />
-                            {/* No y axis: the last values are written on the lines and the tooltip gives each month. */}
-                            <YAxis hide domain={[0, "auto"]} />
+                            <YAxis
+                              width={chartAxisWidth}
+                              domain={[chartTicks[0] / 100, chartTicks[chartTicks.length - 1] / 100]}
+                              ticks={chartTicks.map((t) => t / 100)}
+                              interval={0}
+                              axisLine={false}
+                              tickLine={false}
+                              tick={(p: { x: number | string; y: number | string; index: number }) =>
+                                chartAxisWidth ? (
+                                  <text
+                                    x={Number(p.x) - 2}
+                                    y={p.y}
+                                    textAnchor="end"
+                                    dominantBaseline="central"
+                                    className="chart-tick"
+                                  >
+                                    {chartTickLabels[p.index]}
+                                  </text>
+                                ) : (
+                                  <g />
+                                )
+                              }
+                            />
                             <Tooltip
                               cursor={{ stroke: palette.tick, strokeWidth: 1, strokeDasharray: "2 3" }}
                               isAnimationActive={false}
@@ -2963,10 +2980,10 @@ export default function FinanceApp({
                             />
                             {(
                               [
-                                ["Receitas", "ReceitasHoje", "Entrou", "income", palette.income, "url(#income-fill)"],
-                                ["Despesas", "DespesasHoje", "Saiu", "expenses", palette.expense, "url(#expense-fill)"],
+                                ["Receitas", "ReceitasHoje", "Entrou", "income", palette.income],
+                                ["Despesas", "DespesasHoje", "Saiu", "expenses", palette.expense],
                               ] as const
-                            ).flatMap(([key, todayKey, label, field, color, fill]) => {
+                            ).flatMap(([key, todayKey, label, field, color]) => {
                               const last = chart[5],
                                 value = last[field],
                                 other = last[field === "income" ? "expenses" : "income"],
@@ -3006,7 +3023,7 @@ export default function FinanceApp({
                                   dataKey={key}
                                   stroke={color}
                                   strokeWidth={1.5}
-                                  fill={fill}
+                                  fill="none"
                                   isAnimationActive={chartMotion}
                                   activeDot={{ r: 3.5, strokeWidth: 1.5, stroke: color, fill: palette.tooltip.background }}
                                   dot={chartPartial ? false : end}

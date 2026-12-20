@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   dailySpending,
+  endLabelSide,
   heatmapDays,
   spendingByGroup,
   waterfallSteps,
@@ -255,4 +256,21 @@ test("retrato do ano: sem média com menos de dois meses fechados", () => {
     ),
     null,
   );
+});
+
+test("rótulo do fim da linha: acima do ponto quando a linha não passa por ali", () => {
+  // Heights from 0 (top) to 1 (bottom); the label and its leader reach 0.25
+  // from the end, the label's near edge sits 0.1 from it.
+  // The line climbs to the end: room above.
+  assert.equal(endLabelSide([0.7, 0.6, 0.5], 0.5, { gap: 0.1, reach: 0.25 }), "above");
+  // The line comes down to the end from above the label: below.
+  assert.equal(endLabelSide([0.2, 0.3, 0.5], 0.5, { gap: 0.1, reach: 0.25 }), "below");
+  // A gentle slope that stays within the gap still leaves room above.
+  assert.equal(endLabelSide([0.45, 0.48, 0.5], 0.5, { gap: 0.1, reach: 0.25 }), "above");
+  // At the top there is no room above.
+  assert.equal(endLabelSide([0.3, 0.2, 0.1], 0.1, { gap: 0.1, reach: 0.25 }), "below");
+  // At the bottom with the line coming down: above anyway (no room below).
+  assert.equal(endLabelSide([0.5, 0.7, 0.9], 0.9, { gap: 0.1, reach: 0.25 }), "above");
+  // Neither side is clear: the side with more room (here, below).
+  assert.equal(endLabelSide([0.2, 0.6, 0.4], 0.4, { gap: 0.1, reach: 0.25 }), "below");
 });

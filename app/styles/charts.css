@@ -72,6 +72,17 @@
   white-space: nowrap;
 }
 
+/*
+ * Grade horizontal dos gráficos de linha (Últimos seis meses, Saldo do mês,
+ * Investimentos): o mesmo fio tracejado, visível também no escuro (o papel
+ * border puro some no cartão escuro, por isso border-strong com alfa).
+ */
+.recharts-cartesian-grid-horizontal line,
+.timeline-grid {
+  stroke: rgb(var(--border-strong) / 0.7);
+  stroke-dasharray: 2 4;
+}
+
 /* Texto dentro do SVG: eixos, rótulos diretos e valores. */
 .chart-tick {
   fill: rgb(var(--text-3));

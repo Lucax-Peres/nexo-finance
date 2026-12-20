@@ -159,3 +159,21 @@ export function yearSpendingMean(
   if (closed.length < 2) return null;
   return Math.round(closed.reduce((s, m) => s + m.expenses, 0) / closed.length);
 }
+
+/**
+ * Which side of a line's last point its label goes, so the label does not sit
+ * on the line. Heights run from 0 (top) to 1 (bottom); `stretch` is the line
+ * under the label's width, `gap` how far the label's near edge sits from the
+ * point (the leader) and `reach` its far edge. Above when it fits and the line
+ * stays below the label there, else below on the same terms; when neither is
+ * clear, the side with more room.
+ */
+export function endLabelSide(
+  stretch: number[],
+  end: number,
+  { gap, reach }: { gap: number; reach: number },
+): "above" | "below" {
+  if (end - reach >= 0 && stretch.every((y) => y >= end - gap)) return "above";
+  if (end + reach <= 1 && stretch.every((y) => y <= end + gap)) return "below";
+  return end >= 1 - end ? "above" : "below";
+}
