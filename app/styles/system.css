@@ -179,22 +179,32 @@
 /* ===== Avisos do topo ===== */
 
 /* Sem fundo nem caixa: uma linha fina embaixo; cor só no ponto e no ícone.
-   A cor dos links dos avisos vem da regra de links, acima. */
-.demo-banner,
-.due-banner {
+   A cor dos links dos avisos vem da regra de links, acima. Os dois avisos
+   (espaço local sozinho e vencimentos) têm a mesma linha, cada um na sua
+   regra. */
+.demo-banner {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 7px;
   min-height: 40px;
   margin-top: 8px;
   padding: 8px 0;
   border-bottom: 1px solid rgb(var(--border));
   color: rgb(var(--text-2));
   font-size: 12px;
-}
-.demo-banner {
-  justify-content: space-between;
-  gap: 7px;
   white-space: nowrap;
+}
+.due-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  margin-top: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgb(var(--border));
+  color: rgb(var(--text-2));
+  font-size: 12px;
 }
 .demo-banner > span {
   display: flex;
@@ -226,9 +236,6 @@
 .due-banner-local .banner-detail {
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.due-banner {
-  gap: 12px;
 }
 .due-banner p {
   flex: 1;
@@ -301,18 +308,18 @@
   font-weight: 600;
 }
 /* Celular: o espaço local desce para a própria linha; o × fica no canto de
-   cima, fora do fluxo, para não ir para a linha de baixo. */
+   cima, fora do fluxo, para não ir para a linha de baixo. A faixa da direita
+   fica reservada para ele no aviso inteiro: texto longo que quebra linha
+   nunca passa por baixo do ×. */
 @media (max-width: 760px) {
   .due-banner {
     position: relative;
     flex-wrap: wrap;
     row-gap: 6px;
+    padding-right: 28px;
   }
   .due-banner p {
     flex: 1 1 60%;
-  }
-  .due-banner-open {
-    margin-right: 28px;
   }
   .due-banner-close {
     position: absolute;
