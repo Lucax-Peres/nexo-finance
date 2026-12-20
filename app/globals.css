@@ -11630,7 +11630,14 @@ html[data-month-step="prev"]::view-transition-new(page-content) {
 .year-axis small {
   font-size: 11px;
 }
-/* Melhor e pior mês: o nome direto acima das barras. */
+/*
+ * Melhor e pior mês: o nome direto acima das barras. Cada coluna é um
+ * contêiner: numa coluna estreita (o ano cheio, o celular) fica só o nome e o
+ * valor, que já vem embaixo do mês, sai; assim dois vizinhos não se cobrem.
+ */
+.year-chart > li {
+  container-type: inline-size;
+}
 .year-flag {
   position: absolute;
   left: 50%;
@@ -11646,6 +11653,11 @@ html[data-month-step="prev"]::view-transition-new(page-content) {
 .year-flag > span {
   color: rgb(var(--text-2));
   font-variant-numeric: tabular-nums;
+}
+@container (max-width: 119px) {
+  .year-flag > span {
+    display: none;
+  }
 }
 .year-bars i {
   width: min(12px, 40%);
@@ -11724,10 +11736,6 @@ html[data-month-step="prev"]::view-transition-new(page-content) {
   }
   .year-axis small {
     order: -1;
-  }
-  /* Na coluna estreita só o nome; o valor do mês já vem embaixo. */
-  .year-flag > span {
-    display: none;
   }
 }
 
