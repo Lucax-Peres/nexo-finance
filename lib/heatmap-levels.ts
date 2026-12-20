@@ -18,3 +18,13 @@ export const heatLevels: { alpha: number; ink: Role }[] = [
   { alpha: 0.52, ink: "text" },
   { alpha: 1, ink: "bg" },
 ];
+
+/**
+ * The Calendário month grid uses the same five levels, lighter: its cells are
+ * large and carry the day number, amounts and status dots, so the full tone
+ * would shout. Each value is the expense colour's alpha over the card; every
+ * text a cell shows (`text`, `text-2`, `income`) keeps AA on every level.
+ * app/styles/layout.css mirrors them in `.calendar-day[data-level]` and in the
+ * key under the grid; tests/calendar-heat.test.ts checks both.
+ */
+export const calendarHeatAlphas = [0, 0.07, 0.13, 0.2, 0.28];

@@ -1,7 +1,7 @@
 "use client";
 import { useInk } from "@/lib/theme";
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, Hash, TrendingDown, TrendingUp } from "@/components/icons";
+import { ArrowRight, Tags, TrendingDown, TrendingUp } from "@/components/icons";
 import type { Category, Transaction } from "@/lib/domain";
 import { brl, brlCompact } from "@/lib/money";
 import { categoryVsAverage, tagTotals, yearPortrait } from "@/lib/reports";
@@ -306,7 +306,7 @@ export function YearPortrait({
         {mean !== null && (
           <span className="year-axis" aria-hidden="true">
             <span>
-              <b className="num">{brlCompact(mean)}</b>
+              <b>{brlCompact(mean)}</b>
               <small>saída média</small>
             </span>
           </span>
@@ -411,7 +411,6 @@ export function TagReport({
           <h2 id="tags-title">Etiquetas</h2>
           <p>Quanto custou cada viagem, obra ou projeto, somando todos os meses</p>
         </div>
-        <Hash size={18} aria-hidden="true" />
       </div>
       {tags.length ? (
         <ul className="tag-list">
@@ -458,8 +457,11 @@ export function TagReport({
         </ul>
       ) : (
         <div className="tag-empty">
+          <span className="tag-empty-icon" aria-hidden="true">
+            <Tags size={20} />
+          </span>
           <p>
-            Ainda não há etiquetas. Ao lançar ou editar, abra <b>Etiquetas e
+            <strong>Nenhuma etiqueta ainda.</strong> Ao lançar ou editar, abra <b>Etiquetas e
             observação</b> e escreva, por exemplo, <b>viagem-floripa</b>. Os
             lançamentos de vários meses e categorias se somam aqui.
           </p>

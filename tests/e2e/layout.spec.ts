@@ -66,7 +66,7 @@ async function framingProblems(page: Page) {
       const text = node.textContent?.trim();
       const el = node.parentElement;
       if (!text || !el) continue;
-      if (el.closest("[aria-hidden=true], .sr-only, svg, table, .sim-tabs, .calendar-chip")) continue;
+      if (el.closest("[aria-hidden=true], .sr-only, svg, table, .sim-tabs")) continue;
       if (el.closest("details:not([open])") && !el.closest("summary")) continue;
       const cs = getComputedStyle(el);
       if (cs.visibility === "hidden" || cs.display === "none") continue;
@@ -201,4 +201,31 @@ test("Visão geral: a ordem na tela é a ordem do DOM (e do Tab)", async ({ page
     return sameLine ? c.left <= prev.left : c.top < prev.top;
   });
   expect(chartsOutOfOrder, JSON.stringify(charts)).toEqual([]);
+});
+
+test("Calendário: o dia e a agenda acompanham a rolagem; no celular o dia vem logo embaixo do mapa", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await seed(page, seeded);
+  await page.goto("/");
+  await page.locator(".sidebar").getByRole("button", { name: "Calendário", exact: true }).click();
+  // Computer: the day and the month's agenda in the right column, which stays
+  // under the top bar (64px + 16px) while the grid scrolls.
+  const aside = page.locator(".cal-aside");
+  await expect(aside.locator(".calendar-side")).toBeVisible();
+  await expect(aside.locator(".calendar-month-list")).toBeVisible();
+  await page.mouse.move(400, 600);
+  await page.mouse.wheel(0, 2000);
+  await expect.poll(async () => Math.round((await aside.boundingBox())!.y)).toBe(80);
+  await expect(aside.locator(".calendar-side")).toBeInViewport();
+
+  // Phone: the small map, then the day, then the agenda by week.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const bottom = async (selector: string) => {
+    const b = (await page.locator(selector).boundingBox())!;
+    return b.y + b.height;
+  };
+  const top = async (selector: string) => (await page.locator(selector).boundingBox())!.y;
+  expect(await top(".calendar-side")).toBeGreaterThan(await bottom(".cal-heat"));
+  expect(await top(".calendar-weeks")).toBeGreaterThan(await bottom(".calendar-side"));
 });

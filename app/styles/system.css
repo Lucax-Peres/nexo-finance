@@ -82,12 +82,8 @@
   font-size: 12px;
   line-height: 1.4;
 }
-.metric > .purchase-bar,
-.metric > .cal-progress {
+.metric > .purchase-bar {
   margin-top: 6px;
-}
-.metric .cal-progress {
-  background: rgb(var(--border));
 }
 .metric.loading .metric-value {
   color: rgb(var(--text-3));
@@ -176,10 +172,6 @@
 }
 .panel-link:hover {
   background: none;
-}
-/* Nomes citados num texto não são links: ficam em tinta, em negrito. */
-.tag-empty b {
-  color: rgb(var(--text));
 }
 
 /* ===== Avisos do topo ===== */
@@ -340,10 +332,6 @@
   border-radius: 2px;
   background: var(--bucket);
   vertical-align: 2px;
-}
-/* Regras: o ícone em tinta neutra, sem azul. */
-.rule-icon {
-  color: rgb(var(--text-2));
 }
 
 /* ===== Rótulos ===== */
@@ -573,7 +561,6 @@ th,
 .command-trigger kbd,
 .notification-count,
 .count-badge,
-.cal-pill,
 .category-list .category-name .muted,
 .rules-list .category-pill,
 .pb-fields label small {

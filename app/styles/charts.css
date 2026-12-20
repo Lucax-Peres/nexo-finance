@@ -90,7 +90,7 @@
   font-size: var(--text-xs);
 }
 .chart-tick.small {
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
 }
 /* Rótulo no fim da linha: um contorno da cor do cartão o separa da linha. */
 .chart-end-label {
@@ -156,7 +156,7 @@
 .heat-weekdays {
   margin-bottom: 6px;
   color: rgb(var(--text-3));
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   letter-spacing: 0.06em;
   text-align: center;
 }
@@ -235,7 +235,7 @@
   gap: 3px;
   margin-top: 10px;
   color: rgb(var(--text-3));
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
 }
 .heat-scale span:first-child {
   margin-right: 4px;
@@ -290,14 +290,12 @@
   color: rgb(var(--text-3));
   font-size: var(--text-xs);
 }
+/* Números de linha: sem serifa (a serifada só a partir de 20px). */
 .heat-facts dd {
   margin: 0;
   color: rgb(var(--text));
   font-size: var(--text-md);
-}
-.heat-facts dd .num,
-.heat-facts dd.num {
-  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
 }
 .reports-page .heat-empty {
   margin: 0;
