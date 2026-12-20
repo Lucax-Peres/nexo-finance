@@ -14252,6 +14252,9 @@ input[type="number"] {
   user-select: none;
   animation: modal-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
+.recap-frame[data-tone="accent"] {
+  --tone: rgb(var(--accent));
+}
 .recap-frame[data-tone="green"] {
   --tone: rgb(var(--income));
 }
