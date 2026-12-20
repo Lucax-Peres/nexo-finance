@@ -227,12 +227,13 @@ test("retrato do ano: média das saídas só dos meses fechados com lançamentos
     { month: "2026-02", expenses: 300000, empty: false },
     { month: "2026-03", expenses: 500000, empty: false },
     // A closed month with entries but nothing spent still counts.
-    { month: "2026-04", expenses: 100000, empty: false },
+    { month: "2026-04", expenses: 0, empty: false },
     // The month still running is partial: left out.
     { month: "2026-05", expenses: 50000, empty: false },
     { month: "2026-06", expenses: 0, empty: true },
   ];
-  assert.equal(yearSpendingMean(months, "2026-05"), 300000);
+  // (300000 + 500000 + 0) / 3, rounded.
+  assert.equal(yearSpendingMean(months, "2026-05"), 266667);
   // Rounded to whole cents.
   assert.equal(
     yearSpendingMean(
