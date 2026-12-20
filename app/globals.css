@@ -8378,31 +8378,7 @@ th:hover .th-idle,
 .calendar-page .warranty { --k: var(--cal-warranty); }
 .calendar-page .launched { --k: var(--cal-launched); }
 
-/* Resumo do mês */
-.cal-progress {
-  display: block;
-  height: 5px;
-  margin: 6px 0 2px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgb(var(--surface-2));
-}
-.cal-progress i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: rgb(var(--info));
-  transition: width 0.4s ease;
-}
 
-/* Barra com o interruptor de lançamentos e a legenda */
-.cal-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 20px;
-}
 .calendar-toggle {
   position: relative;
   display: inline-flex;
@@ -8471,31 +8447,7 @@ th:hover .th-idle,
   color: rgb(var(--text-2));
   font-size: 11px;
 }
-.calendar-legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.calendar-legend span::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 3px;
-  background: var(--k);
-}
 
-/* Grade do mês; a agenda do mês fica embaixo dela, na mesma coluna. */
-.calendar-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
-  gap: 18px;
-  align-items: start;
-}
-.cal-main {
-  display: grid;
-  gap: 18px;
-  min-width: 0;
-}
 .calendar-panel,
 .calendar-side,
 .calendar-month-list {
@@ -8520,174 +8472,6 @@ th:hover .th-idle,
 .cal-panel-head span {
   color: rgb(var(--text-3));
   font-size: 12px;
-}
-.calendar-weekdays,
-.calendar-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
-}
-.calendar-weekdays span {
-  padding: 0 8px 8px;
-  color: rgb(var(--text-3));
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.calendar-blank {
-  border-radius: var(--radius);
-  background: repeating-linear-gradient(135deg, rgb(var(--bg)) 0 6px, rgb(var(--sunken)) 6px 12px);
-  opacity: 0.6;
-}
-.calendar-day {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  min-height: 118px;
-  padding: 8px 7px 7px;
-  border: 1px solid rgb(var(--border));
-  border-radius: var(--radius);
-  background: rgb(var(--surface));
-  color: rgb(var(--text));
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color 0.15s,
-    background 0.15s,
-    transform 0.15s;
-}
-.calendar-day.weekend {
-  background: rgb(var(--bg));
-}
-.calendar-day:hover {
-  border-color: rgb(var(--info));
-  background: rgb(var(--surface-2));
-}
-.calendar-day:focus-visible {
-  outline: 2px solid rgb(var(--focus));
-  outline-offset: 2px;
-}
-.calendar-day.past .calendar-number {
-  color: rgb(var(--text-3));
-}
-.calendar-number {
-  display: inline-grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 24px;
-  height: 24px;
-  margin-bottom: 2px;
-  border-radius: var(--radius);
-  font-size: 12px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.calendar-day.today {
-  border-color: rgb(var(--accent));
-  background:
-    rgb(var(--surface));
-}
-.calendar-day.today .calendar-number {
-  color: rgb(var(--on-accent-fill));
-  background: rgb(var(--accent-fill));
-}
-.calendar-day.selected {
-  border-color: rgb(var(--accent));
-  box-shadow:
-    inset 0 0 0 1px rgb(var(--accent));
-}
-/* Etiqueta do dia: pílula neutra; o tipo num ponto de 6px. */
-.calendar-chip {
-  --k: var(--cal-payment);
-  position: relative;
-  display: block;
-  overflow: hidden;
-  padding: 3px 7px 3px 14px;
-  border-radius: var(--radius-sm);
-  background: rgb(var(--surface-2));
-  color: rgb(var(--text-2));
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1.35;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.calendar-chip.paid {
-  color: rgb(var(--text-3));
-  text-decoration: line-through;
-}
-.calendar-chip.overdue {
-  --k: var(--cal-late);
-}
-.calendar-chip.inflow.overdue {
-  --k: var(--cal-card);
-}
-/* Already launched: quieter than what is still to happen. */
-.calendar-chip.launched {
-  color: rgb(var(--text));
-}
-.calendar-chip.launched.in {
-  color: rgb(var(--income));
-}
-.calendar-more {
-  padding-left: 2px;
-  color: rgb(var(--text-2));
-  font-size: 10px;
-  font-weight: 600;
-}
-.calendar-launched {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: auto;
-  overflow: hidden;
-  color: rgb(var(--text));
-  font-size: 10.5px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.calendar-launched::before {
-  content: "";
-  flex-shrink: 0;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--cal-launched);
-}
-.calendar-launched.in {
-  color: rgb(var(--income));
-}
-.calendar-launched.in::before {
-  background: var(--cal-inflow);
-}
-.calendar-launched small {
-  padding: 0 5px;
-  border-radius: 999px;
-  background: rgb(var(--surface-2));
-  color: rgb(var(--text-2));
-  font-size: 9.5px;
-  line-height: 15px;
-}
-.calendar-dots {
-  display: none;
-  gap: 3px;
-}
-.calendar-dots i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--k, var(--cal-payment));
-}
-.calendar-dots i.overdue {
-  background: var(--cal-late);
-}
-.calendar-dots i.paid {
-  opacity: 0.35;
 }
 
 /* Linhas de itens (painel do dia, agenda, semanas) */
@@ -8789,25 +8573,10 @@ th:hover .th-idle,
 .cal-status.today::before { background: var(--cal-card); }
 .cal-status.overdue::before { background: var(--cal-late); }
 .cal-status.overdue.in::before { background: var(--cal-card); }
-.cal-status.paid::before,
+/* Pago (ou recebido): nada a fazer, o ponto apagado. */
+.cal-status.paid::before { background: rgb(var(--text-3)); }
 .cal-status.in.upcoming::before { background: var(--cal-inflow); }
 .cal-status.upcoming::before { background: var(--cal-payment); }
-.cal-pill {
-  display: inline-block;
-  margin-right: 6px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: rgb(var(--surface-2));
-  color: rgb(var(--text));
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 16px;
-}
-.cal-pill.today { background: rgb(var(--warning) / 0.15); color: rgb(var(--warning)); }
-.cal-pill.overdue { background: rgb(var(--expense) / 0.15); color: rgb(var(--expense)); }
-.cal-pill.overdue.in { background: rgb(var(--warning) / 0.15); color: rgb(var(--warning)); }
-.cal-pill.paid { background: rgb(var(--income) / 0.13); color: rgb(var(--income)); }
-.cal-pill.upcoming.in { background: rgb(var(--income) / 0.1); color: rgb(var(--income)); }
 .calendar-mine {
   display: inline-block;
   margin-left: 6px;
@@ -8874,21 +8643,23 @@ th:hover .th-idle,
   padding-top: 8px;
   border-top: 1px dashed rgb(var(--border));
 }
+/* Selo de data (contas do topo, agenda do Calendário): número em serifada. */
 .cal-date {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 42px;
-  height: 44px;
+  width: 40px;
+  height: 48px;
   border: 1px solid rgb(var(--border));
-  border-radius: var(--radius);
-  background: rgb(var(--bg));
+  border-radius: var(--radius-sm);
+  background: transparent;
   line-height: 1;
 }
 .cal-date strong {
-  font-size: 16px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  font-family: var(--font-serif);
+  font-size: var(--text-lg);
+  font-weight: 500;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 .calendar-entry .cal-date strong {
   overflow: visible;
@@ -8901,9 +8672,6 @@ th:hover .th-idle,
   font-weight: 500;
   letter-spacing: 0;
   text-transform: capitalize;
-}
-.calendar-entry .cal-date {
-  box-shadow: inset 0 2px 0 var(--k);
 }
 .cal-date.today {
   border-color: rgb(var(--accent));
@@ -9084,8 +8852,8 @@ th:hover .th-idle,
 .cal-agenda-day {
   position: relative;
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
-  gap: 14px;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 12px;
   padding-bottom: 14px;
 }
 .cal-agenda-day::before {
@@ -9093,7 +8861,7 @@ th:hover .th-idle,
   position: absolute;
   top: 48px;
   bottom: 0;
-  left: 27px;
+  left: 21px;
   width: 2px;
   border-radius: 2px;
   background: rgb(var(--surface-2));
@@ -9114,7 +8882,7 @@ th:hover .th-idle,
   cursor: pointer;
 }
 .cal-agenda-date .cal-date {
-  width: 46px;
+  width: 44px;
   height: 48px;
 }
 .cal-agenda-date:hover .cal-date {
@@ -9129,9 +8897,6 @@ th:hover .th-idle,
 }
 
 /* Semanas (celular) */
-.calendar-weeks {
-  display: none;
-}
 .calendar-week h3 {
   display: flex;
   align-items: center;
@@ -9153,78 +8918,11 @@ th:hover .th-idle,
   padding-top: 16px;
   border-top: 1px solid rgb(var(--border));
 }
-.calendar-week-days {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
-}
-.calendar-week-days button {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  padding: 7px 0 6px;
-  border: 1px solid rgb(var(--border));
-  border-radius: var(--radius);
-  background: rgb(var(--surface));
-  color: rgb(var(--text));
-}
-.calendar-week-days button.past strong {
-  color: rgb(var(--text-3));
-}
-.calendar-week-days button small {
-  color: rgb(var(--text-3));
-  font-size: 10px;
-}
-.calendar-week-days button strong {
-  font-size: 14px;
-  font-weight: 600;
-}
-.calendar-week-days button.today {
-  border-color: rgb(var(--accent));
-  background: rgb(var(--accent-soft));
-}
-.calendar-week-days button.today strong {
-  color: rgb(var(--accent));
-}
-.calendar-week-days button.selected {
-  border-color: rgb(var(--accent));
-  background: rgb(var(--accent-soft));
-  color: rgb(var(--text));
-  box-shadow: none;
-}
-.calendar-week-days .calendar-dots {
-  display: flex;
-  min-height: 6px;
-}
 .calendar-week .calendar-list {
   margin-top: 10px;
 }
 
-/* One column: the day's panel comes right after the month grid. */
-@media (max-width: 1020px) {
-  .calendar-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .cal-main {
-    display: contents;
-  }
-  .calendar-panel { order: 1; }
-  .calendar-side { order: 2; }
-  .calendar-month-list { order: 3; }
-}
 @media (max-width: 760px) {
-  .cal-toolbar {
-    gap: 10px;
-  }
-  .calendar-weeks {
-    display: grid;
-    gap: 16px;
-    padding: 16px;
-  }
-  .calendar-panel,
-  .calendar-month-list {
-    display: none;
-  }
   .calendar-side {
     padding: 16px;
     /* Topo do celular (56px) e 16px de folga. */
@@ -10409,18 +10107,6 @@ textarea::placeholder {
     width: 100%;
   }
 }
-/* Na grade: o que ainda não foi pago tem borda tracejada. */
-.calendar-chip.launched.planned {
-  box-shadow: none;
-  border: 1px dashed rgb(var(--warning) / 0.55);
-  background: rgb(var(--warning) / 0.06);
-  color: rgb(var(--text));
-}
-.calendar-chip.launched.planned.in {
-  border-color: rgb(var(--income) / 0.55);
-  background: rgb(var(--income) / 0.06);
-  color: rgb(var(--text));
-}
 .calendar-planned-row {
   display: flex;
   flex-wrap: wrap;
@@ -11424,89 +11110,6 @@ textarea::placeholder {
   color: rgb(var(--accent-strong));
 }
 
-/* Calendário: mapa de gastos */
-.calendar-day.heat {
-  background:
-    linear-gradient(
-      180deg,
-      rgb(var(--expense) / calc(0.05 + var(--heat) * 0.24)),
-      rgb(var(--expense) / calc(var(--heat) * 0.08))
-    ), rgb(var(--surface));
-  border-color: rgb(var(--expense) / calc(0.08 + var(--heat) * 0.3));
-}
-.heat-scale {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  margin-left: 4px;
-}
-.heat-scale small {
-  color: rgb(var(--text-3));
-  font-size: 10px;
-}
-.heat-scale i,
-.cal-heat-day {
-  background: rgb(var(--expense) / calc(0.06 + var(--heat) * 0.6));
-}
-.heat-scale i {
-  width: 11px;
-  height: 11px;
-  border-radius: 3px;
-}
-.cal-heat {
-  display: none;
-}
-@media (max-width: 760px) {
-  .cal-heat {
-    display: block;
-    padding: 16px;
-  }
-  .cal-heat header {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 4px 12px;
-    margin-bottom: 12px;
-  }
-  .cal-heat h2 {
-    margin: 0;
-    font-size: 14px;
-  }
-  .cal-heat header span {
-    color: rgb(var(--text-2));
-    font-size: 12px;
-  }
-  .cal-heat-grid {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 5px;
-  }
-  .cal-heat-weekday {
-    color: rgb(var(--text-3));
-    font-size: 10.5px;
-    font-weight: 600;
-    text-align: center;
-  }
-  .cal-heat-day {
-    aspect-ratio: 1;
-    min-height: 34px;
-    border: 0;
-    border-radius: var(--radius);
-    color: rgb(var(--text));
-    font: inherit;
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-  }
-  .cal-heat-day.future {
-    background: transparent;
-    box-shadow: inset 0 0 0 1px rgb(var(--text) / 0.06);
-    color: rgb(var(--text-3));
-  }
-  .cal-heat-day.today {
-    box-shadow: inset 0 0 0 2px rgb(var(--accent));
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .compare-bars .now,
   .year-bars i {
@@ -11625,12 +11228,6 @@ textarea::placeholder {
 }
 
 /* Arrastar para outro dia */
-.calendar-chip.draggable {
-  cursor: grab;
-}
-.calendar-chip.draggable:active {
-  cursor: grabbing;
-}
 .calendar-page.dragging .calendar-day {
   border-style: dashed;
 }
@@ -11647,7 +11244,7 @@ textarea::placeholder {
   box-shadow: inset 0 0 0 1px rgb(var(--accent) / 0.5);
 }
 .cal-drag-hint {
-  margin: 10px 2px 0;
+  margin: 0;
   color: rgb(var(--text-3));
   font-size: 11px;
 }
@@ -11658,9 +11255,6 @@ textarea::placeholder {
 }
 
 /* "Exibir": lançamentos, mapa e legenda num só lugar */
-.cal-toolbar {
-  justify-content: flex-end;
-}
 .cal-display {
   position: relative;
 }
@@ -11933,41 +11527,6 @@ textarea::placeholder {
   justify-content: flex-end;
 }
 
-/* Calendário: agenda na coluna da direita; no celular, um mês só */
-.cal-aside {
-  display: grid;
-  gap: 18px;
-  align-content: start;
-  min-width: 0;
-}
-@media (max-width: 1020px) {
-  .cal-aside {
-    display: contents;
-  }
-}
-.calendar-blank {
-  background: none !important;
-  border-color: transparent !important;
-}
-.cal-heat-day {
-  position: relative;
-}
-.cal-heat-day.selected {
-  box-shadow: inset 0 0 0 2px rgb(var(--text));
-}
-.cal-heat-day.today.selected {
-  box-shadow: inset 0 0 0 2px rgb(var(--accent));
-}
-.cal-heat-dot {
-  position: absolute;
-  left: 50%;
-  bottom: 4px;
-  width: 4px;
-  height: 4px;
-  margin-left: -2px;
-  border-radius: 50%;
-  background: rgb(var(--accent));
-}
 .calendar-week h3 {
   margin-bottom: 4px;
 }
@@ -12473,70 +12032,6 @@ svg.lucide {
 th {
   color: rgb(var(--text-2));
 }
-/* Calendário: cabeçalho dos dias alinhado com os números. */
-.calendar-weekdays span {
-  padding: 0 14px 8px;
-}
-/* Painel do dia acompanha a rolagem no computador. */
-@media (min-width: 1021px) {
-  .cal-aside {
-    position: sticky;
-    /* Topo de 64px e 16px de folga. */
-    top: 80px;
-  }
-}
-/* Tablet: Calendário no formato do celular (mês pequeno + semanas). */
-@media (min-width: 761px) and (max-width: 1020px) {
-  .calendar-weeks {
-    display: grid;
-    gap: 16px;
-    padding: 16px;
-  }
-  .calendar-panel,
-  .calendar-month-list {
-    display: none;
-  }
-  .cal-heat {
-    display: block;
-    padding: 16px;
-  }
-  .cal-heat header {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 4px 12px;
-    margin-bottom: 12px;
-  }
-  .cal-heat h2 {
-    margin: 0;
-    font-size: 14px;
-  }
-  .cal-heat-grid {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .cal-heat-weekday {
-    color: rgb(var(--text-2));
-    font-size: 11px;
-    font-weight: 600;
-    text-align: center;
-  }
-  .cal-heat-day {
-    aspect-ratio: 1.6;
-    border: 0;
-    border-radius: var(--radius);
-    color: rgb(var(--text));
-    font: inherit;
-    font-size: 13px;
-  }
-  .cal-heat-day.future {
-    background: transparent;
-    box-shadow: inset 0 0 0 1px rgb(var(--border));
-    color: rgb(var(--text-2));
-  }
-}
 .cal-weeks-tools {
   align-items: center;
   justify-content: space-between;
@@ -12658,26 +12153,6 @@ input[type="number"] {
   outline: 2px solid rgb(var(--focus));
   outline-offset: 2px;
 }
-.calendar-chip::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 5px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--k);
-  transform: translateY(-50%);
-}
-.calendar-chip.paid::before {
-  background: rgb(var(--border-strong));
-}
-.calendar-chip.launched::before {
-  background: rgb(var(--text-3));
-}
-.calendar-chip.launched.in::before {
-  background: var(--cal-inflow);
-}
 /* Orçamento: a cor da parte num quadradinho ao lado do título (system.css),
    igual à barra dividida. Sem faixa no cartão. */
 .pb-bucket {
@@ -12708,21 +12183,6 @@ input[type="number"] {
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-}
-/* Selo de data dos cartões: a cor do item numa barrinha reta no topo. */
-.calendar-entry .cal-date {
-  position: relative;
-  box-shadow: none;
-}
-.calendar-entry .cal-date::after {
-  content: "";
-  position: absolute;
-  left: 11px;
-  right: 11px;
-  top: -1px;
-  height: 2px;
-  border-radius: 0 0 2px 2px;
-  background: var(--k);
 }
 @media (max-width: 760px) {
   .year-panel .panel-heading {

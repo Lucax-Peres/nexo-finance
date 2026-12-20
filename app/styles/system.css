@@ -82,12 +82,8 @@
   font-size: 12px;
   line-height: 1.4;
 }
-.metric > .purchase-bar,
-.metric > .cal-progress {
+.metric > .purchase-bar {
   margin-top: 6px;
-}
-.metric .cal-progress {
-  background: rgb(var(--border));
 }
 .metric.loading .metric-value {
   color: rgb(var(--text-3));
@@ -573,7 +569,6 @@ th,
 .command-trigger kbd,
 .notification-count,
 .count-badge,
-.cal-pill,
 .category-list .category-name .muted,
 .rules-list .category-pill,
 .pb-fields label small {
