@@ -2962,6 +2962,12 @@ input[type="checkbox"] {
 .pb-categories {
   padding: 22px 24px;
 }
+/* Cada parte é uma coluna: a dica, os números e a frase do fim alinham com a
+   borda do conteúdo, e a frase do fim fica na mesma altura nos três cartões. */
+.pb-bucket {
+  display: flex;
+  flex-direction: column;
+}
 .pb-setup-head,
 .pb-bucket-head {
   display: flex;
@@ -3041,9 +3047,10 @@ input[type="checkbox"] {
   gap: 20px;
 }
 .pb-hint {
-  min-height: 34px;
   margin: 8px 0 16px;
-  font-size: 11px;
+  color: rgb(var(--text-2));
+  font-size: 12px;
+  line-height: 1.45;
 }
 .pb-numbers {
   display: flex;
@@ -3062,14 +3069,16 @@ input[type="checkbox"] {
 .pb-bucket.wants .progress-track i {
   background: rgb(var(--chart-5));
 }
+/* Metas em âmbar, para não confundir com o turquesa das necessidades. */
 .pb-bucket.savings .progress-track i {
-  background: rgb(var(--income));
+  background: rgb(var(--warning));
 }
 .pb-bucket.needs .progress-track i {
   background: rgb(var(--accent));
 }
 .pb-status {
-  margin: 12px 0 0;
+  margin: auto 0 0;
+  padding-top: 12px;
   color: rgb(var(--text-2));
   font-size: 12px;
 }
@@ -3126,9 +3135,6 @@ input[type="checkbox"] {
   }
   .pb-fields {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .pb-hint {
-    min-height: 0;
   }
 }
 
@@ -3377,7 +3383,7 @@ tbody tr.row-selected {
   color: rgb(var(--on-accent-fill));
 }
 .pb-split .savings {
-  background: rgb(var(--income));
+  background: rgb(var(--warning));
 }
 
 /* Barra de navegação inferior (só no celular). */
@@ -12164,12 +12170,6 @@ input[type="number"] {
 .pb-bucket.savings {
   --bucket: rgb(var(--warning));
 }
-/* Orçamento: metas em âmbar, para não confundir com o turquesa das necessidades. */
-.pb-bucket.savings .progress-track i,
-.pb-split .savings {
-  background: rgb(var(--warning));
-}
-
 .command-trigger {
   min-height: 40px;
 }

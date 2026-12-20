@@ -212,7 +212,7 @@ export default function PersonalBudgetView({
                 <h2>{bucketLabels[id]}</h2>
                 <span className="subtle-chip">{draft.split[id]}%</span>
               </div>
-              <p className="muted pb-hint">{hints[id]}</p>
+              <p className="pb-hint">{hints[id]}</p>
               {draft.income ? (
                 <>
                   <div className="pb-numbers">
