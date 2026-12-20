@@ -1203,7 +1203,7 @@ export default function CalendarTools({
                     )}
                     {dayRows.length > 0 && (
                       <span
-                        className={`calendar-launched ${net > 0 ? "in" : "out"}`}
+                        className={`calendar-launched num ${net > 0 ? "in" : "out"}`}
                       >
                         {signedNet(net)}
                         {dayRows.length > 1 && <small>{dayRows.length}</small>}

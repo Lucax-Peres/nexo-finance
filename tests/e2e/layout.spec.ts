@@ -94,11 +94,7 @@ for (const [label, data] of [["vazio", empty], ["com dados", seeded]] as const)
   ] as const)
     test(`enquadramento: nada encosta na borda (${device}, ${label})`, async ({ page }) => {
       await page.setViewportSize(viewport);
-      await page.addInitScript((d) => {
-        if (sessionStorage.getItem("seeded")) return;
-        sessionStorage.setItem("seeded", "1");
-        localStorage.setItem("nexo-local-v1", JSON.stringify(d));
-      }, data);
+      await seed(page, data);
       await page.goto("/");
       const problems: string[] = [];
       for (const name of pages) {
@@ -113,3 +109,76 @@ for (const [label, data] of [["vazio", empty], ["com dados", seeded]] as const)
       }
       expect(problems).toEqual([]);
     });
+
+/** Opens a page from the menu on the phone (the menu slides in first). */
+async function openOnPhone(page: Page, name: string) {
+  await page.getByRole("button", { name: "Abrir menu" }).click();
+  const sidebar = page.locator(".sidebar");
+  await (name === "Configurações"
+    ? sidebar.getByRole("button", { name: "Configurações" })
+    : sidebar.getByRole("button", { name, exact: true })
+  ).click();
+  await page.waitForTimeout(350);
+}
+
+async function seed(page: Page, data: object) {
+  await page.addInitScript((d) => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem("nexo-local-v1", JSON.stringify(d));
+  }, data);
+}
+
+test("390px: nenhuma página rola na horizontal", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seed(page, seeded);
+  await page.goto("/");
+  const wide: string[] = [];
+  for (const name of pages) {
+    await openOnPhone(page, name);
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    if (width > 390) wide.push(`${name}: ${width}px`);
+  }
+  expect(wide).toEqual([]);
+});
+
+test.describe("toque", () => {
+  test.use({ hasTouch: true });
+  test("390px: deslizar troca o mês na Visão geral", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seed(page, seeded);
+    await page.goto("/");
+    const period = page.getByLabel("Período").first();
+    await expect(period).toHaveValue(month);
+    // A real finger: down on the month's result, a quick drag to the right, up.
+    const box = (await page.locator(".hero-amount").boundingBox())!;
+    const y = box.y + box.height / 2;
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", x?: number) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: x === undefined ? [] : [{ x, y }],
+      });
+    await touch("touchStart", 40);
+    for (const x of [120, 200, 300]) await touch("touchMove", x);
+    await touch("touchEnd");
+    await expect(period).toHaveValue(back(1, "01").slice(0, 7));
+  });
+});
+
+test("Visão geral: a ordem na tela é a ordem do DOM (e do Tab)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seed(page, seeded);
+  await page.goto("/");
+  await expect(page.locator(".overview-grid > .hero")).toBeVisible();
+  // Each top-level section starts no higher than the one before it in the DOM.
+  const sections = await page.locator(".overview-grid > *").evaluateAll((els) =>
+    els.map((el) => ({
+      name: String(el.className).split(" ").slice(0, 2).join("."),
+      top: Math.round(el.getBoundingClientRect().top),
+    })),
+  );
+  expect(sections.length).toBeGreaterThan(3);
+  const outOfOrder = sections.filter((s, i) => i > 0 && s.top < sections[i - 1].top);
+  expect(outOfOrder, JSON.stringify(sections)).toEqual([]);
+});

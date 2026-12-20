@@ -5,6 +5,7 @@ import "./globals.css";
 import "./styles/base.css";
 import "./styles/charts.css";
 import "./styles/motion.css";
+import "./styles/layout.css";
 import { themeBootScript, themeChrome } from "@/lib/theme-boot";
 import { ThemeSync } from "@/components/theme-toggle";
 // Self-hosted at build time: the browser never contacts Google for the fonts.
