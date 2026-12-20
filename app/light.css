@@ -1,0 +1,113 @@
+/*
+ * Hand-tuned touches for the light theme only. Colours here are written as
+ * they are (this file does not go through scripts/theme.ts).
+ */
+:root[data-theme="light"] {
+  --brand-roof: #0f8a7f;
+  --brand-o: #1b2027;
+}
+:root[data-theme="light"] body {
+  background: #f4f6f9;
+}
+/* Cards lift off the page with a hairline border and a soft shadow. */
+:root[data-theme="light"] .panel,
+:root[data-theme="light"] .stat-card,
+:root[data-theme="light"] .cal-stat {
+  border-color: #e3e8ef;
+  box-shadow:
+    0 1px 2px rgb(15 23 42 / 0.04),
+    0 2px 6px -2px rgb(15 23 42 / 0.06);
+}
+:root[data-theme="light"] .stat-card.stat-accent {
+  background:
+    radial-gradient(circle at 100% 0, rgb(15 138 127 / 0.1), transparent 55%),
+    #ffffff;
+}
+:root[data-theme="light"] .sidebar {
+  background: #ffffff;
+  border-right-color: #e3e8ef;
+}
+:root[data-theme="light"] .topbar {
+  background: rgb(255 255 255 / 0.82);
+  border-bottom-color: #e3e8ef;
+}
+/* Buttons: no glow on white, a clean neutral shadow instead. */
+:root[data-theme="light"] .btn-primary {
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.12);
+}
+:root[data-theme="light"] .btn-primary:disabled,
+:root[data-theme="light"] .btn:disabled {
+  background: #e9edf2;
+  border-color: #e3e8ef;
+  color: #8a96a6;
+  box-shadow: none;
+  filter: none;
+}
+/* Selected states: a clear teal tint with teal text. */
+:root[data-theme="light"] .segmented .selected,
+:root[data-theme="light"] [aria-pressed="true"].saved-filter,
+:root[data-theme="light"] .advanced-tabs [aria-pressed="true"] {
+  background: #e3f4f2;
+  border-color: #9fd6cf;
+  color: #0b6d64;
+}
+:root[data-theme="light"] .nav-item.active {
+  background: #e6f5f3;
+  color: #0b6d64;
+}
+:root[data-theme="light"] .nav-heading {
+  color: #64748b;
+}
+/* Small green amounts need a deeper green to read on white. */
+:root[data-theme="light"] .assumption-amount.pos,
+:root[data-theme="light"] .timeline-end.pos b {
+  color: #0b7a61;
+}
+/* Switches: a white knob on the teal track. */
+:root[data-theme="light"] input:checked + .cal-switch::after {
+  background: #ffffff;
+}
+/* Visão geral: small green and amber text gets a deeper shade to read on white. */
+:root[data-theme="light"] .forecast-lines .pos,
+:root[data-theme="light"] .forecast-total.pos dd,
+:root[data-theme="light"] .kpi.balance:not(.negative) .kpi-value,
+:root[data-theme="light"] .summary-line .result:not(.neg) {
+  color: #0b7a61;
+}
+:root[data-theme="light"] .hero-bill.today .hero-bill-text small,
+:root[data-theme="light"] .forecast-total.warn dd {
+  color: #85560c;
+}
+/* Acerto do casal: "a menos que no mês anterior" in the same deeper green. */
+:root[data-theme="light"] .couple-foot .better {
+  color: #0b7a61;
+}
+/* Small coloured text added with the settlement and the retrospective:
+   deeper inks so it reads at 4.5:1 on white. */
+:root[data-theme="light"] .couple-settled-row th,
+:root[data-theme="light"] .couple-settled-row td,
+:root[data-theme="light"] .recap-card-text small {
+  color: #0b6d64;
+}
+:root[data-theme="light"] .recap-frame {
+  --tone-ink: #0b6d64;
+}
+:root[data-theme="light"] .recap-frame[data-tone="green"] {
+  --tone-ink: #0b7a61;
+}
+:root[data-theme="light"] .recap-frame[data-tone="amber"] {
+  --tone-ink: #8a5300;
+}
+:root[data-theme="light"] .recap-frame[data-tone="purple"] {
+  --tone-ink: #5b4fa8;
+}
+:root[data-theme="light"] .recap-frame[data-tone="blue"] {
+  --tone-ink: #4455c0;
+}
+:root[data-theme="light"] .recap-frame[data-tone="rose"] {
+  --tone-ink: #a23a55;
+}
+:root[data-theme="light"] .recap-move.down b,
+:root[data-theme="light"] .recap-result.pos strong {
+  color: #0b7a61;
+}

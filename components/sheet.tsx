@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { X } from "@/components/icons";
+import { X } from "lucide-react";
 import { Button, cn } from "./ui/button";
 
 /**

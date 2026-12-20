@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { Camera, Paperclip, QrCode, X } from "@/components/icons";
+import { Camera, Paperclip, QrCode, X } from "lucide-react";
 import type { FrequentEntry } from "@/lib/quick-entry";
 import { compressImage, readQrCode } from "@/lib/image-tools";
 import { apiRequest } from "@/lib/api-client";

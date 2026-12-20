@@ -1,17 +1,16 @@
 "use client";
-import { useInk } from "@/lib/theme";
+import { useChartInk } from "@/lib/theme";
 import { useState } from "react";
 import { brl } from "@/lib/money";
 
 type Slice = { id: string; name: string; color: string; value: number };
 
-// A thin ring (editorial: little ink); the hovered slice thickens a little.
 const SIZE = 196,
-  STROKE = 11,
+  STROKE = 16,
   RADIUS = (SIZE - STROKE) / 2,
   CIRCUMFERENCE = 2 * Math.PI * RADIUS,
   // Gap between slices, in the same unit as the circumference.
-  GAP = 4;
+  GAP = 3;
 
 /**
  * Spending by category as a single ring: one arc per category, a small gap
@@ -30,8 +29,8 @@ export default function SpendingRing({
   caption: string;
   onPick?: (id: string) => void;
 }) {
-  // Category colours come from the palette series (lib/chart-colors.ts).
-  const ink = useInk();
+  // Charts keep spending away from the green-teal of income.
+  const ink = useChartInk();
   const [active, setActive] = useState<string | null>(null);
   const sum = slices.reduce((s, c) => s + c.value, 0);
   const visible = slices.filter((c) => c.value / Math.max(sum, 1) > 0.004);
@@ -73,8 +72,8 @@ export default function SpendingRing({
               cx={SIZE / 2}
               cy={SIZE / 2}
               r={RADIUS}
-              stroke={ink(a)}
-              strokeWidth={active === a.id ? STROKE + 5 : STROKE}
+              stroke={ink(a.color)}
+              strokeWidth={active === a.id ? STROKE + 4 : STROKE}
               strokeDasharray={`${a.dash} ${CIRCUMFERENCE}`}
               strokeDashoffset={-a.offset}
               onMouseEnter={() => setActive(a.id)}
@@ -87,7 +86,7 @@ export default function SpendingRing({
         </svg>
         <div className="spend-ring-center" aria-hidden="true">
           <small>{focus ? focus.name : "Saiu no mês"}</small>
-          <strong className="num">{brl(focus ? focus.value : total)}</strong>
+          <strong>{brl(focus ? focus.value : total)}</strong>
           <span>{focus ? `${focus.share}% do total` : caption}</span>
         </div>
       </div>
@@ -108,7 +107,7 @@ export default function SpendingRing({
                 onBlur={() => setActive(null)}
                 aria-label={`${a.name}: ${brl(a.value)}, ${a.share}%. Ver lançamentos`}
               >
-                <i style={{ background: ink(a) }} />
+                <i style={{ background: ink(a.color) }} />
                 <span>{a.name}</span>
                 <strong>{brl(a.value)}</strong>
                 <small>{a.share}%</small>

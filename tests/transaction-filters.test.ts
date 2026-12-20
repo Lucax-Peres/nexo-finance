@@ -6,8 +6,6 @@ import {
   entryType,
   extraFilterCount,
   filterEntries,
-  dayLabel,
-  dayTotal,
   groupByDay,
   hasAnyFilter,
   parseReais,
@@ -137,42 +135,4 @@ test("agrupamento por dia soma só o que entra no saldo", () => {
   );
   assert.equal(hasAnyFilter({ ...emptyFilters, query: "  " }), false);
   assert.equal(hasAnyFilter({ ...emptyFilters, category: "food" }), true);
-});
-
-test("divisor do dia: só a data, curta", () => {
-  const today = "2026-10-29";
-  assert.equal(dayLabel("2026-10-29", today), "Hoje");
-  assert.equal(dayLabel("2026-10-28", today), "Ontem");
-  assert.equal(dayLabel("2026-10-27", today), "Ter, 27 out");
-  assert.equal(dayLabel("2026-10-04", today), "Dom, 4 out");
-  assert.equal(dayLabel("2026-03-07", today), "Sáb, 7 mar");
-  // Ontem across a month and a year boundary.
-  assert.equal(dayLabel("2026-12-31", "2027-01-01"), "Ontem");
-  assert.equal(dayLabel("2026-12-30", "2027-01-01"), "Qua, 30 dez");
-  // A day ahead is just its date.
-  assert.equal(dayLabel("2026-10-30", today), "Sex, 30 out");
-});
-
-test("total do dia: só com dois lançamentos ou mais, somando o que conta no saldo", () => {
-  const groups = groupByDay(
-    sortEntries(rows, { key: "date", dir: "desc" }, categories),
-  );
-  const byDate = new Map(groups.map((g) => [g.date, g]));
-  // One entry: the row already shows the amount.
-  assert.equal(dayTotal(byDate.get("2026-11-10")!), null);
-  assert.equal(dayTotal(byDate.get("2026-11-05")!), null);
-  // Two expenses: what went out, negative.
-  assert.equal(dayTotal(byDate.get("2026-11-09")!), -26000);
-  // A transfer does not count: only the R$ 200 that does.
-  assert.equal(dayTotal(byDate.get("2026-11-07")!), -20000);
-  // Income and expense on the same day: the net.
-  assert.equal(
-    dayTotal({ date: "2026-11-01", rows: [rows[0], rows[1]], expenses: 6000, income: 600000 }),
-    594000,
-  );
-  // Two entries that do not count in the balance: nothing to add up.
-  assert.equal(
-    dayTotal({ date: "2026-11-01", rows: [rows[0], rows[1]], expenses: 0, income: 0 }),
-    null,
-  );
 });

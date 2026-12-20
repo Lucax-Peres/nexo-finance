@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Fingerprint, LockKeyhole, RefreshCw, X } from "@/components/icons";
+import { Fingerprint, LockKeyhole, RefreshCw, X } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import {
   devicePrefs,

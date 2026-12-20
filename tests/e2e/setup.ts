@@ -1,12 +1,10 @@
-import { origin } from "./origin";
-
 export default async function setup() {
   if (process.env.DATABASE_URL)
     throw Error(
       "Os testes exigem SQLite isolado. Não carregue credenciais do banco online.",
     );
   process.env.DATABASE_PATH = "./work/e2e.sqlite";
-  process.env.BETTER_AUTH_URL = origin;
+  process.env.BETTER_AUTH_URL = "http://127.0.0.1:3001";
   process.env.BETTER_AUTH_SECRET =
     "test-only-secret-never-use-outside-isolated-tests-123456789";
   const { db } = await import("../../lib/db");
