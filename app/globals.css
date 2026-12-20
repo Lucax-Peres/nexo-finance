@@ -1522,15 +1522,18 @@ tbody tr:hover {
   margin-left: auto;
   font-size: 10px;
 }
+/* Regras: ícone, condição, seta e a categoria numa coluna de largura fixa,
+   para as categorias começarem na mesma linha em todas as regras. */
 .rules-list {
-  padding: 15px 22px;
+  padding: 8px 22px 14px;
 }
 .rules-list > div {
-  display: flex;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 16px minmax(0, 148px);
   align-items: center;
   gap: 12px;
   border-bottom: 1px solid rgb(var(--border));
-  padding: 18px 0;
+  padding: 16px 0;
 }
 .rules-list > div:last-child {
   border: 0;
@@ -1540,23 +1543,30 @@ tbody tr:hover {
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: var(--radius-sm);
   background: rgb(var(--surface-2));
-  color: rgb(var(--info));
+  /* Tinta neutra, sem azul. */
+  color: rgb(var(--text-2));
 }
 .rules-list small {
   display: block;
-  font-size: 9px;
-  color: rgb(var(--text-3));
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 .rules-list strong {
   display: block;
-  font-size: 12px;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .rules-list > div > svg {
-  margin-left: auto;
   color: rgb(var(--text-3));
+}
+.rules-list .category-pill {
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .inline-note {
   display: flex;
@@ -2001,9 +2011,6 @@ tbody tr:hover {
   }
   .full-insight h2 {
     font-size: 20px;
-  }
-  .rules-list {
-    padding: 13px;
   }
   .rules-list > div {
     gap: 8px;
@@ -2514,15 +2521,10 @@ tbody tr:hover {
     margin-top: 4px;
   }
   .rules-list {
-    padding-left: 17px;
-    padding-right: 17px;
+    padding-inline: 16px;
   }
-  .rules-list small {
-    font-size: 8px;
-  }
-  .rules-list .category-pill {
-    font-size: 8px;
-    padding: 5px;
+  .rules-list > div {
+    grid-template-columns: 32px minmax(0, 1fr) 16px minmax(0, 104px);
   }
   .insights-intro {
     gap: 15px;

@@ -337,10 +337,6 @@
   background: var(--bucket);
   vertical-align: 2px;
 }
-/* Regras: o ícone em tinta neutra, sem azul. */
-.rule-icon {
-  color: rgb(var(--text-2));
-}
 
 /* ===== Rótulos ===== */
 
