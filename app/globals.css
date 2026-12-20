@@ -6585,6 +6585,18 @@ th:hover .th-idle,
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* Estado e tipo ("A vencer · Pagamento agendado"): quando os dois não cabem,
+   o tipo desce para uma segunda linha que fica escondida, e o estado aparece
+   inteiro. O leitor de tela continua lendo os dois. */
+.calendar-jump-text small.cal-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  height: 1lh;
+}
+.cal-kind {
+  white-space: pre;
+}
 .calendar-entry:has(> .calendar-jump) {
   grid-template-columns: minmax(0, 1fr) auto;
 }

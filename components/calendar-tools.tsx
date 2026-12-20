@@ -786,8 +786,10 @@ export default function CalendarTools({
               {e.name}
               {e.personal && <em className="calendar-mine">Só meu</em>}
             </strong>
+            {/* The type drops out when the line is too short (globals.css). */}
             <small className={statusClass(e)}>
-              {statusText(e)} · {kindLabel[e.kind]}
+              {statusText(e)}
+              <span className="cal-kind"> · {kindLabel[e.kind]}</span>
             </small>
           </span>
         </button>
