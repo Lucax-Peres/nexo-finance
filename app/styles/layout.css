@@ -325,7 +325,8 @@
   margin-top: 8px;
 }
 
-/* O mês em números: células separadas por linhas finas, sem cartões. */
+/* O mês em números: células separadas por linhas finas, sem cartões. A ordem
+   do DOM (entrou, saiu, saldo, a pagar, a receber) é a da tela e a do Tab. */
 .hero-kpis {
   grid-column: 7 / -1;
   grid-row: 1;
@@ -343,16 +344,13 @@
   min-width: 0;
   padding: 24px 32px;
   grid-column: span 2;
-  order: 3;
 }
 .kpi.in,
 .kpi.out {
   grid-column: span 3;
-  order: 1;
   padding-top: 32px;
 }
 .kpi.out {
-  order: 2;
   border-left: 1px solid rgb(var(--border));
 }
 .kpi.balance,
@@ -361,15 +359,8 @@
   border-top: 1px solid rgb(var(--border));
   padding-bottom: 32px;
 }
-.kpi.balance {
-  order: 3;
-}
-.kpi.due {
-  order: 4;
-  border-left: 1px solid rgb(var(--border));
-}
+.kpi.due,
 .kpi.receivable {
-  order: 5;
   border-left: 1px solid rgb(var(--border));
 }
 .kpi-label {
@@ -606,8 +597,8 @@
   /*
    * No celular a resposta, o dia a dia e a próxima conta cabem acima da barra
    * de baixo (tests/e2e/overview.spec.ts): o mês em números vai para o fim,
-   * numa faixa que desliza de lado, receita e despesa primeiro. Cada número
-   * vira um cartão pequeno: o que passa da borda fica dentro do seu cartão.
+   * numa grade de duas colunas, sem nada escondido de lado: entrou e saiu,
+   * o saldo na linha inteira, a pagar e a receber.
    */
   .hero .hero-allowance {
     order: 2;
@@ -617,27 +608,22 @@
   }
   .hero-kpis {
     order: 4;
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(144px, 42%);
-    gap: 8px;
-    align-content: stretch;
-    padding: 16px 24px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: 24px;
-    scrollbar-width: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .hero-kpis::-webkit-scrollbar {
-    display: none;
-  }
-  .hero-kpis .kpi {
+  .hero-kpis .kpi,
+  .kpi.in,
+  .kpi.out,
+  .kpi.balance,
+  .kpi.due,
+  .kpi.receivable {
     grid-column: auto;
-    padding: 16px;
-    border: 1px solid rgb(var(--border));
-    border-radius: var(--radius);
-    scroll-snap-align: start;
+    padding: 16px 24px;
+  }
+  .hero-kpis .kpi.balance {
+    grid-column: 1 / -1;
+  }
+  .kpi.due {
+    border-left: 0;
   }
   .hero-kpis .kpi .kpi-value {
     font-size: var(--text-lg);

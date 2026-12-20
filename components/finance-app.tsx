@@ -981,15 +981,10 @@ export default function FinanceApp({
   const count = (n: number, one: string, many: string) =>
     `${n} ${n === 1 ? one : many}`;
   // The month in numbers, under the hero; none while nothing was recorded.
+  // Array order is the visual and reading order (CSS never reorders them).
   const kpis: Kpi[] =
     state.transactions.length || dues.toPayCount || dues.toReceiveCount
       ? [
-          {
-            id: "balance",
-            label: "Saldo",
-            value: totals.balance,
-            hint: "Entrou menos saiu",
-          },
           {
             id: "in",
             label: "Entrou",
@@ -1009,6 +1004,12 @@ export default function FinanceApp({
               "saída",
               "saídas",
             ),
+          },
+          {
+            id: "balance",
+            label: "Saldo",
+            value: totals.balance,
+            hint: "Entrou menos saiu",
           },
           {
             id: "due",

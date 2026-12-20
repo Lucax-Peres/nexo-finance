@@ -60,10 +60,26 @@ test("visão geral no celular: a resposta na primeira tela e Pagar com desfazer"
     hero.getByRole("button", { name: "Pagar Aluguel" }),
   ])
     expect((await part.boundingBox())!.y + (await part.boundingBox())!.height).toBeLessThan(fold);
-  // The month in numbers slides sideways, without moving the page.
+  // The month in numbers is a two-column grid: nothing hidden sideways, no
+  // value cut short, and the order on screen is the DOM (and Tab) order.
   const strip = hero.locator(".hero-kpis");
   await expect(strip.locator(".kpi")).toHaveCount(5);
-  expect(await strip.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  const kpis = await strip.evaluate((el) => ({
+    overflow: el.scrollWidth > el.clientWidth,
+    cells: [...el.querySelectorAll<HTMLElement>(".kpi")].map((k) => {
+      const r = k.getBoundingClientRect();
+      const v = k.querySelector<HTMLElement>(".kpi-value")!;
+      return { id: k.className, x: r.x, y: r.y, right: r.right, cut: v.scrollWidth > v.clientWidth };
+    }),
+  }));
+  expect(kpis.overflow).toBe(false);
+  for (const c of kpis.cells) {
+    expect(c.right).toBeLessThanOrEqual(390);
+    expect(c.cut, c.id).toBe(false);
+  }
+  const reading = [...kpis.cells].sort((a, b) => a.y - b.y || a.x - b.x).map((c) => c.id);
+  expect(reading).toEqual(kpis.cells.map((c) => c.id));
+  expect(kpis.cells.map((c) => c.id.replace("kpi ", "").split(" ")[0])).toEqual(["in", "out", "balance", "due", "receivable"]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   // One tap pays and records it; "Desfazer" brings the bill back.
