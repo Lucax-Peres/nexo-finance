@@ -1,5 +1,5 @@
 "use client";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import {
   CalendarClock,
   Check,
@@ -811,7 +811,7 @@ export default function PurchasesPage({
                   )}
                   <div className="purchase-actions">
                     {/* Repeated on every card, so outline: the filled button
-                        is the page's own ("Nova compra"). */}
+                        is the page's own ("Novo plano"). */}
                     <Button
                       size="sm"
                       variant="outline"

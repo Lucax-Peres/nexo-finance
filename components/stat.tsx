@@ -30,7 +30,7 @@ export function Stat({
   meta?: ReactNode;
   icon?: ReactNode;
   tone?: StatTone;
-  as?: "div" | "article" | "li";
+  as?: "div" | "article";
   className?: string;
   valueClassName?: string;
   children?: ReactNode;

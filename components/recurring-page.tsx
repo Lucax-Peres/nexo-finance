@@ -245,6 +245,7 @@ export default function RecurringPage({
                       const category = state.categories.find(
                         (c) => c.id === b.category,
                       );
+                      const CategoryIcon = categoryIcon(b.category ?? "other", state.categories);
                       if (editing === b.id)
                         return (
                           <li key={b.id} className="recurring-item editing">
@@ -287,18 +288,13 @@ export default function RecurringPage({
                           key={b.id}
                           className={cn("recurring-item", b.status)}
                         >
-                          {(() => {
-                            const Icon = categoryIcon(b.category ?? "other", state.categories);
-                            return (
-                              <span
-                                className="recurring-icon"
-                                style={{ color: ink(category) }}
-                                aria-hidden="true"
-                              >
-                                <Icon size={18} />
-                              </span>
-                            );
-                          })()}
+                          <span
+                            className="recurring-icon"
+                            style={{ color: ink(category) }}
+                            aria-hidden="true"
+                          >
+                            <CategoryIcon size={18} />
+                          </span>
                           <div className="recurring-name">
                             <strong>{b.name}</strong>
                             <small>

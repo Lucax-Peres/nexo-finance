@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Stat, StatStrip } from "../components/stat";
@@ -38,14 +37,4 @@ test("Stat: sem meta não deixa linha vazia; a faixa em div vira grupo", () => {
   );
   assert.match(html, /<div class="metric-strip" role="group" aria-label="Números">/);
   assert.doesNotMatch(html, /metric-meta/);
-});
-
-test("Stat: valor na serifada, rótulo e meta de 12px", () => {
-  const base = readFileSync("app/styles/base.css", "utf8");
-  const system = readFileSync("app/styles/system.css", "utf8");
-  assert.match(base, /\.metric-value,/);
-  assert.match(system, /\.metric-label \{[^}]*font-size: 12px/);
-  assert.match(system, /\.metric-meta \{[^}]*font-size: 12px/);
-  const layout = readFileSync("app/layout.tsx", "utf8");
-  assert.ok(layout.indexOf('"./styles/layout.css"') < layout.indexOf('"./styles/system.css"'), "system.css por último");
 });

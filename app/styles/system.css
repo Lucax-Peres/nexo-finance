@@ -92,9 +92,17 @@
 .metric.loading .metric-value {
   color: rgb(var(--text-3));
 }
+/* No celular, duas colunas fixas; com um número ímpar de células, a última
+   ocupa a linha inteira em vez de deixar um buraco ao lado. */
 @media (max-width: 760px) {
+  .metric-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .metric {
     padding: 16px;
+  }
+  .metric:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }
 
