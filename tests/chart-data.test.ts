@@ -1,6 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dailySpending, heatmapDays, spendingByGroup, waterfallSteps } from "../lib/chart-data";
+import {
+  dailySpending,
+  END_LABEL_ROOM,
+  endLabelSide,
+  heatmapDays,
+  investAxis,
+  spendingByGroup,
+  waterfallSteps,
+  yearSpendingMean,
+} from "../lib/chart-data";
 import { categories as builtIn, type Transaction } from "../lib/domain";
 import { readFileSync } from "node:fs";
 import { contrast, parseHex, type Rgb } from "../lib/oklch";
@@ -210,4 +219,108 @@ test("calor: cada nível se distingue do anterior, nos dois temas", () => {
       const c = contrast(tone(t, level), tone(t, level - 1));
       assert.ok(c >= 1.2, `${t}, nível ${level - 1}→${level}: ${c.toFixed(2)}:1`);
     }
+});
+
+test("retrato do ano: média das saídas só dos meses fechados com lançamentos", () => {
+  const months = [
+    { month: "2026-01", expenses: 0, empty: true },
+    { month: "2026-02", expenses: 300000, empty: false },
+    { month: "2026-03", expenses: 500000, empty: false },
+    // A closed month with entries but nothing spent still counts.
+    { month: "2026-04", expenses: 100000, empty: false },
+    // The month still running is partial: left out.
+    { month: "2026-05", expenses: 50000, empty: false },
+    { month: "2026-06", expenses: 0, empty: true },
+  ];
+  assert.equal(yearSpendingMean(months, "2026-05"), 300000);
+  // Rounded to whole cents.
+  assert.equal(
+    yearSpendingMean(
+      [
+        { month: "2026-01", expenses: 100, empty: false },
+        { month: "2026-02", expenses: 101, empty: false },
+      ],
+      "2026-12",
+    ),
+    101,
+  );
+});
+
+test("retrato do ano: sem média com menos de dois meses fechados", () => {
+  assert.equal(yearSpendingMean([], "2026-05"), null);
+  assert.equal(
+    yearSpendingMean(
+      [
+        { month: "2026-04", expenses: 300000, empty: false },
+        { month: "2026-05", expenses: 500000, empty: false },
+      ],
+      "2026-05",
+    ),
+    null,
+  );
+});
+
+test("investimento: prazos de dois anos ou mais marcam só os anos", () => {
+  const axis = investAxis(36);
+  assert.deepEqual(axis.major, [
+    { month: 0, label: "0" },
+    { month: 12, label: "1a" },
+    { month: 24, label: "2a" },
+    { month: 36, label: "3a" },
+  ]);
+  // Light marks every quarter between the years.
+  assert.deepEqual(axis.minor, [3, 6, 9, 15, 18, 21, 27, 30, 33]);
+  // The term does not need to end on a whole year.
+  assert.deepEqual(
+    investAxis(30).major.map((t) => t.label),
+    ["0", "1a", "2a"],
+  );
+});
+
+test("investimento: prazos longos pulam anos e nunca passam de onze rótulos", () => {
+  for (const months of [24, 60, 61, 120, 121, 240, 359, 600]) {
+    const { major, minor } = investAxis(months);
+    assert.ok(major.length <= 11, `${months}: ${major.length} rótulos`);
+    assert.ok(major.every((t) => t.month % 12 === 0 && t.label === (t.month ? `${t.month / 12}a` : "0")));
+    // Evenly spaced.
+    const gaps = new Set(major.slice(1).map((t, i) => t.month - major[i].month));
+    assert.equal(gaps.size, 1, `${months}: ${[...gaps]}`);
+    assert.ok(minor.every((m) => m > 0 && m < months && !major.some((t) => t.month === m)));
+  }
+  assert.deepEqual(investAxis(120).major.map((t) => t.label), ["0", "1a", "2a", "3a", "4a", "5a", "6a", "7a", "8a", "9a", "10a"]);
+  assert.deepEqual(investAxis(240).major.map((t) => t.label), ["0", "2a", "4a", "6a", "8a", "10a", "12a", "14a", "16a", "18a", "20a"]);
+  assert.deepEqual(investAxis(240).minor.slice(0, 3), [12, 36, 60]);
+  assert.deepEqual(investAxis(600).major.map((t) => t.label), ["0", "5a", "10a", "15a", "20a", "25a", "30a", "35a", "40a", "45a", "50a"]);
+});
+
+test("investimento: menos de dois anos fica em meses, em passos iguais", () => {
+  assert.deepEqual(
+    investAxis(6).major.map((t) => t.label),
+    ["0", "1m", "2m", "3m", "4m", "5m", "6m"],
+  );
+  assert.deepEqual(investAxis(6).minor, []);
+  assert.deepEqual(
+    investAxis(18).major.map((t) => t.label),
+    ["0", "3m", "6m", "9m", "12m", "15m", "18m"],
+  );
+  assert.deepEqual(investAxis(18).minor, [1, 2, 4, 5, 7, 8, 10, 11, 13, 14, 16, 17]);
+  assert.deepEqual(investAxis(12).major.map((t) => t.label), ["0", "2m", "4m", "6m", "8m", "10m", "12m"]);
+  assert.deepEqual(investAxis(0).major, [{ month: 0, label: "0" }]);
+});
+
+test("rótulo do fim da linha: acima do ponto quando a linha não passa por ali", () => {
+  // Heights from 0 (top) to 1 (bottom), with the room the timeline uses: the
+  // label's near edge 0.1 from the end, its far edge 0.24.
+  // The line climbs to the end: room above.
+  assert.equal(endLabelSide([0.7, 0.6, 0.5], 0.5, END_LABEL_ROOM), "above");
+  // The line comes down to the end from above the label: below.
+  assert.equal(endLabelSide([0.2, 0.3, 0.5], 0.5, END_LABEL_ROOM), "below");
+  // A gentle slope that stays within the gap still leaves room above.
+  assert.equal(endLabelSide([0.45, 0.48, 0.5], 0.5, END_LABEL_ROOM), "above");
+  // At the top there is no room above.
+  assert.equal(endLabelSide([0.3, 0.2, 0.1], 0.1, END_LABEL_ROOM), "below");
+  // At the bottom with the line coming down: above anyway (no room below).
+  assert.equal(endLabelSide([0.5, 0.7, 0.9], 0.9, END_LABEL_ROOM), "above");
+  // Neither side is clear: the side with more room (here, below).
+  assert.equal(endLabelSide([0.2, 0.6, 0.4], 0.4, END_LABEL_ROOM), "below");
 });

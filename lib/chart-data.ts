@@ -1,8 +1,9 @@
 /**
- * Data shaping for the two editorial charts: the month as a cascade (what
- * came in, what each group of spending took, what was left) and the month's
- * spending as a calendar heatmap. Everything is in cents; nothing here knows
- * about colours or React.
+ * Data shaping for the editorial charts: the month as a cascade (what came
+ * in, what each group of spending took, what was left), the month's spending
+ * as a calendar heatmap, the year portrait's average, the investment time
+ * axis and which side of a line its end label goes. Everything is in cents;
+ * nothing here knows about colours or React.
  */
 import { groupOf } from "./categories";
 import { isEconomic, type Category, type Transaction } from "./domain";
@@ -143,4 +144,76 @@ export function dailySpending(rows: Transaction[]) {
     sums.set(day, (sums.get(day) ?? 0) - t.amount);
   }
   return [...sums].map(([date, cents]) => ({ date, cents })).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * Average spending per month of the year portrait, drawn as a light line
+ * across its bars: only months already closed (the one running is partial)
+ * and with entries count. With fewer than two of them there is nothing to
+ * average, so no line (null).
+ */
+export function yearSpendingMean(
+  months: { month: string; expenses: number; empty: boolean }[],
+  current: string,
+) {
+  const closed = months.filter((m) => !m.empty && m.month < current);
+  if (closed.length < 2) return null;
+  return Math.round(closed.reduce((s, m) => s + m.expenses, 0) / closed.length);
+}
+
+/**
+ * The time axis of the investment simulation, in one unit and evenly spaced:
+ * from two years on, whole years ("0, 1a, 2a…", skipping 2, 5 or 10 at a time
+ * so there are at most eleven labels) with light marks every quarter (every
+ * half year past five years, every year when years are skipped); under two
+ * years, months in steps of 1, 2, 3 or 6 with a light mark on each month in
+ * between. `major` are labelled, `minor` are only marks.
+ */
+export function investAxis(months: number) {
+  const total = Math.max(0, Math.floor(months));
+  const range = (step: number) =>
+    Array.from({ length: Math.floor(total / step) + 1 }, (_, i) => i * step);
+  let step: number, minorStep: number, label: (month: number) => string;
+  if (total < 24) {
+    step = [1, 2, 3, 6].find((s) => total / s <= 8) ?? 6;
+    minorStep = 1;
+    label = (m) => `${m}m`;
+  } else {
+    const years = total / 12,
+      yearStep = [1, 2, 5, 10].find((s) => years / s <= 10) ?? 10;
+    step = yearStep * 12;
+    minorStep = yearStep > 1 ? 12 : years <= 5 ? 3 : 6;
+    label = (m) => `${m / 12}a`;
+  }
+  const major = range(step).map((month) => ({ month, label: month ? label(month) : "0" }));
+  const minor = range(minorStep).filter((m) => m > 0 && m < total && m % step !== 0);
+  return { major, minor };
+}
+
+/**
+ * Room the "Fim do mês" label of "Saldo do mês, dia a dia" takes, as a share
+ * of the plot height (170px on a computer, 130px on a phone): the leader puts
+ * the label's near edge 14px from the point (`gap`, about 0.1) and the label
+ * (about 17px tall) ends some 31px away (`reach`, 0.24 on the phone, the
+ * tighter case). `stretch` is the share of the month's days under the label's
+ * width: it is right-aligned and about 120px wide, some 40% of a phone's plot.
+ */
+export const END_LABEL_ROOM = { gap: 0.1, reach: 0.24, stretch: 0.4 };
+
+/**
+ * Which side of a line's last point its label goes, so the label does not sit
+ * on the line. Heights run from 0 (top) to 1 (bottom); `stretch` is the line
+ * under the label's width, `gap` how far the label's near edge sits from the
+ * point (the leader) and `reach` its far edge. Above when it fits and the line
+ * stays below the label there, else below on the same terms; when neither is
+ * clear, the side with more room.
+ */
+export function endLabelSide(
+  stretch: number[],
+  end: number,
+  { gap, reach }: { gap: number; reach: number },
+): "above" | "below" {
+  if (end - reach >= 0 && stretch.every((y) => y >= end - gap)) return "above";
+  if (end + reach <= 1 && stretch.every((y) => y <= end + gap)) return "below";
+  return end >= 1 - end ? "above" : "below";
 }

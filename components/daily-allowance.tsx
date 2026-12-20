@@ -1,13 +1,8 @@
 "use client";
 import { useId } from "react";
-import { brl, brlCompact, brlWhole } from "@/lib/money";
+import { brl, brlWhole } from "@/lib/money";
 import type { DailyAllowance as Allowance } from "@/lib/month-end";
 import { cn } from "./ui/button";
-
-const SIZE = 104,
-  STROKE = 6,
-  RADIUS = (SIZE - STROKE) / 2,
-  CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 /** The amount holds until the end of the month (the last day reads "hoje"). */
 export function allowanceWhen(a: Allowance) {
@@ -15,9 +10,10 @@ export function allowanceWhen(a: Allowance) {
 }
 
 /**
- * "Quanto dá para gastar hoje": the daily amount in a ring that fills as far
- * as it covers a usual day, with until when it holds. Reusable on its own
- * (the forecast card, the overview's top).
+ * "Quanto dá para gastar hoje": the daily amount, with until when it holds
+ * and how it compares with a usual day. Just the number: a ring around it
+ * only repeated it (it was full whenever the amount covered a usual day).
+ * Reusable on its own (the forecast card, the overview's top).
  */
 export default function DailyAllowance({
   allowance: a,
@@ -29,7 +25,6 @@ export default function DailyAllowance({
   const id = useId(),
     when = allowanceWhen(a),
     tone = a.perDay <= 0 ? "neg" : a.share >= 0.75 ? "pos" : "warn";
-  const center = brlCompact(a.perDay);
   const detail =
     a.perDay <= 0
       ? a.available < 0
@@ -44,33 +39,6 @@ export default function DailyAllowance({
       role="group"
       aria-labelledby={`${id}-title`}
     >
-      <div className="allowance-ring" aria-hidden="true">
-        <svg viewBox={`0 0 ${SIZE} ${SIZE}`}>
-          <circle
-            className="allowance-track"
-            cx={SIZE / 2}
-            cy={SIZE / 2}
-            r={RADIUS}
-            strokeWidth={STROKE}
-          />
-          {a.share > 0 && (
-            <circle
-              className="allowance-arc"
-              cx={SIZE / 2}
-              cy={SIZE / 2}
-              r={RADIUS}
-              strokeWidth={STROKE}
-              strokeDasharray={CIRCUMFERENCE}
-              strokeDashoffset={CIRCUMFERENCE * (1 - a.share)}
-              style={{ ["--ring-full" as string]: CIRCUMFERENCE }}
-            />
-          )}
-        </svg>
-        <span className={cn("allowance-center", center.length > 7 && "long")}>
-          <strong>{center}</strong>
-          <small>por dia</small>
-        </span>
-      </div>
       <div className="allowance-text">
         <span className="allowance-eyebrow" id={`${id}-title`}>
           Dá para gastar hoje

@@ -37,19 +37,31 @@ type Row = WaterfallStep & { range: [number, number]; index: number };
 export function CashflowWaterfall({
   steps,
   month,
+  planned = false,
 }: {
   steps: WaterfallStep[];
   /** "YYYY-MM", written out in the tooltip. */
   month?: string;
+  /**
+   * Some of the month's entries are still to come (dated after today). With
+   * no step to draw, the empty state then says nothing happened yet instead
+   * of nothing being entered.
+   */
+  planned?: boolean;
 }) {
   const palette = chartColors(useTheme());
   const animate = useChartMotion();
   const [width, setWidth] = useState(0);
   if (!steps.length)
     return (
-      <EmptyState icon={BarChart3} title="Nada lançado neste mês" className="flow-empty">
-        Quando houver entradas e saídas, o fluxo do mês aparece aqui: do que
-        entrou ao que sobrou, categoria por categoria.
+      <EmptyState
+        icon={BarChart3}
+        title={planned ? "Nada aconteceu ainda neste mês" : "Nada lançado neste mês"}
+        className="flow-empty"
+      >
+        {planned
+          ? "Os lançamentos do mês ainda estão por vir. Quando a data de cada um chegar, o fluxo do mês aparece aqui: do que entrou ao que sobrou, categoria por categoria."
+          : "Quando houver entradas e saídas, o fluxo do mês aparece aqui: do que entrou ao que sobrou, categoria por categoria."}
       </EmptyState>
     );
 

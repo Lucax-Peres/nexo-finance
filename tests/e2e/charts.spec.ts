@@ -80,6 +80,52 @@ test("mês vazio: cascata e calendário de calor mostram o estado vazio", async 
   expect(errors).toEqual([]);
 });
 
+test("mês só com lançamentos por vir: a cascata diz que nada aconteceu ainda", async ({ page }) => {
+  const [y, m] = month.split("-").map(Number);
+  const next = `${m === 12 ? y + 1 : y}-${String((m % 12) + 1).padStart(2, "0")}`;
+  const data = negativeMonth();
+  data.transactions.push(row("f1", `${next}-10`, "Aluguel", -120000, "home"));
+  await seed(page, data);
+  await page.goto("/");
+  await expect(page.locator(".overview-flow .recharts-surface")).toBeVisible();
+  await page.getByRole("button", { name: "Próximo mês" }).click();
+  const flow = page.locator(".overview-flow");
+  await expect(flow.getByRole("heading", { name: "Nada aconteceu ainda neste mês" })).toBeVisible();
+  await expect(flow.locator(".recharts-surface")).toHaveCount(0);
+});
+
+test("retrato do ano: melhor e pior mês vizinhos não se sobrepõem com o ano cheio", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // Every month of this year so far, on day 1: January is the best month
+  // (+9,3 mil) and February, right next to it, the worst (−1,2 mil); both are
+  // closed from March on, and in December the chart has its twelve columns.
+  const [y, m] = month.split("-").map(Number);
+  const transactions = Array.from({ length: m }, (_, i) => {
+    const first = `${y}-${String(i + 1).padStart(2, "0")}-01`;
+    return [
+      row(`s${i}`, first, "Salário", 1000000, "income"),
+      row(`e${i}`, first, "Aluguel", i === 0 ? -66000 : i === 1 ? -1120000 : -400000, "home"),
+    ];
+  }).flat();
+  await seed(page, { transactions, categories: [], rules: [], budgets: {} });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Relatórios", exact: true }).click();
+  const flags = page.locator(".year-flag");
+  await expect(flags).toHaveCount(m >= 3 ? 2 : m === 2 ? 1 : 0);
+  const boxes = await flags.evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+    }),
+  );
+  for (let i = 0; i < boxes.length; i++)
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j];
+      const apart = a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+      expect(apart, JSON.stringify({ a, b })).toBe(true);
+    }
+});
+
 test("calendário de calor: tocar num dia abre o Calendário nesse dia", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seed(page, negativeMonth());

@@ -3,6 +3,7 @@ import { useTheme } from "@/lib/theme";
 import { chartColors } from "@/lib/chart-colors";
 import { ChartTooltip } from "./charts/chart-tooltip";
 import { useChartMotion } from "./charts/use-chart-motion";
+import { investAxis } from "@/lib/chart-data";
 import { useEffect, useMemo, useState } from "react";
 import {
   Area,
@@ -214,13 +215,13 @@ export default function InvestPage() {
     return growth.series
       .filter((p, i) => i % step === 0 || i === growth.series.length - 1)
       .map((p) => ({
-        name:
-          p.month % 12 === 0 && p.month ? `${p.month / 12}a` : `${p.month}m`,
         month: p.month,
         Investido: p.invested / 100,
         Bruto: p.value / 100,
       }));
   }, [growth]);
+  // One unit on the time axis, evenly spaced: years with light quarter marks.
+  const axis = useMemo(() => investAxis(months), [months]);
 
   const ranking = useMemo(
     () =>
@@ -505,7 +506,7 @@ export default function InvestPage() {
                     </dd>
                   </div>
                 </dl>
-                <div className="sim-chart">
+                <div className="sim-chart chart-rules">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart
                       data={chart}
@@ -517,17 +518,35 @@ export default function InvestPage() {
                           <stop offset="100%" stopColor={palette.incomeFill} stopOpacity={0} />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid
-                        stroke={palette.grid}
-                        strokeDasharray="2 4"
-                        vertical={false}
-                      />
+                      {/* Colour and dash from .chart-rules (charts.css). */}
+                      <CartesianGrid vertical={false} />
                       <XAxis
-                        dataKey="name"
-                        axisLine={false}
+                        dataKey="month"
+                        type="number"
+                        domain={[0, months]}
+                        ticks={[...axis.major.map((t) => t.month), ...axis.minor]}
+                        interval={0}
+                        axisLine={{ stroke: palette.tick, strokeOpacity: 0.4 }}
                         tickLine={false}
-                        tick={{ fill: palette.tick, fontSize: 11 }}
-                        minTickGap={18}
+                        tickSize={0}
+                        tick={(p: { x: number | string; y: number | string; payload: { value: number } }) => {
+                          const major = axis.major.find((t) => t.month === p.payload.value);
+                          return (
+                            <g transform={`translate(${p.x},${p.y})`}>
+                              <line
+                                y1={0}
+                                y2={major ? 5 : 3}
+                                stroke={palette.tick}
+                                strokeOpacity={major ? 1 : 0.45}
+                              />
+                              {major && (
+                                <text dy={18} textAnchor="middle" className="chart-tick">
+                                  {major.label}
+                                </text>
+                              )}
+                            </g>
+                          );
+                        }}
                       />
                       {/* No y axis: the end values are written on the lines. */}
                       <YAxis hide domain={[0, "auto"]} />

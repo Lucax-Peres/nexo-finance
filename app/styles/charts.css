@@ -72,6 +72,18 @@
   white-space: nowrap;
 }
 
+/*
+ * Grade horizontal dos gráficos de linha (Últimos seis meses e Investimentos,
+ * marcados com .chart-rules, e Saldo do mês): o mesmo fio tracejado, visível
+ * também no escuro (o papel border puro some no cartão escuro, por isso
+ * border-strong com alfa). É a única fonte da cor e do traço da grade.
+ */
+.chart-rules .recharts-cartesian-grid-horizontal line,
+.timeline-grid {
+  stroke: rgb(var(--border-strong) / 0.7);
+  stroke-dasharray: 2 4;
+}
+
 /* Texto dentro do SVG: eixos, rótulos diretos e valores. */
 .chart-tick {
   fill: rgb(var(--text-3));
@@ -102,9 +114,6 @@
 }
 
 /* Fluxo do mês, em cascata (components/charts/cashflow-waterfall.tsx). */
-.overview-flow {
-  margin-bottom: 21px;
-}
 .overview-flow > .panel,
 .overview-flow > .empty-card {
   margin: 0;
@@ -305,7 +314,7 @@
   gap: 2px;
 }
 .year-bars i {
-  width: min(8px, 32%);
+  width: min(12px, 32%);
   border-radius: 2px 2px 0 0;
 }
 
