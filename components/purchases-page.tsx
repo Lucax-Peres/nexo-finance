@@ -810,18 +810,18 @@ export default function PurchasesPage({
                     </p>
                   )}
                   <div className="purchase-actions">
-                    {/* Saving towards the plan is the everyday step; once it is
-                        all saved, buying becomes the main one. */}
+                    {/* Repeated on every card, so outline: the filled button
+                        is the page's own ("Nova compra"). */}
                     <Button
                       size="sm"
-                      variant={p.saved >= p.price ? "outline" : "default"}
+                      variant="outline"
                       onClick={() => toggle(p.id, "save")}
                     >
                       <PiggyBank size={15} /> Guardar
                     </Button>
                     <Button
                       size="sm"
-                      variant={p.saved >= p.price ? "default" : "outline"}
+                      variant="outline"
                       onClick={() => toggle(p.id, "buy")}
                     >
                       <PackageCheck size={15} /> Comprado

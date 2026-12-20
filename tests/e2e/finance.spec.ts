@@ -1056,8 +1056,8 @@ test("planos de compra: planejar, guardar, comprar e ver nos bens da casa", asyn
   await add("Air fryer", "600,00", "high");
   const card = page.locator(".purchase-card", { hasText: "Air fryer" });
   await expect(card).toBeVisible();
-  // Saving towards the plan is the main button; "Comprado" comes second.
-  await expect(card.getByRole("button", { name: "Guardar" })).toHaveClass(/btn-primary/);
+  // Repeated on every card, so both are outline: the filled button is the page's own.
+  await expect(card.getByRole("button", { name: "Guardar" })).toHaveClass(/btn-outline/);
   await expect(card.getByRole("button", { name: "Comprado" })).toHaveClass(/btn-outline/);
   // Big totals keep every digit on a phone: the value shrinks or wraps, never "R$ 3.89…".
   await add("Carro", "123.456,78");

@@ -176,6 +176,7 @@ export default function OverviewHero({
                   </Button>
                 ) : (
                   <Button
+                    variant="outline"
                     size="sm"
                     disabled={busy}
                     aria-label={`Pagar ${b.name}`}

@@ -46,6 +46,7 @@ import { EyeSlashIcon as PEyeSlash } from "@phosphor-icons/react/dist/ssr/EyeSla
 import { FileXlsIcon as PFileXls } from "@phosphor-icons/react/dist/ssr/FileXls";
 import { FingerprintIcon as PFingerprint } from "@phosphor-icons/react/dist/ssr/Fingerprint";
 import { ForkKnifeIcon as PForkKnife } from "@phosphor-icons/react/dist/ssr/ForkKnife";
+import { FunnelSimpleIcon as PFunnelSimple } from "@phosphor-icons/react/dist/ssr/FunnelSimple";
 import { GearIcon as PGear } from "@phosphor-icons/react/dist/ssr/Gear";
 import { HandHeartIcon as PHandHeart } from "@phosphor-icons/react/dist/ssr/HandHeart";
 import { HashIcon as PHash } from "@phosphor-icons/react/dist/ssr/Hash";
@@ -182,6 +183,7 @@ export const ExternalLink = icon(PArrowSquareOut, "ExternalLink");
 export const Eye = icon(PEye, "Eye");
 export const EyeOff = icon(PEyeSlash, "EyeOff");
 export const FileSpreadsheet = icon(PFileXls, "FileSpreadsheet");
+export const Filter = icon(PFunnelSimple, "Filter");
 export const Fingerprint = icon(PFingerprint, "Fingerprint");
 export const Hash = icon(PHash, "Hash");
 export const Heart = icon(PHeart, "Heart");

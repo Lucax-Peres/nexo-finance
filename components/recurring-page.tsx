@@ -8,7 +8,6 @@ import {
   Pencil,
   Plus,
   Repeat,
-  Sparkles,
   Trash2,
   Tv,
   X,
@@ -288,16 +287,18 @@ export default function RecurringPage({
                           key={b.id}
                           className={cn("recurring-item", b.status)}
                         >
-                          <span
-                            className="recurring-icon"
-                            style={{
-                              color: ink(category),
-                              background: `${ink(category)}1f`,
-                            }}
-                            aria-hidden="true"
-                          >
-                            {b.name.trim()[0]?.toUpperCase()}
-                          </span>
+                          {(() => {
+                            const Icon = categoryIcon(b.category ?? "other", state.categories);
+                            return (
+                              <span
+                                className="recurring-icon"
+                                style={{ color: ink(category) }}
+                                aria-hidden="true"
+                              >
+                                <Icon size={18} />
+                              </span>
+                            );
+                          })()}
                           <div className="recurring-name">
                             <strong>{b.name}</strong>
                             <small>
@@ -538,7 +539,7 @@ export default function RecurringPage({
               <div className="panel-heading">
                 <div>
                   <h2>
-                    <Sparkles size={16} /> Encontradas nos lançamentos
+                    <Repeat size={16} /> Encontradas nos lançamentos
                   </h2>
                   <p>Gastos que se repetem há 3 meses ou mais.</p>
                 </div>

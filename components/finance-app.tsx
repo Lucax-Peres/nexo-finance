@@ -31,7 +31,7 @@ import {
   Upload,
   ChartNoAxesCombined,
   Tags,
-  Sparkles,
+  Filter,
   Settings,
   LogOut,
   Plus,
@@ -4155,7 +4155,7 @@ export default function FinanceApp({
                     {state.rules.map((r) => (
                       <div key={r.id}>
                         <span className="rule-icon">
-                          <Sparkles size={16} />
+                          <Filter size={16} />
                         </span>
                         <div>
                           <small>Quando a descrição contém</small>
@@ -4743,7 +4743,7 @@ export default function FinanceApp({
                 Maiúsculas e acentos não fazem diferença.
               </p>
               <Button className="form-submit" disabled={busy}>
-                Criar regra <Sparkles size={16} />
+                Criar regra <Filter size={16} />
               </Button>
             </form>
           )}
