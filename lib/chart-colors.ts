@@ -61,8 +61,8 @@ export const newCategoryColor = palette.dark["chart-4"];
 const swatchNames: Record<string, string> = {
   "chart-2": "Verde-azulado",
   "chart-3": "Ocre",
-  "chart-4": "Ardósia",
-  "chart-5": "Ameixa",
+  "chart-4": "Azul-aço",
+  "chart-5": "Azul-tinta",
   "chart-6": "Oliva",
   "chart-7": "Argila",
   "chart-8": "Cáqui",

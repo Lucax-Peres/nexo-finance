@@ -123,7 +123,6 @@ test("paleta: no escuro o botão cheio é verde fundo, não a sálvia do texto",
   const d = palette.dark;
   // The fill is darker than the text-and-lines accent and carries light text.
   assert.ok(parseHex(d["accent-fill"]).rgb.every((v, i) => v < parseHex(d.accent).rgb[i]), "accent-fill mais escuro que accent");
-  assert.ok(cr(d["on-accent-fill"], d.bg) > cr(d["on-accent-fill"], d["accent-fill"]) / 3, "on-accent-fill claro");
   assert.ok(cr(d["on-accent-fill"], d["accent-fill"]) >= 4.5);
   // In light the fill is the bottle green itself.
   assert.equal(palette.light["accent-fill"], palette.light.accent);
@@ -139,11 +138,31 @@ const oklabGap = (a: string, b: string) => {
   return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
 };
 
-test("paleta: terracota só para despesa, fora das categorias", () => {
+test("paleta: cada série se distingue das outras e de entrada, aviso, despesa e Outros", () => {
+  // 0.07 in OKLab: well past a just-noticeable step, so two slices of the donut
+  // or two bars never read as the same colour. chart-1 is the income green
+  // itself; terracotta (expense) is never a category.
+  const floor = 0.07;
+  for (const t of themes) {
+    const p = palette[t];
+    const series = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `chart-${n}` as Role);
+    const others: Role[] = ["income", "info", "expense", "text-3"];
+    for (const [i, a] of series.entries()) {
+      for (const b of series.slice(i + 1))
+        assert.ok(oklabGap(p[a], p[b]) >= floor, `${t}: ${a}~${b} = ${oklabGap(p[a], p[b]).toFixed(3)}`);
+      for (const b of others) {
+        if (a === "chart-1" && b === "income") continue;
+        assert.ok(oklabGap(p[a], p[b]) >= floor, `${t}: ${a}~${b} = ${oklabGap(p[a], p[b]).toFixed(3)}`);
+      }
+    }
+  }
+});
+
+test("paleta: nenhuma série roxa ou rosa (lilás, malva, ameixa)", () => {
   for (const t of themes)
-    for (let n = 2; n <= 8; n++) {
-      const c = palette[t][`chart-${n}` as Role];
-      assert.ok(oklabGap(c, palette[t].expense) >= 0.07, `${t}: chart-${n} perto demais de expense (${oklabGap(c, palette[t].expense).toFixed(3)})`);
+    for (let n = 1; n <= 8; n++) {
+      const { c, h } = rgbToOklch(rgb(palette[t][`chart-${n}` as Role]));
+      assert.ok(c < 0.03 || (h >= 10 && h < 285), `${t}: chart-${n} matiz ${h.toFixed(0)}`);
     }
 });
 

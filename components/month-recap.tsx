@@ -175,7 +175,7 @@ function slidesOf(
     {
       id: "categories",
       label: "Categorias que mais mudaram",
-      tone: "purple",
+      tone: "olive",
       body: (
         <div className="recap-moves">
           <small style={rise(0)}>Comparado com {before}</small>

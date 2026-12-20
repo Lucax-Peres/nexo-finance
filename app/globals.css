@@ -3486,7 +3486,8 @@ tbody tr.row-selected {
 }
 .pb-split .wants {
   background: rgb(var(--chart-5));
-  color: rgb(var(--on-accent));
+  /* Tinta azul escura: o texto claro lê melhor nos dois temas. */
+  color: rgb(var(--on-accent-fill));
 }
 .pb-split .savings {
   background: rgb(var(--income));
@@ -14658,8 +14659,8 @@ input[type="number"] {
 .recap-frame[data-tone="amber"] {
   --tone: rgb(var(--warning));
 }
-.recap-frame[data-tone="purple"] {
-  --tone: rgb(var(--chart-5));
+.recap-frame[data-tone="olive"] {
+  --tone: rgb(var(--chart-6));
 }
 .recap-frame[data-tone="blue"] {
   --tone: rgb(var(--info));

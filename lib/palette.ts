@@ -33,9 +33,12 @@ export const roles: Role[] = [
  * green; in dark the accent is a light sage, which as a fill reads as a mint
  * slab, so the fill is a deep green with cream text.
  *
- * chart-1 is the income green. chart-2..8 are the spending series; the dark
- * set is the light set with lightness raised by 0.16 in OKLCH, chroma and hue
- * kept (so plum stays plum). Terracotta is not among them: it is `expense`.
+ * chart-1 is the income green. chart-2..8 are the spending series: teal,
+ * ochre, steel blue, ink blue, olive, clay and khaki. The dark set is the
+ * light set with lightness raised by 0.16 in OKLCH, chroma and hue kept. No
+ * purple and no terracotta (that is `expense`); every series stays at least
+ * 0.07 apart in OKLab from the others and from income, info, expense and the
+ * "Outros" ink (tests/theme.test.ts).
  */
 
 /**
@@ -73,13 +76,13 @@ export const palette: Record<"dark" | "light", Record<Role, string>> = {
     focus: "#B3D6C1",
     shadow: "#000000",
     "chart-1": "#8FC1A4",
-    "chart-2": "#6FAEB2",
-    "chart-3": "#BC8F4B",
-    "chart-4": "#6C899E",
-    "chart-5": "#AC789E",
-    "chart-6": "#8EA06E",
-    "chart-7": "#A5775D",
-    "chart-8": "#AE9B78",
+    "chart-2": "#62ADA5",
+    "chart-3": "#BD8D48",
+    "chart-4": "#7F9DC2",
+    "chart-5": "#616A89",
+    "chart-6": "#8B9D5D",
+    "chart-7": "#9C6E5D",
+    "chart-8": "#C5B49F",
   },
   light: {
     bg: "#F6F2EA",
@@ -110,13 +113,13 @@ export const palette: Record<"dark" | "light", Record<Role, string>> = {
     // Warm umber, not black: on paper a shadow reads as brown ink.
     shadow: "#3B2A1A",
     "chart-1": "#1F5B45",
-    "chart-2": "#3E7D81",
-    "chart-3": "#8A5F14",
-    "chart-4": "#3F5A6E",
-    "chart-5": "#7A4A6E",
-    "chart-6": "#5F7040",
-    "chart-7": "#744931",
-    "chart-8": "#7D6B4A",
+    "chart-2": "#2E7C75",
+    "chart-3": "#8B5D0F",
+    "chart-4": "#516D90",
+    "chart-5": "#363E5A",
+    "chart-6": "#5D6D2E",
+    "chart-7": "#6B4131",
+    "chart-8": "#93836F",
   },
 };
 
