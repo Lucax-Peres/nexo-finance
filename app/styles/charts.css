@@ -113,9 +113,6 @@
 }
 
 /* Fluxo do mês, em cascata (components/charts/cashflow-waterfall.tsx). */
-.overview-flow {
-  margin-bottom: 21px;
-}
 .overview-flow > .panel,
 .overview-flow > .empty-card {
   margin: 0;
