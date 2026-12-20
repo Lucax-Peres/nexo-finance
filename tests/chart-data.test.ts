@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dailySpending, heatmapDays, spendingByGroup, waterfallSteps } from "../lib/chart-data";
+import {
+  dailySpending,
+  heatmapDays,
+  spendingByGroup,
+  waterfallSteps,
+  yearSpendingMean,
+} from "../lib/chart-data";
 import { categories as builtIn, type Transaction } from "../lib/domain";
 import { readFileSync } from "node:fs";
 import { contrast, parseHex, type Rgb } from "../lib/oklch";
@@ -210,4 +216,43 @@ test("calor: cada nível se distingue do anterior, nos dois temas", () => {
       const c = contrast(tone(t, level), tone(t, level - 1));
       assert.ok(c >= 1.2, `${t}, nível ${level - 1}→${level}: ${c.toFixed(2)}:1`);
     }
+});
+
+test("retrato do ano: média das saídas só dos meses fechados com lançamentos", () => {
+  const months = [
+    { month: "2026-01", expenses: 0, empty: true },
+    { month: "2026-02", expenses: 300000, empty: false },
+    { month: "2026-03", expenses: 500000, empty: false },
+    // A closed month with entries but nothing spent still counts.
+    { month: "2026-04", expenses: 100000, empty: false },
+    // The month still running is partial: left out.
+    { month: "2026-05", expenses: 50000, empty: false },
+    { month: "2026-06", expenses: 0, empty: true },
+  ];
+  assert.equal(yearSpendingMean(months, "2026-05"), 300000);
+  // Rounded to whole cents.
+  assert.equal(
+    yearSpendingMean(
+      [
+        { month: "2026-01", expenses: 100, empty: false },
+        { month: "2026-02", expenses: 101, empty: false },
+      ],
+      "2026-12",
+    ),
+    101,
+  );
+});
+
+test("retrato do ano: sem média com menos de dois meses fechados", () => {
+  assert.equal(yearSpendingMean([], "2026-05"), null);
+  assert.equal(
+    yearSpendingMean(
+      [
+        { month: "2026-04", expenses: 300000, empty: false },
+        { month: "2026-05", expenses: 500000, empty: false },
+      ],
+      "2026-05",
+    ),
+    null,
+  );
 });

@@ -305,7 +305,7 @@
   gap: 2px;
 }
 .year-bars i {
-  width: min(8px, 32%);
+  width: min(12px, 32%);
   border-radius: 2px 2px 0 0;
 }
 

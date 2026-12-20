@@ -144,3 +144,18 @@ export function dailySpending(rows: Transaction[]) {
   }
   return [...sums].map(([date, cents]) => ({ date, cents })).sort((a, b) => a.date.localeCompare(b.date));
 }
+
+/**
+ * Average spending per month of the year portrait, drawn as a light line
+ * across its bars: only months already closed (the one running is partial)
+ * and with entries count. With fewer than two of them there is nothing to
+ * average, so no line (null).
+ */
+export function yearSpendingMean(
+  months: { month: string; expenses: number; empty: boolean }[],
+  current: string,
+) {
+  const closed = months.filter((m) => !m.empty && m.month < current);
+  if (closed.length < 2) return null;
+  return Math.round(closed.reduce((s, m) => s + m.expenses, 0) / closed.length);
+}

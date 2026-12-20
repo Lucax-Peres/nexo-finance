@@ -11314,15 +11314,6 @@ html[data-month-step="prev"]::view-transition-new(page-content) {
   height: 7px;
   border-radius: 3px;
 }
-.compare-key i.now {
-  background: rgb(var(--accent));
-}
-.compare-key i.avg {
-  width: 2px;
-  height: 11px;
-  border-radius: 1px;
-  background: rgb(var(--text));
-}
 .compare-key i.in {
   background: rgb(var(--income));
 }
@@ -11338,7 +11329,8 @@ html[data-month-step="prev"]::view-transition-new(page-content) {
 }
 .compare-list button {
   display: grid;
-  grid-template-columns: minmax(110px, 1.1fr) auto minmax(90px, 2fr) minmax(108px, auto);
+  /* Colunas fixas: todas as barras partem da mesma borda. */
+  grid-template-columns: 160px 110px minmax(0, 1fr) 140px;
   grid-template-areas: "name value bars change";
   align-items: center;
   gap: 6px 14px;
@@ -11410,6 +11402,18 @@ html[data-month-step="prev"]::view-transition-new(page-content) {
   background: rgb(var(--text));
   box-shadow: 0 0 0 2px rgb(var(--border));
 }
+/* O traço da média tem nome uma vez só, na primeira linha. */
+.compare-bars .avg span {
+  position: absolute;
+  font-style: normal;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  color: rgb(var(--text-3));
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
 .compare-change {
   grid-area: change;
   display: flex;
@@ -11434,7 +11438,7 @@ html[data-month-step="prev"]::view-transition-new(page-content) {
 }
 .compare-change small {
   color: rgb(var(--text-3));
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 500;
 }
 @keyframes bar-grow {
@@ -11464,6 +11468,10 @@ html[data-month-step="prev"]::view-transition-new(page-content) {
     flex-direction: row !important;
     align-items: baseline;
     gap: 8px;
+  }
+  /* Colado no valor acima; a linha de baixo já diz "média R$ …". */
+  .compare-bars .avg span {
+    display: none;
   }
 }
 
@@ -11512,12 +11520,25 @@ html[data-month-step="prev"]::view-transition-new(page-content) {
 .tag-panel .neg {
   color: rgb(var(--expense));
 }
+/*
+ * Um gráfico só: as colunas se tocam (sem vão), então a linha de base e a
+ * linha da saída média correm inteiras de um mês ao outro. A coluna à direita
+ * dá nome à linha da média; --year-head é o espaço acima das barras para o
+ * "melhor"/"pior".
+ */
+.year-plot {
+  --year-head: 24px;
+  --year-h: 120px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 16px 22px 0;
+}
 .year-chart {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 6px;
+  gap: 0;
   margin: 0;
-  padding: 20px 22px 4px;
+  padding: 0;
   list-style: none;
 }
 .year-month {
@@ -11526,33 +11547,28 @@ html[data-month-step="prev"]::view-transition-new(page-content) {
   align-items: center;
   gap: 6px;
   width: 100%;
-  padding: 8px 2px;
-  border: 1px solid transparent;
-  border-radius: var(--radius);
+  padding: 0 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
   background: none;
   color: inherit;
   font: inherit;
   cursor: pointer;
-  transition:
-    background-color 0.15s,
-    border-color 0.15s;
+  transition: background-color 0.15s;
 }
-.year-month:hover:not(:disabled) {
+.year-month:hover:not(:disabled),
+.year-month.active {
   background: rgb(var(--text) / 0.035);
 }
 .year-month:disabled {
   cursor: default;
-  opacity: 0.45;
+}
+.year-month:disabled .year-label {
+  color: rgb(var(--text-3));
 }
 .year-month:focus-visible {
   outline: 2px solid rgb(var(--focus));
   outline-offset: -2px;
-}
-.year-month.best {
-  border-color: rgb(var(--income) / 0.35);
-}
-.year-month.worst {
-  border-color: rgb(var(--expense) / 0.35);
 }
 .year-month.current .year-label {
   color: rgb(var(--accent));
@@ -11565,12 +11581,72 @@ html[data-month-step="prev"]::view-transition-new(page-content) {
   font-weight: 500;
 }
 .year-bars {
+  position: relative;
   display: flex;
   align-items: flex-end;
   justify-content: center;
   gap: 3px;
   width: 100%;
-  height: 120px;
+  height: var(--year-h);
+  margin-top: var(--year-head);
+  border-bottom: 1px solid rgb(var(--border-strong));
+}
+/* Saída média: um fio tracejado na cor da despesa, atrás das barras. */
+.year-chart.with-mean .year-bars::before,
+.year-axis::before {
+  content: "";
+  position: absolute;
+  bottom: var(--year-mean);
+  left: 0;
+  right: 0;
+  border-top: 1px dashed rgb(var(--expense) / 0.55);
+  pointer-events: none;
+}
+.year-axis {
+  position: relative;
+  min-width: 72px;
+  height: var(--year-h);
+  margin-top: var(--year-head);
+}
+.year-axis::before {
+  right: auto;
+  width: 6px;
+}
+.year-axis > span {
+  position: absolute;
+  bottom: var(--year-mean);
+  left: 10px;
+  display: grid;
+  color: rgb(var(--text-3));
+  font-size: 11px;
+  line-height: 1.25;
+  white-space: nowrap;
+  transform: translateY(50%);
+}
+.year-axis b {
+  color: rgb(var(--text-2));
+  font-size: 12px;
+  font-weight: 500;
+}
+.year-axis small {
+  font-size: 11px;
+}
+/* Melhor e pior mês: o nome direto acima das barras. */
+.year-flag {
+  position: absolute;
+  left: 50%;
+  margin-bottom: 4px;
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.year-flag b {
+  font-weight: 600;
+}
+.year-flag > span {
+  color: rgb(var(--text-2));
+  font-variant-numeric: tabular-nums;
 }
 .year-bars i {
   width: min(12px, 40%);
@@ -11599,22 +11675,10 @@ html[data-month-step="prev"]::view-transition-new(page-content) {
 .year-month small {
   overflow: hidden;
   max-width: 100%;
-  font-size: 9.5px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-.year-notes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 22px;
-  margin: 0;
-  padding: 10px 22px 20px;
-  color: rgb(var(--text));
-  font-size: 12px;
-}
-.year-notes span {
-  text-transform: none;
 }
 @media (max-width: 760px) {
   .reports-page {
@@ -11627,16 +11691,44 @@ html[data-month-step="prev"]::view-transition-new(page-content) {
   .year-stats div:last-child {
     grid-column: 1 / -1;
   }
+  .year-plot {
+    --year-h: 72px;
+    padding: 12px 16px 0;
+  }
   .year-chart {
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 4px;
-    padding: 16px 12px 4px;
   }
-  .year-bars {
-    height: 72px;
+  /*
+   * Sem espaço para a coluna da média: o nome dela desce para baixo dos
+   * meses, numa linha só, com um pedaço do fio tracejado à frente.
+   */
+  .year-plot {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .year-notes {
-    padding: 8px 16px 18px;
+  .year-axis {
+    min-width: 0;
+    height: auto;
+    margin-top: 4px;
+  }
+  .year-axis::before {
+    top: 50%;
+    bottom: auto;
+    width: 14px;
+  }
+  .year-axis > span {
+    position: static;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding-left: 20px;
+    transform: none;
+  }
+  .year-axis small {
+    order: -1;
+  }
+  /* Na coluna estreita só o nome; o valor do mês já vem embaixo. */
+  .year-flag > span {
+    display: none;
   }
 }
 
@@ -13708,23 +13800,24 @@ input[type="number"] {
   color: rgb(var(--expense));
 }
 
-/* Retrato do ano: valores do mês escolhido. */
+/*
+ * Retrato do ano: a linha embaixo do gráfico, sem caixa. Com um mês apontado,
+ * os valores dele; sem nenhum, o melhor e o pior mês por extenso.
+ */
 .year-readout {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 14px;
-  min-height: 44px;
-  margin: 16px 22px 0;
-  padding: 8px 14px;
-  border: 1px solid rgb(var(--border));
-  border-radius: var(--radius);
+  gap: 4px 22px;
+  min-height: 32px;
+  margin: 8px 22px 18px;
   color: rgb(var(--text-2));
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
 .year-readout.idle {
-  color: rgb(var(--text-2));
+  color: rgb(var(--text));
+  font-size: 12px;
 }
 .year-readout-name {
   color: rgb(var(--text));
@@ -13741,16 +13834,9 @@ input[type="number"] {
   margin-left: auto;
   min-height: 32px;
 }
-.year-month.active {
-  border-color: rgb(var(--border-strong));
-  background: rgb(var(--text) / 0.04);
-}
-.year-chart {
-  padding-top: 12px;
-}
 @media (max-width: 760px) {
   .year-readout {
-    margin: 14px 17px 0;
+    margin: 8px 16px 16px;
   }
   .year-readout .text-button {
     margin-left: 0;
