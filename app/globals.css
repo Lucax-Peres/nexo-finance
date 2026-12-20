@@ -9972,10 +9972,12 @@ input[type="number"] {
    Previsão confiável: resultado em âmbar, quanto dá para gastar por dia,
    premissas que se ligam e desligam.
    ===================================================================== */
+/* No topo da Visão geral a célula estica até a altura das contas ao lado:
+   o texto fica no alto, na linha do título "Próximas contas". */
 .allowance {
   --allowance-color: rgb(var(--income));
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 16px;
   margin: 0 22px;
   padding: 14px 16px;
