@@ -417,8 +417,10 @@
 .kpi:has(.kpi-link) {
   transition: background-color var(--dur-1) var(--ease-out);
 }
-.kpi:has(.kpi-link):hover {
-  background: rgb(var(--text) / 0.03);
+@media (hover: hover) {
+  .kpi:has(.kpi-link):hover {
+    background: rgb(var(--text) / 0.03);
+  }
 }
 .kpi-link:focus-visible {
   outline-offset: -2px;
@@ -697,9 +699,12 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-.tx-table tbody tr:not(.tx-day):hover,
-.recent tbody tr:hover {
-  background: rgb(var(--text) / 0.025);
+/* Só com mouse: no toque o fundo grudaria na linha tocada. */
+@media (hover: hover) {
+  .tx-table tbody tr:not(.tx-day):hover,
+  .recent tbody tr:hover {
+    background: rgb(var(--text) / 0.025);
+  }
 }
 /*
  * O dia: um divisor baixo (28px no computador), só com a data em 12px. O

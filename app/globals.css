@@ -675,8 +675,11 @@ td {
 tr:last-child td {
   border-bottom: 0;
 }
-tbody tr:hover {
-  background: rgb(var(--surface-2) / 0.267);
+/* Fundo de linha ao passar o mouse: só com mouse (no toque ele grudaria). */
+@media (hover: hover) {
+  tbody tr:hover {
+    background: rgb(var(--surface-2) / 0.267);
+  }
 }
 .recent .table-scroll {
   margin-top: 16px;
@@ -2762,9 +2765,11 @@ tbody tr.row-selected {
     background-color 0.2s,
     transform 0.2s;
 }
-.due-card:hover {
-  border-color: rgb(var(--border-strong));
-  background: rgb(var(--surface));
+@media (hover: hover) {
+  .due-card:hover {
+    border-color: rgb(var(--border-strong));
+    background: rgb(var(--surface));
+  }
 }
 .due-card.soon {
   border-color: rgb(var(--warning));
@@ -7679,9 +7684,13 @@ textarea::placeholder {
   outline: 2px solid rgb(var(--focus));
   outline-offset: -2px;
 }
-.spend-ring-legend li:hover,
 .spend-ring-legend li.active {
   background: rgb(var(--text) / 0.04);
+}
+@media (hover: hover) {
+  .spend-ring-legend li:hover {
+    background: rgb(var(--text) / 0.04);
+  }
 }
 .spend-ring-legend i {
   width: 9px;
@@ -8284,8 +8293,11 @@ textarea::placeholder {
   cursor: pointer;
   transition: background-color 0.15s;
 }
-.compare-list button:hover {
-  background: rgb(var(--text) / 0.035);
+/* Fundo de linha ao passar o mouse: só com mouse (no toque ele grudaria). */
+@media (hover: hover) {
+  .compare-list button:hover {
+    background: rgb(var(--text) / 0.035);
+  }
 }
 .compare-list button:focus-visible {
   outline: 2px solid rgb(var(--focus));
@@ -8493,9 +8505,13 @@ textarea::placeholder {
   cursor: pointer;
   transition: background-color 0.15s;
 }
-.year-month:hover:not(:disabled),
 .year-month.active {
   background: rgb(var(--text) / 0.035);
+}
+@media (hover: hover) {
+  .year-month:hover:not(:disabled) {
+    background: rgb(var(--text) / 0.035);
+  }
 }
 .year-month:disabled {
   cursor: default;
@@ -8697,9 +8713,13 @@ textarea::placeholder {
   text-align: left;
   cursor: pointer;
 }
-.tag-row:hover,
 .tag-list li.open .tag-row {
   background: rgb(var(--text) / 0.035);
+}
+@media (hover: hover) {
+  .tag-row:hover {
+    background: rgb(var(--text) / 0.035);
+  }
 }
 .tag-row:focus-visible {
   outline: 2px solid rgb(var(--focus));
@@ -8755,8 +8775,10 @@ textarea::placeholder {
   text-align: left;
   cursor: pointer;
 }
-.tag-rows button:hover {
-  background: rgb(var(--text) / 0.03);
+@media (hover: hover) {
+  .tag-rows button:hover {
+    background: rgb(var(--text) / 0.03);
+  }
 }
 .tag-rows span {
   display: flex;
@@ -10097,9 +10119,11 @@ input[type="number"] {
     background-color 0.15s,
     border-color 0.15s;
 }
-.assumption:hover {
-  border-color: rgb(var(--border-strong));
-  background: rgb(var(--text) / 0.025);
+@media (hover: hover) {
+  .assumption:hover {
+    border-color: rgb(var(--border-strong));
+    background: rgb(var(--text) / 0.025);
+  }
 }
 .assumption input {
   position: absolute;
