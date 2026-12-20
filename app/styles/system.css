@@ -503,6 +503,30 @@ th,
   }
 }
 
+/* ===== Rótulo curto no celular ===== */
+
+/* No celular só o rótulo curto aparece; o inteiro continua para o leitor de
+   tela (fora da vista, não escondido), então o nome acessível não muda. */
+.label-short {
+  display: none;
+}
+@media (max-width: 760px) {
+  .label-long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .label-short {
+    display: inline;
+  }
+}
+
 /* ===== Cor de categoria nova: as sete séries de gasto ===== */
 
 .swatch-picker {

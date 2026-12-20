@@ -4172,7 +4172,14 @@ export default function FinanceApp({
                           <Filter size={16} />
                         </span>
                         <div>
-                          <small>Quando a descrição contém</small>
+                          <small>
+                            <span className="label-long">
+                              Quando a descrição contém
+                            </span>
+                            <span className="label-short" aria-hidden="true">
+                              Contém
+                            </span>
+                          </small>
                           <strong>“{r.keyword}”</strong>
                         </div>
                         <ArrowRight size={16} />
