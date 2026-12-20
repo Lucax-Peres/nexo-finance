@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { palette } from "@/lib/palette";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Oika",
@@ -7,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    background_color: "#080f20",
-    theme_color: "#0b1628",
+    background_color: palette.dark.bg,
+    theme_color: palette.dark.bg,
     lang: "pt-BR",
     // Android: "Compartilhar" a statement from the bank's app straight into
     // the import (the service worker holds the file until the app reads it).

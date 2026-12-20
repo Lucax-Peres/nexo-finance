@@ -1,5 +1,5 @@
 "use client";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import {
   CalendarClock,
   Check,
@@ -14,9 +14,10 @@ import {
   ShoppingBag,
   Trash2,
   Wallet,
-} from "lucide-react";
+} from "@/components/icons";
 import { Button, cn } from "./ui/button";
 import Sheet from "./sheet";
+import { Stat, StatStrip } from "./stat";
 import type { State } from "@/lib/domain";
 import {
   addMonths,
@@ -398,32 +399,6 @@ function BuyForm({
   );
 }
 
-function Stat({
-  icon,
-  label,
-  value,
-  detail,
-  children,
-}: {
-  icon: ReactNode;
-  label: string;
-  value: string;
-  detail: string;
-  children?: ReactNode;
-}) {
-  // The value has the card's whole width: it shrinks or wraps, never cut.
-  return (
-    <article className="purchases-stat">
-      <header>
-        <span className="purchases-stat-icon">{icon}</span>
-        <small>{label}</small>
-      </header>
-      <strong>{value}</strong>
-      <span>{detail}</span>
-      {children}
-    </article>
-  );
-}
 
 export default function PurchasesPage({
   state,
@@ -653,12 +628,14 @@ export default function PurchasesPage({
 
   return (
     <div className="purchases-page">
-      <section className="purchases-summary" aria-label="Controle do mês dos planos de compra">
+      <StatStrip label="Controle do mês dos planos de compra" className="purchases-summary">
         <Stat
-          icon={<CalendarClock size={18} />}
+          as="article"
+          className="purchases-stat"
+          icon={<CalendarClock size={14} />}
           label="Parcelas deste mês"
           value={money(month.dueThisMonth)}
-          detail={
+          meta={
             month.late
               ? `${month.late} ${month.late === 1 ? "parcela atrasada" : "parcelas atrasadas"}`
               : month.dueCount
@@ -669,22 +646,28 @@ export default function PurchasesPage({
           }
         />
         <Stat
-          icon={<Wallet size={18} />}
+          as="article"
+          className="purchases-stat"
+          icon={<Wallet size={14} />}
           label="Falta pagar"
           value={money(month.remaining)}
-          detail={`${month.activeCount} ${month.activeCount === 1 ? "compra parcelada" : "compras parceladas"}`}
+          meta={`${month.activeCount} ${month.activeCount === 1 ? "compra parcelada" : "compras parceladas"}`}
         />
         <Stat
-          icon={<CheckCircle2 size={18} />}
+          as="article"
+          className="purchases-stat"
+          icon={<CheckCircle2 size={14} />}
           label="Já pago"
           value={money(month.paid)}
-          detail="Das parcelas registradas aqui"
+          meta="Das parcelas registradas aqui"
         />
         <Stat
-          icon={<PiggyBank size={18} />}
+          as="article"
+          className="purchases-stat"
+          icon={<PiggyBank size={14} />}
           label="Guardado para os planos"
           value={money(month.saved)}
-          detail={
+          meta={
             month.plannedTotal
               ? `de ${money(month.plannedTotal)} planejados`
               : "Nada planejado ainda"
@@ -698,7 +681,7 @@ export default function PurchasesPage({
             />
           </span>
         </Stat>
-      </section>
+      </StatStrip>
       {orphans.length > 0 && (
         <div className="cal-planned purchases-orphans" role="note">
           <span className="cal-planned-icon" aria-hidden="true">
@@ -827,18 +810,18 @@ export default function PurchasesPage({
                     </p>
                   )}
                   <div className="purchase-actions">
-                    {/* Saving towards the plan is the everyday step; once it is
-                        all saved, buying becomes the main one. */}
+                    {/* Repeated on every card, so outline: the filled button
+                        is the page's own ("Novo plano"). */}
                     <Button
                       size="sm"
-                      variant={p.saved >= p.price ? "outline" : "default"}
+                      variant="outline"
                       onClick={() => toggle(p.id, "save")}
                     >
                       <PiggyBank size={15} /> Guardar
                     </Button>
                     <Button
                       size="sm"
-                      variant={p.saved >= p.price ? "default" : "outline"}
+                      variant="outline"
                       onClick={() => toggle(p.id, "buy")}
                     >
                       <PackageCheck size={15} /> Comprado

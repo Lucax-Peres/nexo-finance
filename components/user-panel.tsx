@@ -11,7 +11,7 @@ import {
   Settings,
   ShieldCheck,
   Trash2,
-} from "lucide-react";
+} from "@/components/icons";
 import { Button, cn } from "./ui/button";
 
 /** Profile picture, or the first letter of the name when there is none (or it fails to load). */

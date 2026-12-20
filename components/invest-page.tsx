@@ -1,6 +1,9 @@
 "use client";
 import { useTheme } from "@/lib/theme";
 import { chartColors } from "@/lib/chart-colors";
+import { ChartTooltip } from "./charts/chart-tooltip";
+import { useChartMotion } from "./charts/use-chart-motion";
+import { investAxis } from "@/lib/chart-data";
 import { useEffect, useMemo, useState } from "react";
 import {
   Area,
@@ -23,8 +26,9 @@ import {
   Target,
   TrendingUp,
   Trophy,
-} from "lucide-react";
+} from "@/components/icons";
 import { cn } from "./ui/button";
+import { Stat, StatStrip } from "./stat";
 import {
   cdiPercentToAnnual,
   compareProducts,
@@ -133,6 +137,7 @@ type RateKind = "cdi" | "fixed" | "ipca";
 
 export default function InvestPage() {
   const palette = chartColors(useTheme());
+  const chartMotion = useChartMotion();
   const [market, setMarket] = useState<MarketData | null>(null),
     [status, setStatus] = useState<"loading" | "ready" | "error">("loading"),
     [reload, setReload] = useState(0);
@@ -210,12 +215,13 @@ export default function InvestPage() {
     return growth.series
       .filter((p, i) => i % step === 0 || i === growth.series.length - 1)
       .map((p) => ({
-        name:
-          p.month % 12 === 0 && p.month ? `${p.month / 12}a` : `${p.month}m`,
+        month: p.month,
         Investido: p.invested / 100,
         Bruto: p.value / 100,
       }));
   }, [growth]);
+  // One unit on the time axis, evenly spaced: years with light quarter marks.
+  const axis = useMemo(() => investAxis(months), [months]);
 
   const ranking = useMemo(
     () =>
@@ -257,37 +263,36 @@ export default function InvestPage() {
 
   return (
     <div className="invest-page">
-      <section className="indicator-grid" aria-label="Indicadores do mercado">
+      <StatStrip label="Indicadores do mercado" className="indicator-grid">
         {indicatorCards.map((card) => {
           const reading = live[card.key];
           // A rate the Banco Central did not return is left out, not shown empty.
           if (!reading && status === "ready") return null;
           return (
-            <article
+            <Stat
               key={card.key}
+              as="article"
               className={cn("indicator", status === "loading" && "loading")}
-            >
-              <span className="indicator-label">
-                <card.icon size={15} /> {card.label}
-              </span>
-              <strong>
-                {reading
+              icon={<card.icon size={14} />}
+              label={card.label}
+              value={
+                reading
                   ? card.format(reading)
                   : status === "loading"
                     ? "…"
-                    : "—"}
-              </strong>
-              <small>
-                {reading
+                    : "—"
+              }
+              meta={
+                reading
                   ? card.note(reading)
                   : status === "loading"
                     ? "Consultando o Banco Central"
-                    : "Indisponível agora"}
-              </small>
-            </article>
+                    : "Indisponível agora"
+              }
+            />
           );
         })}
-      </section>
+      </StatStrip>
       <p className="indicator-source">
         <Info size={13} />
         {status === "error"
@@ -501,73 +506,120 @@ export default function InvestPage() {
                     </dd>
                   </div>
                 </dl>
-                <div className="sim-chart">
+                <div className="sim-chart chart-rules">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart
                       data={chart}
-                      margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+                      margin={{ top: 34, right: 12, left: 12, bottom: 0 }}
                     >
                       <defs>
-                        <linearGradient
-                          id="sim-fill"
-                          x1="0"
-                          y1="0"
-                          x2="0"
-                          y2="1"
-                        >
-                          <stop
-                            offset="0%"
-                            stopColor={palette.incomeFill}
-                            stopOpacity={0.25}
-                          />
-                          <stop
-                            offset="95%"
-                            stopColor={palette.incomeFill}
-                            stopOpacity={0}
-                          />
+                        <linearGradient id="sim-fill" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor={palette.incomeFill} stopOpacity={0.16} />
+                          <stop offset="100%" stopColor={palette.incomeFill} stopOpacity={0} />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid
-                        stroke={palette.grid}
-                        strokeDasharray="3 5"
-                        vertical={false}
-                      />
+                      {/* Colour and dash from .chart-rules (charts.css). */}
+                      <CartesianGrid vertical={false} />
                       <XAxis
-                        dataKey="name"
-                        axisLine={false}
+                        dataKey="month"
+                        type="number"
+                        domain={[0, months]}
+                        ticks={[...axis.major.map((t) => t.month), ...axis.minor]}
+                        interval={0}
+                        axisLine={{ stroke: palette.tick, strokeOpacity: 0.4 }}
                         tickLine={false}
-                        tick={{ fill: palette.tick, fontSize: 11 }}
-                        minTickGap={18}
-                      />
-                      <YAxis
-                        width={64}
-                        axisLine={false}
-                        tickLine={false}
-                        tick={{ fill: palette.tick, fontSize: 11 }}
-                        tickFormatter={(v: number) => compact(v * 100)}
-                      />
-                      <Tooltip
-                        contentStyle={{
-                                ...palette.tooltip,
-                          borderRadius: 10,
+                        tickSize={0}
+                        tick={(p: { x: number | string; y: number | string; payload: { value: number } }) => {
+                          const major = axis.major.find((t) => t.month === p.payload.value);
+                          return (
+                            <g transform={`translate(${p.x},${p.y})`}>
+                              <line
+                                y1={0}
+                                y2={major ? 5 : 3}
+                                stroke={palette.tick}
+                                strokeOpacity={major ? 1 : 0.45}
+                              />
+                              {major && (
+                                <text dy={18} textAnchor="middle" className="chart-tick">
+                                  {major.label}
+                                </text>
+                              )}
+                            </g>
+                          );
                         }}
-                        formatter={(v) => money(Number(v) * 100)}
                       />
-                      <Area
-                        type="monotone"
-                        dataKey="Bruto"
-                        stroke={palette.income}
-                        strokeWidth={2}
-                        fill="url(#sim-fill)"
+                      {/* No y axis: the end values are written on the lines. */}
+                      <YAxis hide domain={[0, "auto"]} />
+                      <Tooltip
+                        cursor={{ stroke: palette.tick, strokeWidth: 1, strokeDasharray: "2 3" }}
+                        isAnimationActive={false}
+                        content={({ active, payload }) => {
+                          const row = payload?.[0]?.payload as
+                            | (typeof chart)[number]
+                            | undefined;
+                          if (!active || !row) return null;
+                          const years = Math.floor(row.month / 12),
+                            rest = row.month % 12;
+                          return (
+                            <ChartTooltip
+                              title={
+                                row.month === 0
+                                  ? "Hoje"
+                                  : [
+                                      years && `${years} ${years === 1 ? "ano" : "anos"}`,
+                                      rest && `${rest} ${rest === 1 ? "mês" : "meses"}`,
+                                    ]
+                                      .filter(Boolean)
+                                      .join(" e ")
+                              }
+                              note={row.month ? `mês ${row.month}` : undefined}
+                              rows={[
+                                { label: "Com rendimento", value: money(row.Bruto * 100), color: palette.income },
+                                { label: "Investido", value: money(row.Investido * 100), color: palette.tick, dashed: true },
+                                { label: "Rendeu", value: money((row.Bruto - row.Investido) * 100), total: true },
+                              ]}
+                            />
+                          );
+                        }}
                       />
-                      <Area
-                        type="monotone"
-                        dataKey="Investido"
-                        stroke={palette.expense}
-                        strokeWidth={1.5}
-                        strokeDasharray="4 4"
-                        fill="none"
-                      />
+                      {(
+                        [
+                          ["Bruto", "Com rendimento", palette.income, "url(#sim-fill)", undefined, true],
+                          ["Investido", "Investido", palette.tick, "none", "3 4", false],
+                        ] as const
+                      ).map(([key, label, color, fill, dash, above]) => (
+                        <Area
+                          key={key}
+                          type="monotone"
+                          dataKey={key}
+                          stroke={color}
+                          strokeWidth={1.5}
+                          strokeDasharray={dash}
+                          fill={fill}
+                          isAnimationActive={chartMotion}
+                          activeDot={{ r: 3.5, strokeWidth: 1.5, stroke: color, fill: palette.tooltip.background }}
+                          dot={(d: { cx?: number; cy?: number; index?: number }) =>
+                            d.index === chart.length - 1 && d.cx !== undefined && d.cy !== undefined ? (
+                              <g key={`${key}-end`}>
+                                <circle cx={d.cx} cy={d.cy} r={3.5} fill={palette.tooltip.background} stroke={color} strokeWidth={1.5} />
+                                <text
+                                  className="chart-end-label"
+                                  x={d.cx - 8}
+                                  y={d.cy + (above ? -22 : 24)}
+                                  textAnchor="end"
+                                >
+                                  <tspan className="chart-end-name">{label}</tspan>
+                                  <tspan className="num chart-end-value" x={d.cx - 8} dy={13}>
+                                    {compact(chart[chart.length - 1][key] * 100)}
+                                  </tspan>
+                                </text>
+                              </g>
+                            ) : (
+                              <g key={`${key}-${d.index}`} />
+                            )
+                          }
+                        />
+                      ))}
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>

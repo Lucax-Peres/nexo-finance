@@ -1,10 +1,13 @@
 "use client";
-import { useChartInk } from "@/lib/theme";
-import { useRef, useState } from "react";
-import { ArrowRight, Hash, TrendingDown, TrendingUp } from "lucide-react";
+import { useInk } from "@/lib/theme";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowRight, Tags, TrendingDown, TrendingUp } from "@/components/icons";
 import type { Category, Transaction } from "@/lib/domain";
 import { brl, brlCompact } from "@/lib/money";
 import { categoryVsAverage, tagTotals, yearPortrait } from "@/lib/reports";
+import { dailySpending, heatmapDays, yearSpendingMean } from "@/lib/chart-data";
+import { realized } from "@/lib/planned";
+import { SpendingHeatmap } from "./charts/spending-heatmap";
 
 const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const monthName = (month: string) => monthNames[Number(month.slice(5, 7)) - 1] ?? month;
@@ -33,11 +36,12 @@ export function CategoryAverage({
   onPick: (category: string) => void;
   onMore?: () => void;
 }) {
-  // Charts keep spending away from the green-teal of income.
-  const ink = useChartInk();
+  // Category colours come from the palette series (lib/chart-colors.ts).
+  const ink = useInk();
   const all = categoryVsAverage(rows, categories, month, today),
     items = limit ? all.slice(0, limit) : all,
     scale = Math.max(1, ...items.map((c) => Math.max(c.current, c.average))),
+    firstAverage = items.findIndex((c) => c.average > 0),
     current = month === today.slice(0, 7);
   return (
     <section className="panel compare-panel" aria-labelledby="compare-title">
@@ -50,14 +54,10 @@ export function CategoryAverage({
               : "A média aparece quando houver meses anteriores com lançamentos"}
           </p>
         </div>
-        <span className="compare-key" aria-hidden="true">
-          <span><i className="now" />Mês</span>
-          <span><i className="avg" />Média</span>
-        </span>
       </div>
       {items.length ? (
         <ul className="compare-list">
-          {items.map((c) => (
+          {items.map((c, i) => (
             <li key={c.id}>
               <button
                 type="button"
@@ -65,7 +65,7 @@ export function CategoryAverage({
                 aria-label={`${c.name}: ${brl(c.current)} no mês${c.change === null ? (c.months ? ", nada no mesmo período dos meses anteriores" : "") : `, ${Math.abs(c.change)}% ${c.change >= 0 ? "acima" : "abaixo"} da média de ${brl(c.average)}`}. Ver lançamentos`}
               >
                 <span className="compare-name">
-                  <i style={{ background: ink(c.color) }} />
+                  <i style={{ background: ink(c) }} />
                   {c.name}
                 </span>
                 <span className="compare-value">{brl(c.current)}</span>
@@ -74,14 +74,17 @@ export function CategoryAverage({
                     className="now"
                     style={{
                       width: `${(c.current / scale) * 100}%`,
-                      background: ink(c.color),
+                      background: ink(c),
                     }}
                   />
                   {c.average > 0 && (
                     <i
                       className="avg"
                       style={{ left: `${(c.average / scale) * 100}%` }}
-                    />
+                    >
+                      {/* The tick is named once, on the first row that has one. */}
+                      {i === firstAverage && <span>média</span>}
+                    </i>
                   )}
                 </span>
                 <span
@@ -129,7 +132,37 @@ export function CategoryAverage({
   );
 }
 
-/** The year in twelve pairs of bars, with the best and the worst month. */
+/**
+ * What went out on each day of the month, as a calendar heatmap (entries that
+ * already happened; planned ones are in the Calendário). A day opens there.
+ */
+export function DailySpending({
+  rows,
+  month,
+  today,
+  onPickDay,
+}: {
+  rows: Transaction[];
+  month: string;
+  today: string;
+  onPickDay: (date: string) => void;
+}) {
+  const days = useMemo(
+    () => heatmapDays(month, dailySpending(realized(rows, today))),
+    [rows, month, today],
+  );
+  return <SpendingHeatmap days={days} today={today} onPickDay={onPickDay} />;
+}
+
+/** Compact signed amount for the chart: "+9,4 mil", "−1,2 mil". */
+const signedCompact = (cents: number) =>
+  `${cents >= 0 ? "+" : ""}${brlCompact(cents).replace(/^(−?)R\$\s?/, "$1")}`;
+
+/**
+ * The year as one bar chart: a pair of bars (in, out) per month on a shared
+ * baseline, a light line at the usual spending, and the best and the worst
+ * month named above their bars.
+ */
 export function YearPortrait({
   rows,
   year,
@@ -142,8 +175,9 @@ export function YearPortrait({
   onPickMonth: (month: string) => void;
 }) {
   const y = yearPortrait(rows, year, today),
-    scale = Math.max(1, ...y.months.map((m) => Math.max(m.income, m.expenses)));
-  // The month under the pointer or focus shows its values above the bars. On
+    scale = Math.max(1, ...y.months.map((m) => Math.max(m.income, m.expenses))),
+    mean = yearSpendingMean(y.months, today.slice(0, 7));
+  // The month under the pointer or focus shows its values under the chart. On
   // touch, the first tap shows them and the second opens the month.
   const [active, setActive] = useState<string | null>(null),
     pointer = useRef("mouse");
@@ -161,7 +195,7 @@ export function YearPortrait({
       <div className="panel-heading">
         <div>
           <h2 id="year-title">Retrato de {year}</h2>
-          <p>O que entrou e saiu em cada mês. Escolha um mês para ver os valores e abri-lo.</p>
+          <p>O que entrou e saiu em cada mês. Passe o mouse ou toque num mês para ver os valores e abri-lo.</p>
         </div>
         <span className="compare-key" aria-hidden="true">
           <span><i className="in" />Entradas</span>
@@ -183,107 +217,140 @@ export function YearPortrait({
           <small>{brl(y.averageLeft)} por mês, em média</small>
         </div>
       </div>
+      <div
+        className="year-plot"
+        style={
+          mean === null
+            ? undefined
+            : { ["--year-mean" as string]: `${(mean / scale) * 100}%` }
+        }
+      >
+        <ul
+          className={mean === null ? "year-chart" : "year-chart with-mean"}
+          style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}
+          onPointerLeave={(e) => {
+            if (e.pointerType === "mouse") setActive(null);
+          }}
+          onKeyDown={() => (pointer.current = "keyboard")}
+        >
+          {shown.map((m) => {
+            const flag =
+              y.best?.month === m.month ? "melhor" : y.worst?.month === m.month ? "pior" : null;
+            return (
+              <li key={m.month}>
+                <button
+                  type="button"
+                  className={[
+                    "year-month",
+                    m.empty && "empty",
+                    m.month === today.slice(0, 7) && "current",
+                    active === m.month && "active",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  disabled={m.empty}
+                  aria-describedby={active === m.month ? "year-readout" : undefined}
+                  onPointerDown={(e) => (pointer.current = e.pointerType)}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType === "mouse") setActive(m.month);
+                  }}
+                  onFocus={() => {
+                    if (pointer.current !== "touch") setActive(m.month);
+                  }}
+                  onClick={() => {
+                    if (pointer.current === "touch" && active !== m.month) {
+                      setActive(m.month);
+                      return;
+                    }
+                    onPickMonth(m.month);
+                  }}
+                  aria-label={
+                    m.empty
+                      ? `${monthName(m.month)}: sem lançamentos`
+                      : `${monthName(m.month)}: entrou ${brl(m.income)}, saiu ${brl(m.expenses)}, ${m.balance >= 0 ? "sobrou" : "faltou"} ${brl(Math.abs(m.balance))}`
+                  }
+                >
+                  <span className="year-bars" aria-hidden="true">
+                    {flag && (
+                      <span
+                        className={flag === "melhor" ? "year-flag pos" : "year-flag neg"}
+                        style={{ bottom: `${(Math.max(m.income, m.expenses) / scale) * 100}%` }}
+                      >
+                        <b>{flag}</b>
+                        <span> · {signedCompact(m.balance)}</span>
+                      </span>
+                    )}
+                    {m.income > 0 && (
+                      <i className="in" style={{ height: `${(m.income / scale) * 100}%` }} />
+                    )}
+                    {m.expenses > 0 && (
+                      <i className="out" style={{ height: `${(m.expenses / scale) * 100}%` }} />
+                    )}
+                  </span>
+                  <span className="year-label">
+                    {monthName(m.month)}
+                    {m.month === today.slice(0, 7) && <em> até hoje</em>}
+                  </span>
+                  {!m.empty && (
+                    <small className={m.balance >= 0 ? "pos" : "neg"}>
+                      {signedCompact(m.balance)}
+                    </small>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {mean !== null && (
+          <span className="year-axis" aria-hidden="true">
+            <span>
+              <b>{brlCompact(mean)}</b>
+              <small>saída média</small>
+            </span>
+          </span>
+        )}
+      </div>
       <YearReadout
         month={shown.find((m) => m.month === active) ?? null}
         today={today}
         onOpen={onPickMonth}
-      />
-      <ul
-        className="year-chart"
-        style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}
-        onPointerLeave={(e) => {
-          if (e.pointerType === "mouse") setActive(null);
-        }}
-        onKeyDown={() => (pointer.current = "keyboard")}
       >
-        {shown.map((m) => (
-          <li key={m.month}>
-          <button
-            type="button"
-            className={[
-              "year-month",
-              m.empty && "empty",
-              y.best?.month === m.month && "best",
-              y.worst?.month === m.month && "worst",
-              m.month === today.slice(0, 7) && "current",
-              active === m.month && "active",
-            ]
-              .filter(Boolean)
-              .join(" ")}
-            disabled={m.empty}
-            aria-describedby={active === m.month ? "year-readout" : undefined}
-            onPointerDown={(e) => (pointer.current = e.pointerType)}
-            onPointerEnter={(e) => {
-              if (e.pointerType === "mouse") setActive(m.month);
-            }}
-            onFocus={() => {
-              if (pointer.current !== "touch") setActive(m.month);
-            }}
-            onClick={() => {
-              if (pointer.current === "touch" && active !== m.month) {
-                setActive(m.month);
-                return;
-              }
-              onPickMonth(m.month);
-            }}
-            aria-label={
-              m.empty
-                ? `${monthName(m.month)}: sem lançamentos`
-                : `${monthName(m.month)}: entrou ${brl(m.income)}, saiu ${brl(m.expenses)}, ${m.balance >= 0 ? "sobrou" : "faltou"} ${brl(Math.abs(m.balance))}`
-            }
-          >
-            <span className="year-bars" aria-hidden="true">
-              {m.income > 0 && (
-                <i className="in" style={{ height: `${(m.income / scale) * 100}%` }} />
-              )}
-              {m.expenses > 0 && (
-                <i className="out" style={{ height: `${(m.expenses / scale) * 100}%` }} />
-              )}
-            </span>
-            <span className="year-label">
-              {monthName(m.month)}
-              {m.month === today.slice(0, 7) && <em> até hoje</em>}
-            </span>
-            {!m.empty && (
-              <small className={m.balance >= 0 ? "pos" : "neg"}>
-                {m.balance >= 0 ? "+" : ""}
-                {brlCompact(m.balance).replace(/^(−?)R\$\s?/, "$1")}
-              </small>
+        {(y.best || y.worst) && (
+          <>
+            {y.best && (
+              <span>
+                <b className="pos">Melhor mês:</b> {monthName(y.best.month)}, sobraram{" "}
+                {brl(y.best.balance)}
+              </span>
             )}
-          </button>
-          </li>
-        ))}
-      </ul>
-      {(y.best || y.worst) && (
-        <p className="year-notes">
-          {y.best && (
-            <span>
-              <b className="pos">Melhor mês:</b> {monthName(y.best.month)}, sobraram{" "}
-              {brl(y.best.balance)}
-            </span>
-          )}
-          {y.worst && (
-            <span>
-              <b className="neg">Mês mais pesado:</b> {monthName(y.worst.month)},{" "}
-              {y.worst.balance >= 0 ? "sobraram só" : "faltaram"}{" "}
-              {brl(Math.abs(y.worst.balance))}
-            </span>
-          )}
-        </p>
-      )}
+            {y.worst && (
+              <span>
+                <b className="neg">Mês mais pesado:</b> {monthName(y.worst.month)},{" "}
+                {y.worst.balance >= 0 ? "sobraram só" : "faltaram"}{" "}
+                {brl(Math.abs(y.worst.balance))}
+              </span>
+            )}
+          </>
+        )}
+      </YearReadout>
     </section>
   );
 }
 
-/** The values of the month picked in the year portrait, or a hint. */
+/**
+ * The line under the year portrait: the values of the month picked or, with
+ * none picked, the best and the worst month in words (`children`).
+ */
 function YearReadout({
   month: m,
   today,
   onOpen,
+  children,
 }: {
   month: ReturnType<typeof yearPortrait>["months"][number] | null;
   today: string;
   onOpen: (month: string) => void;
+  children?: ReactNode;
 }) {
   return (
     <div className={m ? "year-readout" : "year-readout idle"} id="year-readout">
@@ -314,7 +381,7 @@ function YearReadout({
           </button>
         </>
       ) : (
-        <span>Passe o mouse ou toque num mês para ver os valores.</span>
+        children
       )}
     </div>
   );
@@ -342,7 +409,6 @@ export function TagReport({
           <h2 id="tags-title">Etiquetas</h2>
           <p>Quanto custou cada viagem, obra ou projeto, somando todos os meses</p>
         </div>
-        <Hash size={18} aria-hidden="true" />
       </div>
       {tags.length ? (
         <ul className="tag-list">
@@ -389,8 +455,11 @@ export function TagReport({
         </ul>
       ) : (
         <div className="tag-empty">
+          <span className="tag-empty-icon" aria-hidden="true">
+            <Tags size={20} />
+          </span>
           <p>
-            Ainda não há etiquetas. Ao lançar ou editar, abra <b>Etiquetas e
+            <strong>Nenhuma etiqueta ainda.</strong> Ao lançar ou editar, abra <b>Etiquetas e
             observação</b> e escreva, por exemplo, <b>viagem-floripa</b>. Os
             lançamentos de vários meses e categorias se somam aqui.
           </p>

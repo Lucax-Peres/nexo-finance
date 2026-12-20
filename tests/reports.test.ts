@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  categories,
   emptyState,
   parseTags,
   transactionSchema,
@@ -16,7 +17,8 @@ import {
   orderedCategories,
   parentProblem,
 } from "../lib/categories";
-import { awayFromIncome } from "../lib/chart-colors";
+import { categoryRole, categorySwatches, newCategoryColor } from "../lib/chart-colors";
+import { palette, type Role } from "../lib/palette";
 import { parseHex, rgbToOklch } from "../lib/oklch";
 import {
   axisTicks,
@@ -236,13 +238,56 @@ test("eixo: poucos valores redondos que cobrem o zero e os extremos", () => {
   assert.deepEqual(axisTicks(0, 0), [0, 100]);
 });
 
-test("gráficos: categoria verde-azulada não se confunde com a cor de entrada", () => {
-  const hue = (c: string) => rgbToOklch(parseHex(c).rgb).h;
-  // Alimentação (teal) moves to sky blue, far from the income teal (#28d8ca).
-  const food = awayFromIncome("#22d3c5");
-  assert.notEqual(food, "#22d3c5");
-  assert.ok(Math.abs(hue(food) - hue("#28d8ca")) >= 30);
-  // Other hues and greys stay as they are.
-  for (const c of ["#7c91ff", "#f8b86c", "#f47ba0", "#7f91ac"])
-    assert.equal(awayFromIncome(c), c);
+test("gráficos: categoria de gasto nunca usa a cor de entrada", () => {
+  const income = ["chart-1", "accent", "income"];
+  // Built-in spending categories: one series each, none of them the income green.
+  const spending = categories.filter((c) => c.id !== "income");
+  const roles = spending.map((c) => categoryRole(c));
+  assert.equal(new Set(roles).size, roles.length);
+  for (const r of roles) assert.ok(!income.includes(r), r);
+  assert.equal(categoryRole({ id: "income" }), "chart-1");
+  // Created categories keep their hue, snapped to a spending series; a teal
+  // one (the old Alimentação) does not become income.
+  for (const color of ["#22d3c5", "#47d9a3", "#7c91ff", "#f8b86c", "#f47ba0"])
+    assert.ok(!income.includes(categoryRole({ id: "x", color })), color);
+  assert.equal(categoryRole({ id: "x", color: "#888888" }), "text-3");
+  // A stored series colour (the picker's default, a built-in default) draws
+  // as that series, in either theme's hex.
+  for (const t of ["dark", "light"] as const)
+    for (let n = 2; n <= 8; n++) {
+      const r = `chart-${n}` as Role;
+      assert.equal(categoryRole({ id: "x", color: palette[t][r] }), r, `${t}/${r}`);
+    }
+  assert.equal(categoryRole({ id: "x", color: newCategoryColor }), "chart-4");
+  assert.equal(categoryRole(undefined), "text-3");
+  // Colours stored with the earlier palette keep their series.
+  const earlier: [string, Role][] = [
+    ["#E39A7F", "chart-2"], ["#A4492F", "chart-2"], ["#D9B26A", "chart-3"], ["#9DB4C6", "chart-4"],
+    ["#B79AB8", "chart-5"], ["#A9B88A", "chart-6"], ["#D4A5A0", "chart-7"], ["#9A5A56", "chart-7"],
+    ["#C9B99A", "chart-8"],
+  ];
+  for (const [color, r] of earlier) assert.equal(categoryRole({ id: "x", color }), r, color);
+  // Built-in categories are drawn by id, whatever colour was stored with them.
+  assert.equal(categoryRole({ id: "food", color: "#E39A7F" }), "chart-3");
+});
+
+test("categorias: Moradia e Alimentação, as duas maiores fatias, em matizes distantes", () => {
+  // Petrol and teal read as one band in the donut; one of the two goes warm.
+  for (const t of ["dark", "light"] as const) {
+    const hue = (id: string) => rgbToOklch(parseHex(palette[t][categoryRole({ id })]).rgb).h;
+    const d = Math.abs(hue("home") - hue("food")) % 360;
+    assert.ok(Math.min(d, 360 - d) >= 90, `${t}: ${Math.min(d, 360 - d).toFixed(0)}°`);
+  }
+});
+
+test("categorias: o seletor de cor oferece só as sete séries de gasto", () => {
+  assert.deepEqual(
+    categorySwatches.map((s) => s.role),
+    ["chart-2", "chart-3", "chart-4", "chart-5", "chart-6", "chart-7", "chart-8"],
+  );
+  for (const s of categorySwatches) {
+    assert.equal(categoryRole({ id: "x", color: s.color }), s.role, s.name);
+    assert.ok(s.name.length > 0);
+  }
+  assert.ok(categorySwatches.some((s) => s.color === newCategoryColor), "a cor inicial está entre as opções");
 });

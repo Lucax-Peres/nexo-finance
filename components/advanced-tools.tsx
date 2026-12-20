@@ -17,8 +17,10 @@ import ReceiptCapture from "./receipt-capture";
 import { emptyPlanning } from "@/lib/planning";
 import { parseAmount } from "@/lib/import";
 import { brl } from "@/lib/money";
+import { palette } from "@/lib/palette";
 import { resultText } from "@/lib/glossary";
 import SummaryLine from "./summary-line";
+import { Stat, StatStrip } from "./stat";
 // Hidden as "R$ •••" in discreet mode.
 const money = (n: number) => brl(n || 0);
 const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -29,8 +31,9 @@ const reais = (cents: number) =>
   (cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const date = (value: number) =>
   new Date(value).toLocaleString("pt-BR", { timeZone: "America/Cuiaba" });
-const sections = [
-  ["analysis", "Comparar e prever"],
+// [id, label, shorter label for phones (the full one stays the accessible name)]
+const sections: [string, string, string?][] = [
+  ["analysis", "Comparar e prever", "Comparar"],
   ["reconcile", "Conciliação"],
   ["receipt", "Comprovantes"],
   ["history", "Histórico"],
@@ -50,6 +53,9 @@ type Mutate = (
   action: Record<string, unknown>,
   update: (state: State) => State,
 ) => Promise<boolean>;
+/** Printed pages use the light palette: ink on paper. */
+const ink = { text: palette.light.text, muted: palette.light["text-2"], rule: palette.light.border };
+
 export default function AdvancedTools({
   state,
   month,
@@ -174,10 +180,10 @@ export default function AdvancedTools({
     printable.document.write(`<!doctype html><html lang="pt-BR"><head>
       <meta charset="utf-8"><title>Oika - Fechamento ${month}</title>
       <style>
-        body{font-family:Arial,sans-serif;color:#172033;padding:32px}h1{margin-bottom:4px}
-        .muted{color:#667085}.stats{display:flex;gap:16px;margin:24px 0}
-        .stat{border:1px solid #d9deea;border-radius:10px;padding:16px;min-width:160px}
-        table{width:100%;border-collapse:collapse}th,td{text-align:left;border-bottom:1px solid #e5e7eb;padding:10px}
+        body{font-family:Arial,sans-serif;color:${ink.text};padding:32px}h1{margin-bottom:4px}
+        .muted{color:${ink.muted}}.stats{display:flex;gap:16px;margin:24px 0}
+        .stat{border:1px solid ${ink.rule};border-radius:10px;padding:16px;min-width:160px}
+        table{width:100%;border-collapse:collapse}th,td{text-align:left;border-bottom:1px solid ${ink.rule};padding:10px}
         @media print{body{padding:0}.stat{break-inside:avoid}}
       </style></head><body>
       <h1>Fechamento Oika · ${month}</h1>
@@ -211,9 +217,9 @@ export default function AdvancedTools({
     printable.document.write(`<!doctype html><html lang="pt-BR"><head>
       <meta charset="utf-8"><title>Oika - Relatório ${year}</title>
       <style>
-        body{font-family:Arial,sans-serif;color:#172033;padding:32px}table{width:100%;border-collapse:collapse}
-        th,td{text-align:left;border-bottom:1px solid #e5e7eb;padding:8px}
-        .stats{display:flex;gap:16px;margin:20px 0}.stat{border:1px solid #d9deea;border-radius:10px;padding:14px}
+        body{font-family:Arial,sans-serif;color:${ink.text};padding:32px}table{width:100%;border-collapse:collapse}
+        th,td{text-align:left;border-bottom:1px solid ${ink.rule};padding:8px}
+        .stats{display:flex;gap:16px;margin:20px 0}.stat{border:1px solid ${ink.rule};border-radius:10px;padding:14px}
         @media print{body{padding:0}.stat{break-inside:avoid}}
       </style></head><body>
       <h1>Relatório anual Oika · ${year}</h1>
@@ -246,7 +252,7 @@ export default function AdvancedTools({
   return (
     <div className="advanced-tools">
       <nav className="advanced-tabs" aria-label="Ferramentas da central">
-        {sections.map(([id, label]) => (
+        {sections.map(([id, label, short]) => (
           <button
             key={id}
             aria-pressed={tab === id}
@@ -256,7 +262,16 @@ export default function AdvancedTools({
               setPending(null);
             }}
           >
-            {label}
+            {short ? (
+              <>
+                <span className="label-long">{label}</span>
+                <span className="label-short" aria-hidden="true">
+                  {short}
+                </span>
+              </>
+            ) : (
+              label
+            )}
           </button>
         ))}
       </nav>
@@ -320,18 +335,20 @@ export default function AdvancedTools({
                 </tbody>
               </table>
             </div>
-            <div className="advanced-stats">
-              <article>
-                <span>Descrições recorrentes observadas</span>
-                <strong>{money(recurring.total)}</strong>
-                <small>Presentes em três meses ou mais</small>
-              </article>
-              <article>
-                <span>Demais despesas do mês</span>
-                <strong>{money(recurring.occasional)}</strong>
-                <small>Inclui compras parceladas</small>
-              </article>
-            </div>
+            <StatStrip as="div" label="Recorrentes e demais despesas" className="advanced-stats">
+              <Stat
+                as="article"
+                label="Descrições recorrentes observadas"
+                value={money(recurring.total)}
+                meta="Presentes em três meses ou mais"
+              />
+              <Stat
+                as="article"
+                label="Demais despesas do mês"
+                value={money(recurring.occasional)}
+                meta="Inclui compras parceladas"
+              />
+            </StatStrip>
             {recurring.items.length > 0 && (
               <div className="table-scroll">
                 <table className="recurring-observed">

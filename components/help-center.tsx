@@ -15,7 +15,7 @@ import {
   Tags,
   Upload,
   Wallet,
-} from "lucide-react";
+} from "@/components/icons";
 import { normalize } from "@/lib/domain";
 
 const guides = [

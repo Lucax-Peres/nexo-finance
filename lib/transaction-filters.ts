@@ -254,3 +254,29 @@ export function groupByDay(rows: Transaction[]) {
   }
   return groups;
 }
+
+const shortWeekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const shortMonths = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+/**
+ * The divider above a day in Transações: "Hoje", "Ontem" or the short date
+ * ("Ter, 27 out"), short enough for one line on a phone.
+ */
+export function dayLabel(date: string, today: string) {
+  if (date === today) return "Hoje";
+  const yesterday = new Date(`${today}T12:00:00Z`);
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  if (date === yesterday.toISOString().slice(0, 10)) return "Ontem";
+  const d = new Date(`${date}T12:00:00Z`);
+  return `${shortWeekdays[d.getUTCDay()]}, ${d.getUTCDate()} ${shortMonths[d.getUTCMonth()]}`;
+}
+
+/**
+ * What a day added up to (income minus expenses), shown beside its divider
+ * only when it has two entries or more: with one, the row already says it.
+ * Null when there is nothing to add up.
+ */
+export function dayTotal(group: ReturnType<typeof groupByDay>[number]) {
+  if (group.rows.length < 2 || (!group.expenses && !group.income)) return null;
+  return group.income - group.expenses;
+}

@@ -1,5 +1,7 @@
 import { test, expect, type Locator } from "@playwright/test";
 import ExcelJS from "exceljs";
+import { themeChrome } from "../../lib/theme-boot";
+import { origin } from "./origin";
 
 /** "Tipo" in the entry form: Saiu or Entrou, the rarer ones under "Mais opções". */
 async function pickType(form: Locator, type: string) {
@@ -729,6 +731,19 @@ test("transações: filtros por tipo, valor e busca, ordenação e agrupamento p
   );
   // Ordered by date, the list is split by day.
   await expect(page.locator(".tx-day").getByText("Hoje")).toBeVisible();
+  // Three entries today: the divider shows the day's total (1.000 in, 350 out),
+  // and it ends on the same right edge as the amounts below it.
+  await expect(page.locator(".tx-day .tx-day-total")).toHaveText(/\+R\$\s?650,00$/);
+  const textRight = (selector: string) =>
+    page.evaluate((selector) => {
+      const cell = document.querySelector(selector)!;
+      const range = document.createRange();
+      range.selectNode([...cell.childNodes].filter((n) => n.nodeType === 3).at(-1)!);
+      return range.getBoundingClientRect().right;
+    }, selector);
+  expect(
+    Math.abs((await textRight(".tx-day .tx-day-total")) - (await textRight(".tx-table .cell-amount"))),
+  ).toBeLessThan(1);
   await page.getByLabel("Ordenar lançamentos").selectOption("amount-desc");
   await expect(names).toHaveText(["Salário", "Mercado grande", "Pix amigo"]);
   await expect(page.locator(".tx-day")).toHaveCount(0);
@@ -863,11 +878,11 @@ test("login real, persistência privada, isolamento entre os dois membros e orig
     (t: { description: string }) => t.description === "Só pessoa A",
   );
   const second = await browser.newContext({
-    baseURL: "http://127.0.0.1:3001",
+    baseURL: origin,
     extraHTTPHeaders: { "x-forwarded-for": "203.0.113.77" },
   });
   const login = await second.request.post("/api/auth/sign-in/email", {
-    headers: { Origin: "http://127.0.0.1:3001" },
+    headers: { Origin: origin },
     data: {
       email: "test-b@example.test",
       password: "TestOnly-Long-Password-2026",
@@ -879,14 +894,14 @@ test("login real, persistência privada, isolamento entre os dois membros e orig
     other.transactions.map((t: { description: string }) => t.description),
   ).toEqual(["Despesa da casa"]);
   await second.request.post("/api/finance", {
-    headers: { Origin: "http://127.0.0.1:3001" },
+    headers: { Origin: origin },
     data: { action: "delete", id: personal.id },
   });
   expect(
     (await (await page.request.get("/api/finance")).json()).transactions,
   ).toHaveLength(2);
   const duplicate = await page.request.post("/api/finance", {
-    headers: { Origin: "http://127.0.0.1:3001" },
+    headers: { Origin: origin },
     data: { action: "transactions", transactions: before.transactions },
   });
   expect((await duplicate.json()).inserted).toBe(0);
@@ -930,7 +945,7 @@ test("login real, persistência privada, isolamento entre os dois membros e orig
   expect(
     (
       await request.post("/api/auth/sign-up/email", {
-        headers: { Origin: "http://127.0.0.1:3001" },
+        headers: { Origin: origin },
         data: {
           email: "third@example.test",
           password: "Long-third-password123",
@@ -1054,8 +1069,8 @@ test("planos de compra: planejar, guardar, comprar e ver nos bens da casa", asyn
   await add("Air fryer", "600,00", "high");
   const card = page.locator(".purchase-card", { hasText: "Air fryer" });
   await expect(card).toBeVisible();
-  // Saving towards the plan is the main button; "Comprado" comes second.
-  await expect(card.getByRole("button", { name: "Guardar" })).toHaveClass(/btn-primary/);
+  // Repeated on every card, so both are outline: the filled button is the page's own.
+  await expect(card.getByRole("button", { name: "Guardar" })).toHaveClass(/btn-outline/);
   await expect(card.getByRole("button", { name: "Comprado" })).toHaveClass(/btn-outline/);
   // Big totals keep every digit on a phone: the value shrinks or wraps, never "R$ 3.89…".
   await add("Carro", "123.456,78");
@@ -1451,18 +1466,20 @@ test("calendário: arrastar muda a data, desfazer volta, e conta mensal muda só
   const days = page.locator(".calendar-grid .calendar-day");
   const note = page.locator(".calendar-page .inline-note");
 
-  // Drag "Aluguel" from day 10 to day 15.
-  await days.nth(9).locator(".calendar-chip", { hasText: "Aluguel" }).dragTo(days.nth(14));
+  // Drag "Aluguel" from day 10 to day 15. A cell shows the amount and a status
+  // dot; the name is in the mark's title (and in the day panel).
+  const aluguel = '.calendar-mark[title^="Aluguel"]';
+  await days.nth(9).locator(aluguel).dragTo(days.nth(14));
   await expect(note).toContainText(`Aluguel agora em 15/${mm}.`);
-  await expect(days.nth(14)).toContainText("Aluguel");
-  await expect(days.nth(9)).not.toContainText("Aluguel");
+  await expect(days.nth(14).locator(aluguel)).toHaveText(/^R\$\s1\.000,00$/);
+  await expect(days.nth(9).locator(aluguel)).toHaveCount(0);
   const agenda = page.locator(".calendar-month-list");
   await expect(agenda.locator(".cal-agenda-day", { hasText: "Aluguel" }).locator(".cal-date strong")).toHaveText("15");
 
   // Undo puts it back.
   await note.getByRole("button", { name: "Desfazer" }).click();
   await expect(note).toContainText(`Aluguel agora em 10/${mm}.`);
-  await expect(days.nth(9)).toContainText("Aluguel");
+  await expect(days.nth(9).locator(aluguel)).toHaveCount(1);
 
   // A monthly bill moves only in this month, from the "⋯" menu.
   await days.nth(11).click();
@@ -1474,7 +1491,7 @@ test("calendário: arrastar muda a data, desfazer volta, e conta mensal muda só
   await sheet.locator("input[type=date]").fill(`${next}-20`);
   await sheet.getByRole("button", { name: "Mover" }).click();
   await expect(note).toContainText(`Internet agora em 20/${mm}.`);
-  await expect(days.nth(19)).toContainText("Internet");
+  await expect(days.nth(19).locator('.calendar-mark[title^="Internet"]')).toHaveCount(1);
   await page.getByLabel("Período").selectOption(after);
   await expect(agenda.locator(".cal-agenda-day", { hasText: "Internet" }).locator(".cal-date strong")).toHaveText("12");
 
@@ -1507,7 +1524,7 @@ test("tema claro e escuro: botão no topo, escolha guardada no aparelho e sem pi
   await expect(html).toHaveAttribute("data-theme", "light");
   expect(
     await page.evaluate(() => document.querySelector('meta[name="theme-color"]')?.getAttribute("content")),
-  ).toBe("#f4f6f9");
+  ).toBe(themeChrome.light);
   await page.getByRole("button", { name: "Usar tema escuro" }).click();
   await expect(html).toHaveAttribute("data-theme", "dark");
   // "Automático" follows the system.
@@ -1616,7 +1633,7 @@ test("retrato do ano no celular: o primeiro toque mostra os valores, o segundo a
   browser,
 }) => {
   const context = await browser.newContext({
-    baseURL: "http://127.0.0.1:3001",
+    baseURL: origin,
     hasTouch: true,
     isMobile: true,
     viewport: { width: 390, height: 844 },
