@@ -1019,7 +1019,10 @@
 .calendar-mark.in::before {
   background: rgb(var(--income));
 }
+/* Entrada que não veio: anel de 8px (miolo vazio de 5px), não um ponto. */
 .calendar-mark.in.overdue::before {
+  width: 8px;
+  height: 8px;
   background: none;
   box-shadow: inset 0 0 0 1.5px rgb(var(--income));
 }
@@ -1054,6 +1057,10 @@
   .calendar-mark::before {
     width: 5px;
     height: 5px;
+  }
+  .calendar-mark.in.overdue::before {
+    width: 7px;
+    height: 7px;
   }
 }
 .cal-money {

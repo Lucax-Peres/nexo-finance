@@ -1205,10 +1205,15 @@ tr:last-child td {
   padding: 0 11px;
   text-align: left;
 }
-.command-results button:hover,
 .command-results button:focus-visible {
   background: rgb(var(--surface-2));
   color: rgb(var(--accent));
+}
+@media (hover: hover) {
+  .command-results button:hover {
+    background: rgb(var(--surface-2));
+    color: rgb(var(--accent));
+  }
 }
 .command-shortcuts {
   display: flex;
@@ -6551,11 +6556,17 @@ th:hover .th-idle,
 }
 .cal-status.today::before { background: var(--cal-card); }
 .cal-status.overdue::before { background: var(--cal-late); }
-/* Entrada que não veio: o anel vazio no verde de entrada (na legenda, "Não
-   recebido"); o ocre fica só para o que há a pagar. */
+/* Entrada que não veio: um anel vazio no verde de entrada (na legenda, "Não
+   recebido"); o ocre fica só para o que há a pagar. 8px com traço de 1.5px,
+   para o miolo vazio (5px) aparecer também em tela comum; a margem menor
+   mantém o texto no mesmo lugar. */
 .cal-status.overdue.in::before {
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
   background: none;
   box-shadow: inset 0 0 0 1.5px var(--cal-inflow);
+  vertical-align: 0;
 }
 /* Pago (ou recebido): nada a fazer, o ponto apagado. */
 .cal-status.paid::before { background: rgb(var(--text-3)); }
@@ -9267,8 +9278,10 @@ textarea::placeholder {
   text-align: left;
   cursor: pointer;
 }
-.cal-more-menu button:hover {
-  background: rgb(var(--text) / 0.05);
+@media (hover: hover) {
+  .cal-more-menu button:hover {
+    background: rgb(var(--text) / 0.05);
+  }
 }
 .cal-more-menu button.danger {
   color: rgb(var(--expense));
