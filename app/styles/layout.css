@@ -198,8 +198,8 @@
 
 /* ===================================================================
    Visão geral: grade de 12 colunas
-   Ordem de leitura: o resultado do mês, a cascata (.overview-flow),
-   para onde vai o dinheiro, os seis meses, a previsão e os lançamentos.
+   A ordem na tela é a ordem do DOM (e do Tab): o resultado do mês, a
+   cascata (.overview-flow), os gráficos, a previsão e os lançamentos.
    =================================================================== */
 .overview-grid {
   display: grid;
@@ -213,42 +213,34 @@
   min-width: 0;
   margin: 0;
 }
-/* Os invólucros antigos somem da grade: os painéis entram nela direto. */
-.overview-grid > .chart-grid,
-.overview-grid > .bottom-grid {
-  display: contents;
-}
-.overview-grid > .hero {
-  order: 1;
-}
-.overview-grid > .recap-card,
-.overview-grid > .first-steps {
-  order: 2;
-}
 /* A cascata do fluxo de caixa (outra parte do redesign) ocupa a largura toda. */
 .overview-grid > .overview-flow {
-  order: 3;
   grid-column: 1 / -1;
 }
-.overview-grid .spending {
-  order: 4;
-  grid-column: span 5;
+/* Os dois gráficos lado a lado, na mesma grade de 12 colunas. */
+.overview-grid > .chart-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 24px;
+}
+.overview-grid .chart-grid > .panel {
   align-self: stretch;
   margin: 0;
 }
 .overview-grid .evolution {
-  order: 5;
   grid-column: span 7;
-  align-self: stretch;
-  margin: 0;
 }
-.overview-grid > .forecast-card {
-  order: 6;
+/*
+ * "Para onde vai seu dinheiro" vem primeiro na tela. Por enquanto só aqui,
+ * com order, dentro de .chart-grid: a troca das duas <section> no markup
+ * fica para a integração (a parte dos gráficos mexe dentro delas).
+ */
+.overview-grid .spending {
+  order: -1;
+  grid-column: span 5;
 }
-.overview-grid .recent {
-  order: 7;
-  grid-column: 1 / -1;
-  margin: 0;
+.overview-grid > .bottom-grid {
+  display: block;
 }
 @media (max-width: 1100px) {
   .overview-grid .spending,
@@ -257,8 +249,11 @@
   }
 }
 @media (max-width: 760px) {
-  .overview-grid {
+  .overview-grid,
+  .overview-grid > .chart-grid {
     gap: 16px;
+  }
+  .overview-grid {
     padding-bottom: 32px;
   }
 }
@@ -349,7 +344,7 @@
   flex-direction: column;
   gap: 4px;
   min-width: 0;
-  padding: 24px;
+  padding: 24px 32px;
   grid-column: span 2;
   order: 3;
 }
@@ -398,7 +393,8 @@
 .kpi.out .kpi-value {
   font-size: var(--text-2xl);
 }
-.kpi.in .kpi-value {
+.kpi.in .kpi-value,
+.kpi.balance .kpi-value {
   color: rgb(var(--income));
 }
 .kpi.balance.negative .kpi-value {
@@ -650,7 +646,7 @@
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
-    scroll-padding-inline: 16px;
+    scroll-padding-inline: 24px;
     scrollbar-width: none;
   }
   .hero-kpis::-webkit-scrollbar {

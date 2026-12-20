@@ -2821,28 +2821,7 @@ export default function FinanceApp({
                   <MonthRecapCard state={state} today={currentDate()} />
                 )}
                 {hasData && firstStepsCard}
-                {ready && hasData && (
-                  <MonthForecast
-                    state={state}
-                    rows={state.transactions}
-                    month={month}
-                    today={currentDate()}
-                    busy={busy}
-                    onOpenCalendar={() => go("calendar")}
-                    onSaveIncome={saveExpectedIncome}
-                    onSaveAssumptions={(off) =>
-                      mutate(
-                        {
-                          action: "forecastAssumptions",
-                          assumptions: { off },
-                        },
-                        (s) => ({ ...s, forecastAssumptions: { off } }),
-                      )
-                    }
-                  />
-                )}
                 {state.transactions.length > 0 && (
-                <>
                 <div className="chart-grid">
                   <section className="panel evolution">
                     <div className="panel-heading">
@@ -3087,7 +3066,28 @@ export default function FinanceApp({
                     )}
                   </section>
                 </div>
-
+                )}
+                {ready && hasData && (
+                  <MonthForecast
+                    state={state}
+                    rows={state.transactions}
+                    month={month}
+                    today={currentDate()}
+                    busy={busy}
+                    onOpenCalendar={() => go("calendar")}
+                    onSaveIncome={saveExpectedIncome}
+                    onSaveAssumptions={(off) =>
+                      mutate(
+                        {
+                          action: "forecastAssumptions",
+                          assumptions: { off },
+                        },
+                        (s) => ({ ...s, forecastAssumptions: { off } }),
+                      )
+                    }
+                  />
+                )}
+                {state.transactions.length > 0 && (
                 <div className="bottom-grid">
                   <section className="panel recent">
                     <div className="panel-heading">
@@ -3107,7 +3107,6 @@ export default function FinanceApp({
                     )}
                   </section>
                 </div>
-                </>
                 )}
               </div>
             )}

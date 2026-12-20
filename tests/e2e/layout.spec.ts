@@ -94,11 +94,7 @@ for (const [label, data] of [["vazio", empty], ["com dados", seeded]] as const)
   ] as const)
     test(`enquadramento: nada encosta na borda (${device}, ${label})`, async ({ page }) => {
       await page.setViewportSize(viewport);
-      await page.addInitScript((d) => {
-        if (sessionStorage.getItem("seeded")) return;
-        sessionStorage.setItem("seeded", "1");
-        localStorage.setItem("nexo-local-v1", JSON.stringify(d));
-      }, data);
+      await seed(page, data);
       await page.goto("/");
       const problems: string[] = [];
       for (const name of pages) {
@@ -168,4 +164,21 @@ test.describe("toque", () => {
     await touch("touchEnd");
     await expect(period).toHaveValue(back(1, "01").slice(0, 7));
   });
+});
+
+test("Visão geral: a ordem na tela é a ordem do DOM (e do Tab)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seed(page, seeded);
+  await page.goto("/");
+  await expect(page.locator(".overview-grid > .hero")).toBeVisible();
+  // Each top-level section starts no higher than the one before it in the DOM.
+  const sections = await page.locator(".overview-grid > *").evaluateAll((els) =>
+    els.map((el) => ({
+      name: String(el.className).split(" ").slice(0, 2).join("."),
+      top: Math.round(el.getBoundingClientRect().top),
+    })),
+  );
+  expect(sections.length).toBeGreaterThan(3);
+  const outOfOrder = sections.filter((s, i) => i > 0 && s.top < sections[i - 1].top);
+  expect(outOfOrder, JSON.stringify(sections)).toEqual([]);
 });
