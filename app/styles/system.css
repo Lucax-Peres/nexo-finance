@@ -176,77 +176,137 @@
 
 /* ===== Avisos do topo ===== */
 
-/* Sem fundo nem caixa: uma linha fina embaixo; cor só no ponto e no ícone. */
+/* Sem fundo nem caixa: uma linha fina embaixo; cor só no ponto e no ícone.
+   A cor dos links dos avisos vem da regra de links, acima. */
 .demo-banner,
 .due-banner {
+  display: flex;
+  align-items: center;
   min-height: 40px;
   margin-top: 8px;
   padding: 8px 0;
-  border: 0;
   border-bottom: 1px solid rgb(var(--border));
-  border-radius: 0;
-  background: none;
   color: rgb(var(--text-2));
   font-size: 12px;
-  animation: none;
+}
+.demo-banner {
+  justify-content: space-between;
+  gap: 7px;
+  white-space: nowrap;
+}
+.demo-banner > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 .demo-banner strong,
 .due-banner-local strong {
   color: rgb(var(--text));
   font-weight: 600;
 }
+.demo-banner .status-dot {
+  margin-right: 3px;
+}
+.demo-banner button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.demo-banner > button:not(.banner-close) {
+  margin-left: auto;
+}
+.demo-banner .banner-detail,
+.due-banner-local .banner-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.due-banner {
+  gap: 12px;
+}
 .due-banner p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
   color: rgb(var(--text));
   font-size: 13px;
+  line-height: 1.5;
 }
 .due-banner-icon {
-  width: auto;
-  height: auto;
-  background: none;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
   color: rgb(var(--warning));
 }
 .due-banner-icon svg {
   width: 16px;
   height: 16px;
+  animation: bell-ring 1.4s ease-in-out 0.4s 2;
+  transform-origin: 50% 10%;
 }
 .due-banner-open {
+  order: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: none;
   font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.due-banner-close {
+  order: 3;
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: rgb(var(--text-2));
 }
 /* O espaço local entra na mesma linha do aviso, depois de um traço fino. */
 .due-banner.with-local {
-  flex-wrap: nowrap;
+  row-gap: 8px;
 }
 .due-banner.with-local > p:not(.due-banner-local) {
   flex: 0 1 auto;
 }
 .due-banner .due-banner-local {
   order: 1;
+  display: flex;
   flex: 1 1 auto;
-  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px 6px;
   min-width: 0;
   margin: 0;
   padding: 0 0 0 12px;
-  border-top: 0;
   border-left: 1px solid rgb(var(--border));
+  color: rgb(var(--text-2));
+  font-size: 12px;
   white-space: nowrap;
 }
-.due-banner-local .banner-detail {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .due-banner-local button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   margin-left: auto;
   padding: 4px 0;
-}
-.due-banner-open {
-  order: 2;
-}
-.due-banner-close {
-  order: 3;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  font-weight: 600;
 }
 @media (max-width: 760px) {
-  .due-banner.with-local {
+  .due-banner {
     flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .due-banner p {
+    flex: 1 1 60%;
   }
   .due-banner .due-banner-local {
     order: 4;
@@ -254,69 +314,15 @@
     padding: 0;
     border-left: 0;
   }
-  .due-banner-open {
-    margin-left: 0;
+  .due-banner-local button {
+    min-height: 36px;
   }
-}
-
-/* ===== Agenda e Calendário: cartões neutros, estado no ponto ou no ícone ===== */
-
-/* A pagar em ocre, a receber em verde. */
-.calendar-page {
-  --cal-payment: rgb(var(--warning));
-  --cal-bill: rgb(var(--warning));
-}
-.calendar-entry {
-  background: rgb(var(--surface-2));
-}
-.cal-icon {
-  background: rgb(var(--surface));
-  box-shadow: inset 0 0 0 1px rgb(var(--border));
-}
-/* Etiquetas do dia: sem barra por dentro da pílula; um ponto de 6px. */
-.calendar-chip,
-.calendar-chip.paid,
-.calendar-chip.launched,
-.calendar-chip.launched.in {
-  padding-left: 14px;
-  background: rgb(var(--surface-2));
-  box-shadow: none;
-  font-size: 11px;
-}
-.calendar-chip {
-  color: rgb(var(--text-2));
-}
-.calendar-chip::before {
-  top: 50%;
-  bottom: auto;
-  left: 5px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  transform: translateY(-50%);
-}
-.calendar-chip.launched::before {
-  background: rgb(var(--text-3));
-}
-.calendar-chip.launched.in::before {
-  background: var(--cal-inflow);
-}
-.calendar-mine {
-  background: rgb(var(--surface-2));
-  color: rgb(var(--text-2));
-  font-size: 11px;
 }
 
 /* ===== Sem faixas coloridas em cartões arredondados ===== */
 
 /* Orçamento: a cor da parte num quadradinho de 8px ao lado do título,
    igual à barra dividida. */
-.pb-bucket::before {
-  display: none;
-}
-.pb-bucket.needs {
-  --bucket: rgb(var(--accent));
-}
 .pb-bucket-head h2::before {
   content: "";
   display: inline-block;
@@ -326,11 +332,6 @@
   border-radius: 2px;
   background: var(--bucket);
   vertical-align: 2px;
-}
-/* Compras: a prioridade já está na etiqueta ("Alta"). */
-.purchase-card::before,
-.purchase-good::before {
-  display: none;
 }
 /* Regras: o ícone em tinta neutra, sem azul. */
 .rule-icon {
@@ -363,14 +364,9 @@ th,
   letter-spacing: 0;
   text-transform: none;
 }
-/* Dias da semana e o dia no selo de data: só a inicial maiúscula. */
-.calendar-weekdays span,
-.cal-date small {
+/* Dias da semana: só a inicial maiúscula. */
+.calendar-weekdays span {
   text-transform: capitalize;
-  letter-spacing: 0;
-}
-.cal-date small {
-  font-size: 11px;
 }
 .couple-table thead th {
   color: rgb(var(--text));
@@ -408,6 +404,19 @@ th,
   border: 1px solid rgb(var(--border));
   border-radius: var(--radius);
   background: rgb(var(--surface));
+}
+.purchases-tabs {
+  justify-self: start;
+}
+/* Simulador e Ferramentas: rolam de lado quando não cabem. */
+.sim-tabs,
+.advanced-tabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sim-tabs::-webkit-scrollbar,
+.advanced-tabs::-webkit-scrollbar {
+  display: none;
 }
 .segmented button,
 .sim-tabs button,
@@ -449,8 +458,13 @@ th,
 }
 /* A contagem ao lado do nome ("Planos 3"). */
 .purchases-tabs button span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 20px;
   padding: 0 6px;
   border-radius: 999px;
+  line-height: 1;
   background: rgb(var(--sunken));
   color: rgb(var(--text-2));
   font-size: 11px;
@@ -467,8 +481,14 @@ th,
   .segmented button {
     flex: 1;
   }
+  .segmented button svg {
+    display: none;
+  }
+  /* Um esmaecido na borda mostra que há mais abas. */
   .sim-tabs {
     margin: 14px 16px 0;
+    -webkit-mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
   }
   .purchases-tabs button {
     min-height: 44px;

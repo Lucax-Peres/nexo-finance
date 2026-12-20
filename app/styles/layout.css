@@ -727,12 +727,6 @@
   font-weight: 500;
   font-size: var(--text-lg);
 }
-.cal-date small {
-  margin-top: 0;
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-}
 
 /* ===================================================================
    Transações: linhas compactas agrupadas por dia

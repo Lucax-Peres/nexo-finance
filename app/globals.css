@@ -552,27 +552,6 @@ main {
   max-width: 1740px;
   margin: auto;
 }
-.demo-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 14px;
-  background: rgb(var(--accent-soft));
-  border: 1px solid rgb(var(--border));
-  border-radius: var(--radius-sm);
-  font-size: 10px;
-  color: rgb(var(--text-2));
-  min-height: 36px;
-}
-.demo-banner > span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.demo-banner strong {
-  font-weight: 500;
-  color: rgb(var(--accent));
-}
 .status-dot {
   display: inline-block;
   width: 5px;
@@ -580,18 +559,6 @@ main {
   border-radius: 50%;
   background: rgb(var(--accent));
   flex-shrink: 0;
-}
-.demo-banner .status-dot {
-  margin-right: 3px;
-}
-.demo-banner button {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  border: 0;
-  background: none;
-  color: rgb(var(--accent));
-  font-size: 10px;
 }
 .page-heading {
   display: flex;
@@ -682,29 +649,6 @@ main {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 21px;
-}
-.segmented {
-  display: inline-flex;
-  gap: 4px;
-  background: rgb(var(--surface));
-  border: 1px solid rgb(var(--border));
-  border-radius: var(--radius-sm);
-  padding: 4px;
-}
-.segmented button {
-  border: 0;
-  color: rgb(var(--text-2));
-  background: none;
-  padding: 8px 12px;
-  font-size: 10px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: 4px;
-}
-.segmented button.selected {
-  background: rgb(var(--accent-soft));
-  color: rgb(var(--accent));
 }
 .month-select {
   display: flex;
@@ -2279,20 +2223,8 @@ tbody tr:hover {
   main {
     padding: 16px 17px 0;
   }
-  .demo-banner {
-    font-size: 9px;
-    padding: 10px;
-    gap: 7px;
-  }
   .banner-detail {
     display: none;
-  }
-  .demo-banner button {
-    font-size: 9px;
-    gap: 4px;
-  }
-  .demo-banner > span {
-    gap: 3px;
   }
   .page-heading {
     margin: 27px 0 23px;
@@ -2328,15 +2260,6 @@ tbody tr:hover {
     gap: 12px;
     flex-wrap: wrap;
     margin-bottom: 18px;
-  }
-  .segmented {
-    padding: 3px;
-    gap: 2px;
-  }
-  .segmented button {
-    padding: 8px 9px;
-    font-size: 9px;
-    gap: 5px;
   }
   .month-select {
     padding: 1px 8px;
@@ -2942,24 +2865,6 @@ input[type="checkbox"] {
   display: grid;
   gap: 22px;
 }
-.advanced-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.advanced-tabs button {
-  padding: 10px 14px;
-  border: 1px solid rgb(var(--border));
-  border-radius: var(--radius);
-  color: rgb(var(--text-2));
-  background: rgb(var(--surface));
-  font-size: 12px;
-}
-.advanced-tabs button[aria-pressed="true"] {
-  color: rgb(var(--accent));
-  border-color: rgb(var(--border-strong));
-  background: rgb(var(--accent-soft));
-}
 .reconciliation-row {
   display: flex;
   align-items: center;
@@ -3027,10 +2932,6 @@ input[type="checkbox"] {
   .reconciliation-row {
     align-items: stretch;
     flex-direction: column;
-  }
-  .advanced-tabs button {
-    flex: 1;
-    min-width: 130px;
   }
   .forecast-form,
   .profile-save {
@@ -3139,15 +3040,6 @@ input[type="checkbox"] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
 }
-.pb-bucket {
-  border-top: 3px solid rgb(var(--accent));
-}
-.pb-bucket.wants {
-  border-top-color: rgb(var(--chart-5));
-}
-.pb-bucket.savings {
-  border-top-color: rgb(var(--income));
-}
 .pb-hint {
   min-height: 34px;
   margin: 8px 0 16px;
@@ -3252,10 +3144,6 @@ input[type="checkbox"] {
 .private-badge {
   font-size: 11px;
 }
-.demo-banner,
-.demo-banner button {
-  font-size: 12px;
-}
 .eyebrow {
   font-size: 10px;
 }
@@ -3268,7 +3156,6 @@ input[type="checkbox"] {
 .btn-sm {
   font-size: 11px;
 }
-.segmented button,
 .month-select select {
   font-size: 12px;
 }
@@ -3505,10 +3392,6 @@ tbody tr.row-selected {
   .private-badge {
     font-size: 10px;
   }
-  .demo-banner,
-  .demo-banner button {
-    font-size: 11px;
-  }
 
   /* Cabeçalho compacto: o conteúdo aparece já na primeira tela. */
   .page-heading {
@@ -3532,18 +3415,6 @@ tbody tr.row-selected {
   .filter-bar {
     gap: 10px;
     margin-bottom: 16px;
-  }
-  .segmented {
-    display: flex;
-    width: 100%;
-  }
-  .segmented button {
-    flex: 1;
-    justify-content: center;
-    padding: 9px 6px;
-  }
-  .segmented button svg {
-    display: none;
   }
   .recent .amount {
     font-size: 13px;
@@ -3846,58 +3717,6 @@ tbody tr.row-selected {
     transform: rotate(0);
   }
 }
-.due-banner {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 12px;
-  padding: 10px 10px 10px 12px;
-  border: 1px solid rgb(var(--warning));
-  border-radius: var(--radius);
-  background: rgb(var(--warning-soft));
-  color: rgb(var(--warning));
-  animation: slide-down 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
-}
-.due-banner p {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
-}
-.due-banner-icon {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius);
-  background: rgb(var(--warning-soft));
-  color: rgb(var(--warning));
-}
-.due-banner-icon svg {
-  animation: bell-ring 1.4s ease-in-out 0.4s 2;
-  transform-origin: 50% 10%;
-}
-.due-banner-open {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  border: 0;
-  background: none;
-  color: rgb(var(--warning));
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.due-banner-close {
-  display: grid;
-  place-items: center;
-  border: 0;
-  background: none;
-  color: rgb(var(--text-2));
-  padding: 4px;
-}
 
 /* Central de avisos. */
 .alerts-center {
@@ -4156,18 +3975,6 @@ tbody tr.row-selected {
 }
 
 @media (max-width: 760px) {
-  .due-banner {
-    flex-wrap: wrap;
-    row-gap: 6px;
-  }
-  .due-banner p {
-    flex: 1 1 60%;
-  }
-  .due-banner-open {
-    order: 3;
-    margin-left: 44px;
-  }
-
   .sheet-handle {
     display: block;
     position: relative;
@@ -7032,39 +6839,6 @@ th:hover .th-idle,
   align-items: center;
   gap: 8px;
 }
-.sim-tabs {
-  display: flex;
-  gap: 4px;
-  margin: 16px 22px 0;
-  padding: 4px;
-  border: 1px solid rgb(var(--border));
-  border-radius: var(--radius);
-  background: rgb(var(--bg));
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.sim-tabs::-webkit-scrollbar {
-  display: none;
-}
-.sim-tabs button {
-  display: inline-flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 9px 12px;
-  border: 0;
-  border-radius: var(--radius);
-  background: none;
-  color: rgb(var(--text-2));
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.sim-tabs button[aria-selected="true"] {
-  background: rgb(var(--accent-soft));
-  color: rgb(var(--accent));
-}
 .sim-body {
   display: grid;
   grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.4fr);
@@ -7360,12 +7134,6 @@ th:hover .th-idle,
   .indicator-source svg {
     margin-top: 2px;
   }
-  .sim-tabs {
-    margin: 14px 16px 0;
-  }
-  .sim-tabs button {
-    flex: 0 0 auto;
-  }
   .sim-body {
     padding: 16px 16px 6px;
   }
@@ -7387,7 +7155,6 @@ th:hover .th-idle,
     margin: 8px 16px 18px;
   }
 }
-
 
 /* =====================================================================
    Contas e assinaturas (recorrentes).
@@ -8317,37 +8084,6 @@ th:hover .th-idle,
   background: rgb(var(--accent));
   transition: width 0.3s;
 }
-.purchases-tabs {
-  display: inline-flex;
-  gap: 4px;
-  justify-self: start;
-  padding: 4px;
-  border: 1px solid rgb(var(--border));
-  border-radius: var(--radius);
-  background: rgb(var(--bg));
-}
-.purchases-tabs button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: rgb(var(--text-2));
-  font-size: 13px;
-  font-weight: 600;
-}
-.purchases-tabs button[aria-selected="true"] {
-  background: rgb(var(--accent-soft));
-  color: rgb(var(--text));
-}
-.purchases-tabs span {
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: rgb(var(--surface-2));
-  font-size: 11px;
-}
 .purchases-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
@@ -8373,17 +8109,11 @@ th:hover .th-idle,
 .purchases-empty p {
   margin: 0;
 }
+/* A prioridade já está na etiqueta ("Alta"): sem faixa colorida. */
 .purchase-card,
 .purchase-good {
   display: grid;
   gap: 10px;
-  border-left: 3px solid rgb(var(--accent));
-}
-.purchase-card.high {
-  border-left-color: rgb(var(--expense));
-}
-.purchase-card.low {
-  border-left-color: rgb(var(--text-3));
 }
 .purchase-card header {
   display: flex;
@@ -8688,8 +8418,9 @@ th:hover .th-idle,
 .calendar-page {
   display: grid;
   gap: 18px;
-  --cal-payment: rgb(var(--accent));
-  --cal-bill: rgb(var(--chart-5));
+  /* A pagar em ocre, a receber em verde: a cor fica no ponto e no ícone. */
+  --cal-payment: rgb(var(--warning));
+  --cal-bill: rgb(var(--warning));
   --cal-card: rgb(var(--warning));
   --cal-inflow: rgb(var(--income));
   --cal-warranty: rgb(var(--warning));
@@ -8925,24 +8656,23 @@ th:hover .th-idle,
   box-shadow:
     inset 0 0 0 1px rgb(var(--accent));
 }
+/* Etiqueta do dia: pílula neutra; o tipo num ponto de 6px. */
 .calendar-chip {
   --k: var(--cal-payment);
+  position: relative;
   display: block;
   overflow: hidden;
-  padding: 3px 7px 3px 8px;
+  padding: 3px 7px 3px 14px;
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--k) 18%, rgb(var(--bg)));
-  box-shadow: inset 2px 0 0 var(--k);
-  color: color-mix(in srgb, var(--k) 35%, rgb(var(--text)));
-  font-size: 10.5px;
+  background: rgb(var(--surface-2));
+  color: rgb(var(--text-2));
+  font-size: 11px;
   font-weight: 500;
   line-height: 1.35;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 .calendar-chip.paid {
-  background: rgb(var(--surface));
-  box-shadow: inset 2px 0 0 rgb(var(--border-strong));
   color: rgb(var(--text-3));
   text-decoration: line-through;
 }
@@ -8954,12 +8684,9 @@ th:hover .th-idle,
 }
 /* Already launched: quieter than what is still to happen. */
 .calendar-chip.launched {
-  background: rgb(var(--surface));
-  box-shadow: inset 2px 0 0 rgb(var(--text-3));
   color: rgb(var(--text));
 }
 .calendar-chip.launched.in {
-  box-shadow: inset 2px 0 0 var(--cal-inflow);
   color: rgb(var(--income));
 }
 .calendar-more {
@@ -9036,7 +8763,7 @@ th:hover .th-idle,
   padding: 11px 12px;
   border: 1px solid rgb(var(--border));
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--k) 7%, rgb(var(--surface)));
+  background: rgb(var(--surface-2));
   transition: border-color 0.15s;
 }
 .calendar-entry:hover {
@@ -9047,10 +8774,6 @@ th:hover .th-idle,
 }
 .calendar-entry.paid strong {
   color: rgb(var(--text-2));
-}
-.calendar-entry.overdue:not(.inflow) {
-  border-color: rgb(var(--border));
-  background: rgb(var(--expense) / 0.09);
 }
 .calendar-entry strong,
 .calendar-entry small {
@@ -9089,8 +8812,8 @@ th:hover .th-idle,
   width: 34px;
   height: 34px;
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--k) 15%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k) 22%, transparent);
+  background: rgb(var(--surface));
+  box-shadow: inset 0 0 0 1px rgb(var(--border));
   color: var(--k);
 }
 .cal-icon.payment { --k: var(--cal-payment); }
@@ -9146,9 +8869,9 @@ th:hover .th-idle,
   margin-left: 6px;
   padding: 1px 6px;
   border-radius: 999px;
-  background: rgb(var(--info-soft));
-  color: rgb(var(--info));
-  font-size: 10px;
+  background: rgb(var(--surface-2));
+  color: rgb(var(--text-2));
+  font-size: 11px;
   font-style: normal;
   font-weight: 600;
   vertical-align: 1px;
@@ -9228,12 +8951,12 @@ th:hover .th-idle,
   font-size: 15px;
 }
 .cal-date small {
-  margin-top: -2px;
+  margin-top: 0;
   color: rgb(var(--text-3));
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: capitalize;
 }
 .calendar-entry .cal-date {
   box-shadow: inset 0 2px 0 var(--k);
@@ -11857,9 +11580,6 @@ textarea::placeholder {
   opacity: 1;
   background: rgb(var(--text) / 0.06);
 }
-.demo-banner > button:not(.banner-close) {
-  margin-left: auto;
-}
 
 /* Arrastar para outro dia */
 .calendar-chip.draggable {
@@ -12540,7 +12260,6 @@ svg.lucide {
 /* Fundos de ícone: um contorno fino na cor do próprio ícone, cantos iguais. */
 .stat-icon,
 .transaction-icon,
-.cal-icon,
 .device-icon,
 .help-guide-icon,
 .quick-action-icon,
@@ -12632,18 +12351,6 @@ svg.lucide {
 .topbar-right {
   flex-shrink: 0;
 }
-.demo-banner,
-.demo-banner > span,
-.demo-banner button {
-  white-space: nowrap;
-}
-.demo-banner .banner-detail {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.demo-banner > span {
-  min-width: 0;
-}
 @media (max-width: 1100px) {
   .breadcrumb > svg:first-of-type,
   .breadcrumb > span,
@@ -12664,14 +12371,10 @@ svg.lucide {
   border-radius: var(--radius);
 }
 /* Controles da mesma linha com a mesma altura. */
-.segmented,
 .month-select,
 .heading-actions .btn,
 .filter-bar .btn {
   min-height: 40px;
-}
-.segmented button {
-  min-height: 32px;
 }
 .filter-bar {
   align-items: center;
@@ -12707,21 +12410,6 @@ svg.lucide {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* Abas que rolam de lado, com dica de que há mais. */
-.sim-tabs,
-.advanced-tabs {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.advanced-tabs::-webkit-scrollbar {
-  display: none;
-}
-.advanced-tabs > *,
-.sim-tabs button {
-  flex-shrink: 0;
   white-space: nowrap;
 }
 /* Saldo: a linha do mês só aparece quando o cartão tem largura para ela,
@@ -12937,32 +12625,29 @@ input[type="number"] {
   outline: 2px solid rgb(var(--focus));
   outline-offset: 2px;
 }
-/* Barras de destaque retas, por dentro do canto arredondado. */
-.calendar-chip,
-.calendar-chip.paid {
-  position: relative;
-  box-shadow: none;
-  padding-left: 9px;
-}
 .calendar-chip::before {
   content: "";
   position: absolute;
-  left: 3px;
-  top: 3px;
-  bottom: 3px;
-  width: 2px;
-  border-radius: 2px;
+  top: 50%;
+  left: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
   background: var(--k);
+  transform: translateY(-50%);
 }
 .calendar-chip.paid::before {
   background: rgb(var(--border-strong));
 }
-.pb-bucket,
-.pb-bucket.wants,
-.pb-bucket.savings {
-  position: relative;
-  border-top-width: 1px;
-  border-top-color: rgb(var(--border));
+.calendar-chip.launched::before {
+  background: rgb(var(--text-3));
+}
+.calendar-chip.launched.in::before {
+  background: var(--cal-inflow);
+}
+/* Orçamento: a cor da parte num quadradinho ao lado do título (system.css),
+   igual à barra dividida. Sem faixa no cartão. */
+.pb-bucket {
   --bucket: rgb(var(--accent));
 }
 .pb-bucket.wants {
@@ -12970,38 +12655,6 @@ input[type="number"] {
 }
 .pb-bucket.savings {
   --bucket: rgb(var(--warning));
-}
-.pb-bucket::before {
-  content: "";
-  position: absolute;
-  left: 18px;
-  right: 18px;
-  top: 0;
-  height: 3px;
-  border-radius: 0 0 3px 3px;
-  background: var(--bucket);
-}
-.purchase-card,
-.purchase-good,
-.purchase-card.high,
-.purchase-card.low {
-  position: relative;
-  border-left-width: 1px;
-  border-left-color: rgb(var(--border));
-}
-.purchase-card::before,
-.purchase-good::before {
-  content: "";
-  position: absolute;
-  top: 16px;
-  bottom: 16px;
-  left: 0;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: rgb(var(--accent));
-}
-.purchase-card.high::before {
-  background: rgb(var(--expense));
 }
 /* Orçamento: metas em âmbar, para não confundir com o turquesa das necessidades. */
 .pb-bucket.savings .progress-track i,
@@ -13056,7 +12709,6 @@ input[type="number"] {
   padding: 14px 22px 22px;
 }
 /* Contadores das abas e títulos: número centrado no selo. */
-.purchases-tabs button span,
 .count-badge {
   display: inline-grid;
   place-items: center;
@@ -13064,13 +12716,6 @@ input[type="number"] {
   height: 20px;
   padding: 0 6px;
   line-height: 1;
-}
-/* Abas que rolam: um esmaecido na borda mostra que há mais. */
-@media (max-width: 760px) {
-  .sim-tabs {
-    -webkit-mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
-    mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
-  }
 }
 .tx-head .count-badge,
 .recurring-list .count-badge {
@@ -13833,51 +13478,6 @@ input[type="number"] {
   margin: 2px 0 6px;
 }
 
-/* Um aviso só no topo: o que vence e, embaixo, o espaço local. */
-.due-banner.with-local {
-  flex-wrap: wrap;
-  row-gap: 8px;
-}
-.due-banner .due-banner-local {
-  order: 4;
-  display: flex;
-  flex: 0 0 100%;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
-  margin: 0;
-  padding: 8px 0 0 44px;
-  border-top: 1px solid rgb(var(--text) / 0.06);
-  color: rgb(var(--text-2));
-  font-size: 12px;
-}
-.due-banner-local strong {
-  color: rgb(var(--accent));
-  font-weight: 600;
-}
-.due-banner-local button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-left: auto;
-  padding: 4px 0;
-  border: 0;
-  background: none;
-  color: rgb(var(--accent));
-  font-size: 12px;
-  font-weight: 600;
-}
-@media (max-width: 760px) {
-  .due-banner-local {
-    padding-left: 0;
-  }
-  .due-banner-local .banner-detail {
-    display: none;
-  }
-  .due-banner-local button {
-    min-height: 36px;
-  }
-}
 
 /* Avisos: o texto inteiro, sem cortar no meio. */
 .alerts-group.unusual .due-main strong,
@@ -14475,8 +14075,7 @@ input[type="number"] {
     min-height: 44px;
   }
   .purchase-actions .btn,
-  .purchases-toolbar > .btn,
-  .purchases-tabs button {
+  .purchases-toolbar > .btn {
     min-height: 44px;
   }
   .purchase-actions .btn-icon {
