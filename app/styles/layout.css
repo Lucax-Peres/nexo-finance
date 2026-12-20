@@ -444,22 +444,6 @@
   background: none;
   gap: 24px;
 }
-.hero .allowance-ring {
-  width: 96px;
-  height: 96px;
-}
-.hero .allowance-center strong {
-  font-family: var(--font-serif);
-  font-size: var(--text-md);
-  font-weight: 500;
-  letter-spacing: 0;
-}
-.hero .allowance-center.long strong {
-  font-size: 13px;
-}
-.hero .allowance-center small {
-  font-size: 11px;
-}
 .hero .allowance-eyebrow {
   font-size: 12px;
   font-weight: 500;
@@ -664,19 +648,6 @@
   .hero .hero-allowance {
     gap: 16px;
     padding: 16px 24px;
-  }
-  .hero .allowance-ring {
-    width: 72px;
-    height: 72px;
-  }
-  .hero .allowance-center strong {
-    font-size: 13px;
-  }
-  .hero .allowance-center.long strong {
-    font-size: 11px;
-  }
-  .hero .allowance-center small {
-    font-size: 10px;
   }
   .hero .allowance-value {
     font-size: var(--text-lg);
