@@ -227,17 +227,12 @@
   align-self: stretch;
   margin: 0;
 }
+/* "Para onde vai seu dinheiro" vem primeiro também no DOM: tela e Tab na mesma ordem. */
+.overview-grid .spending {
+  grid-column: span 5;
+}
 .overview-grid .evolution {
   grid-column: span 7;
-}
-/*
- * "Para onde vai seu dinheiro" vem primeiro na tela. Por enquanto só aqui,
- * com order, dentro de .chart-grid: a troca das duas <section> no markup
- * fica para a integração (a parte dos gráficos mexe dentro delas).
- */
-.overview-grid .spending {
-  order: -1;
-  grid-column: span 5;
 }
 .overview-grid > .bottom-grid {
   display: block;

@@ -168,17 +168,37 @@ test.describe("toque", () => {
 
 test("Visão geral: a ordem na tela é a ordem do DOM (e do Tab)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  // Entrance motion moves blocks by a few pixels; measure them at rest.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await seed(page, seeded);
   await page.goto("/");
   await expect(page.locator(".overview-grid > .hero")).toBeVisible();
+  await expect(page.locator(".chart-grid > .spending")).toBeVisible();
+  const boxes = (selector: string) =>
+    page.locator(selector).evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return {
+          name: String(el.className).split(" ").slice(0, 2).join("."),
+          top: Math.round(r.top),
+          left: Math.round(r.left),
+        };
+      }),
+    );
   // Each top-level section starts no higher than the one before it in the DOM.
-  const sections = await page.locator(".overview-grid > *").evaluateAll((els) =>
-    els.map((el) => ({
-      name: String(el.className).split(" ").slice(0, 2).join("."),
-      top: Math.round(el.getBoundingClientRect().top),
-    })),
-  );
+  const sections = await boxes(".overview-grid > *");
   expect(sections.length).toBeGreaterThan(3);
   const outOfOrder = sections.filter((s, i) => i > 0 && s.top < sections[i - 1].top);
   expect(outOfOrder, JSON.stringify(sections)).toEqual([]);
+  // Inside the chart row, reading order: a panel either starts lower than the
+  // one before it, or on the same line and further right.
+  const charts = await boxes(".chart-grid > *");
+  expect(charts.length).toBe(2);
+  const chartsOutOfOrder = charts.filter((c, i) => {
+    if (i === 0) return false;
+    const prev = charts[i - 1];
+    const sameLine = Math.abs(c.top - prev.top) <= 1;
+    return sameLine ? c.left <= prev.left : c.top < prev.top;
+  });
+  expect(chartsOutOfOrder, JSON.stringify(charts)).toEqual([]);
 });

@@ -2839,6 +2839,43 @@ export default function FinanceApp({
                 {hasData && firstStepsCard}
                 {state.transactions.length > 0 && (
                 <div className="chart-grid">
+                  <section className="panel spending">
+                    <div className="panel-heading">
+                      <div>
+                        <h2>Para onde vai seu dinheiro</h2>
+                      </div>
+                      {hasSubcategories ? (
+                        <button
+                          type="button"
+                          className="subtle-chip ring-detail"
+                          aria-pressed={ringDetail}
+                          onClick={() => setRingDetail((v) => !v)}
+                        >
+                          {ringDetail ? "Agrupar" : "Detalhar subcategorias"}
+                        </button>
+                      ) : (
+                        <button
+                          className="icon-plain"
+                          aria-label="Ver categorias"
+                          onClick={() => go("categories")}
+                        >
+                          <Ellipsis size={20} />
+                        </button>
+                      )}
+                    </div>
+                    {ready ? (
+                      <SpendingRing
+                        slices={expenses}
+                        total={totals.expenses}
+                        caption={monthLabel(month).split(" de ")[0]}
+                        onPick={pickCategory}
+                      />
+                    ) : (
+                      <div className="spend-ring-block">
+                        <div className="skeleton skeleton-ring" />
+                      </div>
+                    )}
+                  </section>
                   <section className="panel evolution">
                     <div className="panel-heading">
                       <div>
@@ -2994,43 +3031,6 @@ export default function FinanceApp({
                         </ResponsiveContainer>
                       )}
                     </div>
-                  </section>
-                  <section className="panel spending">
-                    <div className="panel-heading">
-                      <div>
-                        <h2>Para onde vai seu dinheiro</h2>
-                      </div>
-                      {hasSubcategories ? (
-                        <button
-                          type="button"
-                          className="subtle-chip ring-detail"
-                          aria-pressed={ringDetail}
-                          onClick={() => setRingDetail((v) => !v)}
-                        >
-                          {ringDetail ? "Agrupar" : "Detalhar subcategorias"}
-                        </button>
-                      ) : (
-                        <button
-                          className="icon-plain"
-                          aria-label="Ver categorias"
-                          onClick={() => go("categories")}
-                        >
-                          <Ellipsis size={20} />
-                        </button>
-                      )}
-                    </div>
-                    {ready ? (
-                      <SpendingRing
-                        slices={expenses}
-                        total={totals.expenses}
-                        caption={monthLabel(month).split(" de ")[0]}
-                        onPick={pickCategory}
-                      />
-                    ) : (
-                      <div className="spend-ring-block">
-                        <div className="skeleton skeleton-ring" />
-                      </div>
-                    )}
                   </section>
                 </div>
                 )}
