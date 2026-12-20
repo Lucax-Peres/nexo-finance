@@ -1,0 +1,574 @@
+/*
+ * Sistema: as regras que valem em todas as telas. Carregado por último
+ * (app/layout.tsx), então vence as folhas anteriores com a mesma
+ * especificidade.
+ *
+ * - Rótulos: frase (só a primeira maiúscula), 12px, text-2. Versalete só nos
+ *   grupos do menu lateral. Nenhum texto abaixo de 11px.
+ * - Dinheiro: serifada só em valores de destaque e de resumo (>= 20px);
+ *   em linha, lista e tabela, sem serifa tabular (app/styles/base.css).
+ * - Títulos: o do cartão em serifada (h2); a subseção dentro dele em sem
+ *   serifa, 14px/600.
+ * - Números de resumo: <Stat> numa <StatStrip> (components/stat.tsx).
+ * - Botão cheio só para a ação principal da tela; ações repetidas, contorno.
+ * - Links em accent, sublinhados no hover e no foco.
+ * - Um formato só de controle segmentado.
+ * - Avisos sem fundo: linha fina embaixo e cor só no ícone ou no ponto.
+ */
+
+/* ===== Números de resumo: <Stat> e <StatStrip> ===== */
+
+/* Uma faixa com borda e linhas finas entre as células, como o topo da
+   Visão geral. A linha de cada célula fica na borda de cima e na da
+   esquerda; a faixa corta as que caem na borda dela. */
+.metric-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
+  overflow: hidden;
+  border: 1px solid rgb(var(--border));
+  border-radius: var(--radius-lg);
+  background: rgb(var(--surface));
+}
+.metric {
+  position: relative;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 20px 24px;
+  box-shadow:
+    -1px 0 0 rgb(var(--border)),
+    0 -1px 0 rgb(var(--border));
+}
+.metric-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: rgb(var(--text-2));
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.metric-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: rgb(var(--text-3));
+}
+.metric-icon svg {
+  width: 14px;
+  height: 14px;
+}
+/* Serifada de 24 a 28px; numa célula estreita (celular) desce até 20px
+   em vez de cortar o valor. */
+.metric-value {
+  color: rgb(var(--text));
+  font-size: clamp(20px, 14cqi, 26px);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.metric-income .metric-value {
+  color: rgb(var(--income));
+}
+.metric-expense .metric-value {
+  color: rgb(var(--expense));
+}
+.metric-warning .metric-value {
+  color: rgb(var(--warning));
+}
+.metric-meta {
+  color: rgb(var(--text-3));
+  font-size: 12px;
+  line-height: 1.4;
+}
+.metric > .purchase-bar,
+.metric > .cal-progress {
+  margin-top: 6px;
+}
+.metric .cal-progress {
+  background: rgb(var(--border));
+}
+.metric.loading .metric-value {
+  color: rgb(var(--text-3));
+}
+@media (max-width: 760px) {
+  .metric {
+    padding: 16px;
+  }
+}
+
+/* As faixas nas telas: só o espaço em volta, o resto é da faixa. */
+.recurring-stats,
+.purchases-summary,
+.calendar-summary {
+  margin-bottom: 0;
+}
+.advanced-stats {
+  margin: 20px 0;
+}
+
+/* ===== Botões ===== */
+
+/* Desabilitado: claramente apagado, sem parecer um botão quebrado. */
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 1;
+}
+.btn-primary:disabled,
+.btn-primary:disabled:hover {
+  border-color: rgb(var(--border));
+  background: rgb(var(--sunken));
+  color: rgb(var(--text-3));
+}
+.btn-outline:disabled,
+.btn-outline:disabled:hover,
+.btn-ghost:disabled,
+.btn-ghost:disabled:hover {
+  border-color: rgb(var(--border));
+  background: none;
+  color: rgb(var(--text-3));
+}
+/* Ação repetida numa lista ("Pagar" das contas): contorno, não cheio. */
+.hero-bill .btn-outline {
+  color: rgb(var(--text));
+}
+
+/* ===== Links ===== */
+
+.text-button,
+.panel-link,
+.due-banner-open,
+.due-banner-local button,
+.demo-banner > button:not(.banner-close),
+.purchase-meta a,
+.inline-note a,
+.muted a {
+  color: rgb(var(--accent));
+  text-underline-offset: 3px;
+}
+.text-button:hover,
+.text-button:focus-visible,
+.panel-link:hover,
+.panel-link:focus-visible,
+.due-banner-open:hover,
+.due-banner-open:focus-visible,
+.due-banner-local button:hover,
+.due-banner-local button:focus-visible,
+.demo-banner > button:not(.banner-close):hover,
+.demo-banner > button:not(.banner-close):focus-visible,
+.purchase-meta a:hover,
+.purchase-meta a:focus-visible,
+.inline-note a:hover,
+.inline-note a:focus-visible,
+.muted a:hover,
+.muted a:focus-visible {
+  color: rgb(var(--accent));
+  text-decoration: underline;
+}
+.panel-link:hover {
+  background: none;
+}
+/* Nomes citados num texto não são links: ficam em tinta, em negrito. */
+.tag-empty b {
+  color: rgb(var(--text));
+}
+
+/* ===== Avisos do topo ===== */
+
+/* Sem fundo nem caixa: uma linha fina embaixo; cor só no ponto e no ícone. */
+.demo-banner,
+.due-banner {
+  min-height: 40px;
+  margin-top: 8px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid rgb(var(--border));
+  border-radius: 0;
+  background: none;
+  color: rgb(var(--text-2));
+  font-size: 12px;
+  animation: none;
+}
+.demo-banner strong,
+.due-banner-local strong {
+  color: rgb(var(--text));
+  font-weight: 600;
+}
+.due-banner p {
+  color: rgb(var(--text));
+  font-size: 13px;
+}
+.due-banner-icon {
+  width: auto;
+  height: auto;
+  background: none;
+  color: rgb(var(--warning));
+}
+.due-banner-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.due-banner-open {
+  font-size: 12px;
+}
+/* O espaço local entra na mesma linha do aviso, depois de um traço fino. */
+.due-banner.with-local {
+  flex-wrap: nowrap;
+}
+.due-banner.with-local > p:not(.due-banner-local) {
+  flex: 0 1 auto;
+}
+.due-banner .due-banner-local {
+  order: 1;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 0 12px;
+  border-top: 0;
+  border-left: 1px solid rgb(var(--border));
+  white-space: nowrap;
+}
+.due-banner-local .banner-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.due-banner-local button {
+  margin-left: auto;
+  padding: 4px 0;
+}
+.due-banner-open {
+  order: 2;
+}
+.due-banner-close {
+  order: 3;
+}
+@media (max-width: 760px) {
+  .due-banner.with-local {
+    flex-wrap: wrap;
+  }
+  .due-banner .due-banner-local {
+    order: 4;
+    flex: 1 1 100%;
+    padding: 0;
+    border-left: 0;
+  }
+  .due-banner-open {
+    margin-left: 0;
+  }
+}
+
+/* ===== Agenda e Calendário: cartões neutros, estado no ponto ou no ícone ===== */
+
+/* A pagar em ocre, a receber em verde. */
+.calendar-page {
+  --cal-payment: rgb(var(--warning));
+  --cal-bill: rgb(var(--warning));
+}
+.calendar-entry {
+  background: rgb(var(--surface-2));
+}
+.cal-icon {
+  background: rgb(var(--surface));
+  box-shadow: inset 0 0 0 1px rgb(var(--border));
+}
+/* Etiquetas do dia: sem barra por dentro da pílula; um ponto de 6px. */
+.calendar-chip,
+.calendar-chip.paid,
+.calendar-chip.launched,
+.calendar-chip.launched.in {
+  padding-left: 14px;
+  background: rgb(var(--surface-2));
+  box-shadow: none;
+  font-size: 11px;
+}
+.calendar-chip {
+  color: rgb(var(--text-2));
+}
+.calendar-chip::before {
+  top: 50%;
+  bottom: auto;
+  left: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  transform: translateY(-50%);
+}
+.calendar-chip.launched::before {
+  background: rgb(var(--text-3));
+}
+.calendar-chip.launched.in::before {
+  background: var(--cal-inflow);
+}
+.calendar-mine {
+  background: rgb(var(--surface-2));
+  color: rgb(var(--text-2));
+  font-size: 11px;
+}
+
+/* ===== Sem faixas coloridas em cartões arredondados ===== */
+
+/* Orçamento: a cor da parte num quadradinho de 8px ao lado do título,
+   igual à barra dividida. */
+.pb-bucket::before {
+  display: none;
+}
+.pb-bucket.needs {
+  --bucket: rgb(var(--accent));
+}
+.pb-bucket-head h2::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 2px;
+  background: var(--bucket);
+  vertical-align: 2px;
+}
+/* Compras: a prioridade já está na etiqueta ("Alta"). */
+.purchase-card::before,
+.purchase-good::before {
+  display: none;
+}
+/* Regras: o ícone em tinta neutra, sem azul. */
+.rule-icon {
+  color: rgb(var(--text-2));
+}
+
+/* ===== Rótulos ===== */
+
+th,
+.tx-table thead th,
+.recent thead th,
+.tx-stat dt,
+.filter-label,
+.couple-eyebrow,
+.couple-member dt,
+.couple-history h3,
+.couple-section-body h3,
+.sim-figures dt,
+.alerts-group h3,
+.device-settings h3,
+.entry-frequent > span,
+.recap-card-text small,
+.recap-slide small,
+.rules-list small,
+.calendar-weekdays span {
+  color: rgb(var(--text-2));
+  font-size: 12px;
+  font-variant-caps: normal;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+/* Dias da semana e o dia no selo de data: só a inicial maiúscula. */
+.calendar-weekdays span,
+.cal-date small {
+  text-transform: capitalize;
+  letter-spacing: 0;
+}
+.cal-date small {
+  font-size: 11px;
+}
+.couple-table thead th {
+  color: rgb(var(--text));
+}
+.owner-pill {
+  font-size: 11px;
+}
+
+/* ===== Títulos de subseção ===== */
+
+/* Dentro de um cartão (título em serifada), a subseção é menor e sem serifa. */
+.timeline-head strong,
+.forecast-assumptions legend,
+.purchase-card h3,
+.purchase-good h3 {
+  color: rgb(var(--text));
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* ===== Controle segmentado: um formato só ===== */
+
+.segmented,
+.sim-tabs,
+.purchases-tabs,
+.advanced-tabs {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px;
+  border: 1px solid rgb(var(--border));
+  border-radius: var(--radius);
+  background: rgb(var(--surface));
+}
+.segmented button,
+.sim-tabs button,
+.purchases-tabs button,
+.advanced-tabs button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  min-width: 0;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: calc(var(--radius) - 3px);
+  background: none;
+  color: rgb(var(--text-2));
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.segmented button:hover,
+.sim-tabs button:hover,
+.purchases-tabs button:hover,
+.advanced-tabs button:hover {
+  color: rgb(var(--text));
+}
+.segmented button.selected,
+.sim-tabs button[aria-selected="true"],
+.purchases-tabs button[aria-selected="true"],
+.advanced-tabs button[aria-pressed="true"] {
+  background: rgb(var(--accent-soft));
+  color: rgb(var(--text));
+  font-weight: 600;
+}
+.segmented button.selected svg,
+.sim-tabs button[aria-selected="true"] svg {
+  color: rgb(var(--accent));
+}
+/* A contagem ao lado do nome ("Planos 3"). */
+.purchases-tabs button span {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgb(var(--sunken));
+  color: rgb(var(--text-2));
+  font-size: 11px;
+  font-weight: 500;
+}
+.sim-tabs {
+  margin: 16px 22px 0;
+}
+@media (max-width: 760px) {
+  .segmented {
+    display: flex;
+    width: 100%;
+  }
+  .segmented button {
+    flex: 1;
+  }
+  .sim-tabs {
+    margin: 14px 16px 0;
+  }
+  .purchases-tabs button {
+    min-height: 44px;
+  }
+  /* As seis ferramentas em duas linhas de três: nenhuma escondida. */
+  .advanced-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    overflow: visible;
+  }
+  .advanced-tabs button {
+    min-width: 0;
+    padding: 6px 4px;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+/* ===== Cor de categoria nova: as sete séries de gasto ===== */
+
+.swatch-picker {
+  margin: 0 0 20px;
+  padding: 0;
+  border: 0;
+}
+.swatch-picker legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: rgb(var(--text-2));
+  font-size: 12px;
+  font-weight: 500;
+}
+.swatch-picker > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.swatch input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.swatch span {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.swatch:has(input:checked) {
+  box-shadow: inset 0 0 0 2px rgb(var(--text));
+}
+.swatch:has(input:focus-visible) {
+  outline: 2px solid rgb(var(--focus));
+  outline-offset: 2px;
+}
+
+/* ===== Nenhum texto abaixo de 11px ===== */
+
+.household-card span,
+.profile small,
+.brand-finance,
+.command-trigger kbd,
+.notification-count,
+.count-badge,
+.cal-pill,
+.category-list .category-name .muted,
+.rules-list .category-pill,
+.pb-fields label small {
+  font-size: 11px;
+}
+/* A contagem ao lado de um título serifado é um número de rótulo: sem serifa. */
+.count-badge {
+  font-family: var(--font-sans);
+}
+@media (max-width: 760px) {
+  .heading-actions .btn {
+    font-size: 12px;
+  }
+}
+
+/* ===== Valores em serifada a partir de 20px ===== */
+
+.kpi-value {
+  font-size: 20px;
+}
+@media (max-width: 760px) {
+  .hero-kpis .kpi .kpi-value,
+  .hero .allowance-value {
+    font-size: 20px;
+  }
+}

@@ -2389,7 +2389,7 @@ export default function FinanceApp({
                   </td>
                   <td
                     className={cn(
-                      "align-right amount cell-amount num",
+                      "align-right amount cell-amount",
                       t.amount > 0 && "positive",
                     )}
                   >

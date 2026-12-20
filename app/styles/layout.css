@@ -543,10 +543,9 @@
 }
 .hero-bill-amount {
   flex-shrink: 0;
-  font-family: var(--font-serif);
-  font-size: var(--text-md);
-  font-variant-numeric: lining-nums tabular-nums;
-  font-weight: 500;
+  font-size: var(--text-base);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
   white-space: nowrap;
 }
 .hero-bill .btn {
@@ -736,10 +735,10 @@
 /* ===================================================================
    Transações: linhas compactas agrupadas por dia
    =================================================================== */
-/* Valor em .num, à direita; a despesa em tinta, a receita no verde. */
-.cell-amount.num {
-  font-size: var(--text-md);
-  font-weight: 500;
+/* Valor à direita, na sem serifa tabular; a despesa em tinta, a receita no verde. */
+.cell-amount {
+  font-size: var(--text-base);
+  font-weight: 600;
 }
 /* Categoria: ícone na cor dela e o nome em text-2, sem etiqueta. */
 .cell-category .category-pill {
@@ -811,17 +810,11 @@
   .tx-table .transaction-name small {
     margin-top: 2px;
   }
-  /* Cabeçalho da tabela em versalete, como os grupos do menu. */
+  /* Cabeçalho da tabela: rótulo comum (12px, text-2, sem caixa alta). */
   .tx-table thead th,
   .recent thead th {
     padding-top: 8px;
     padding-bottom: 8px;
-    color: rgb(var(--text-3));
-    font-size: 13px;
-    font-weight: 500;
-    font-variant-caps: all-small-caps;
-    letter-spacing: 0.08em;
-    text-transform: none;
   }
   /* A coluna do botão de excluir só ocupa o botão: o valor encosta na direita. */
   .tx-table th:last-child,
@@ -860,8 +853,8 @@
     padding-top: 24px;
     background: none;
   }
-  .tx-table .cell-amount.num {
-    font-size: var(--text-md);
+  .tx-table .cell-amount {
+    font-size: var(--text-base);
   }
 }
 
@@ -874,12 +867,6 @@
 }
 .calendar-weekdays span {
   padding: 0 8px 8px;
-  color: rgb(var(--text-3));
-  font-size: 13px;
-  font-weight: 500;
-  font-variant-caps: all-small-caps;
-  letter-spacing: 0.08em;
-  text-transform: none;
 }
 .calendar-grid {
   border-top: 1px solid rgb(var(--border));

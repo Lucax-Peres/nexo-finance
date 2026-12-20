@@ -28,6 +28,8 @@ import {
 import { parseReais } from "@/lib/transaction-filters";
 import { brl } from "@/lib/money";
 import EmptyState from "./empty-state";
+import { Stat, StatStrip } from "./stat";
+import { categoryIcon } from "./category-icons";
 
 // Hidden as "R$ •••" in discreet mode.
 const money = (n: number) => brl(n || 0);
@@ -175,36 +177,36 @@ export default function RecurringPage({
           todo mês no Calendário, entram na previsão e avisam antes de vencer.
         </EmptyState>
       ) : (
-      <section className="recurring-stats" aria-label="Resumo das recorrentes">
-        <article className="recurring-stat main">
-          <span>Por mês</span>
-          <strong>{money(summary.monthly)}</strong>
-          <small>
-            {summary.count}{" "}
-            {summary.count === 1 ? "item recorrente" : "itens recorrentes"}
-          </small>
-        </article>
-        <article className="recurring-stat">
-          <span>Por ano</span>
-          <strong>{money(summary.yearly)}</strong>
-          <small>Se nada mudar em 12 meses</small>
-        </article>
-        <article className="recurring-stat">
-          <span>Assinaturas</span>
-          <strong>{money(summary.subscriptions.total)}</strong>
-          <small>
-            {summary.subscriptions.count}{" "}
-            {summary.subscriptions.count === 1 ? "assinatura" : "assinaturas"}
-          </small>
-        </article>
-        <article className="recurring-stat">
-          <span>Pagas neste mês</span>
-          <strong>
-            {summary.paid.count} de {summary.count}
-          </strong>
-          <small>{money(summary.paid.total)} já pagos</small>
-        </article>
-      </section>
+      <StatStrip label="Resumo das recorrentes" className="recurring-stats">
+        <Stat
+          as="article"
+          className="recurring-stat main"
+          label="Por mês"
+          value={money(summary.monthly)}
+          meta={`${summary.count} ${summary.count === 1 ? "item recorrente" : "itens recorrentes"}`}
+        />
+        <Stat
+          as="article"
+          className="recurring-stat"
+          label="Por ano"
+          value={money(summary.yearly)}
+          meta="Se nada mudar em 12 meses"
+        />
+        <Stat
+          as="article"
+          className="recurring-stat"
+          label="Assinaturas"
+          value={money(summary.subscriptions.total)}
+          meta={`${summary.subscriptions.count} ${summary.subscriptions.count === 1 ? "assinatura" : "assinaturas"}`}
+        />
+        <Stat
+          as="article"
+          className="recurring-stat"
+          label="Pagas neste mês"
+          value={`${summary.paid.count} de ${summary.count}`}
+          meta={`${money(summary.paid.total)} já pagos`}
+        />
+      </StatStrip>
       )}
 
       <div className="recurring-grid">

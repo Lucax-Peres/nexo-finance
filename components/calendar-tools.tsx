@@ -52,6 +52,7 @@ import {
 import CalendarFeed from "./calendar-feed";
 import EmptyState from "./empty-state";
 import SummaryLine from "./summary-line";
+import { Stat, StatStrip } from "./stat";
 import { parseAmount } from "@/lib/import";
 import { brl } from "@/lib/money";
 
@@ -911,17 +912,29 @@ export default function CalendarTools({
       {happened.length > 0 && (
         <SummaryLine totals={monthTotals} className="cal-summary-line" />
       )}
-      <section className="calendar-summary" aria-label="Resumo do mês">
-        <div className={overdue.length ? "cal-stat late" : "cal-stat due"}>
-          <span className="cal-stat-icon" aria-hidden="true">
-            {overdue.length ? (
-              <AlertTriangle size={17} />
+      <StatStrip label="Resumo do mês" className="calendar-summary">
+        <Stat
+          className={overdue.length ? "cal-stat late" : "cal-stat due"}
+          tone={overdue.length ? "expense" : undefined}
+          icon={
+            overdue.length ? (
+              <AlertTriangle size={14} />
             ) : (
-              <CalendarClock size={17} />
-            )}
-          </span>
-          <small>A pagar no mês</small>
-          <strong>{money(openTotal)}</strong>
+              <CalendarClock size={14} />
+            )
+          }
+          label="A pagar no mês"
+          value={money(openTotal)}
+          meta={
+            overdue.length
+              ? `${overdue.length} ${overdue.length === 1 ? "vencida" : "vencidas"} · ${money(overdue.reduce((s, e) => s + e.amount, 0))}`
+              : open.length + plannedOut.length
+                ? `${open.length + plannedOut.length} em aberto · ${paidShare}% pago`
+                : paidTotal
+                  ? "Todas as contas do mês pagas"
+                  : "Nada a pagar"
+          }
+        >
           <span
             className="cal-progress"
             role="img"
@@ -929,29 +942,21 @@ export default function CalendarTools({
           >
             <i style={{ width: `${paidShare}%` }} />
           </span>
-          <span className="cal-stat-note">
-            {overdue.length
-              ? `${overdue.length} ${overdue.length === 1 ? "vencida" : "vencidas"} · ${money(overdue.reduce((s, e) => s + e.amount, 0))}`
-              : open.length + plannedOut.length
-                ? `${open.length + plannedOut.length} em aberto · ${paidShare}% pago`
-                : paidTotal
-                  ? "Todas as contas do mês pagas"
-                  : "Nada a pagar"}
-          </span>
-        </div>
-        <div className="cal-stat expected">
-          <span className="cal-stat-icon" aria-hidden="true">
-            <CheckCircle2 size={17} />
-          </span>
-          <small>A receber no mês</small>
-          <strong className="inflow">{money(receivableTotal)}</strong>
-          <span className="cal-stat-note">
-            {incomingOpen.length + plannedIn.length
+        </Stat>
+        <Stat
+          className="cal-stat expected"
+          tone="income"
+          icon={<CheckCircle2 size={14} />}
+          label="A receber no mês"
+          value={money(receivableTotal)}
+          valueClassName="inflow"
+          meta={
+            incomingOpen.length + plannedIn.length
               ? `${incomingOpen.length + plannedIn.length} ${incomingOpen.length + plannedIn.length === 1 ? "entrada prevista" : "entradas previstas"}`
-              : "Nenhuma entrada prevista"}
-          </span>
-        </div>
-      </section>
+              : "Nenhuma entrada prevista"
+          }
+        />
+      </StatStrip>
       </>
       )}
       {plannedRows.length > 0 && (
@@ -1203,7 +1208,7 @@ export default function CalendarTools({
                     )}
                     {dayRows.length > 0 && (
                       <span
-                        className={`calendar-launched num ${net > 0 ? "in" : "out"}`}
+                        className={`calendar-launched ${net > 0 ? "in" : "out"}`}
                       >
                         {signedNet(net)}
                         {dayRows.length > 1 && <small>{dayRows.length}</small>}
