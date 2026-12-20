@@ -6546,10 +6546,16 @@ th:hover .th-idle,
 }
 .cal-status.today::before { background: var(--cal-card); }
 .cal-status.overdue::before { background: var(--cal-late); }
-.cal-status.overdue.in::before { background: var(--cal-card); }
+/* Entrada que não veio: o anel vazio no verde de entrada (na legenda, "Não
+   recebido"); o ocre fica só para o que há a pagar. */
+.cal-status.overdue.in::before {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--cal-inflow);
+}
 /* Pago (ou recebido): nada a fazer, o ponto apagado. */
 .cal-status.paid::before { background: rgb(var(--text-3)); }
-.cal-status.in.upcoming::before { background: var(--cal-inflow); }
+.cal-status.in.upcoming::before,
+.cal-status.in.today::before { background: var(--cal-inflow); }
 .cal-status.upcoming::before { background: var(--cal-payment); }
 .calendar-mine {
   display: inline-block;

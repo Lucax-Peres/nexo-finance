@@ -861,6 +861,7 @@ export default function CalendarTools({
             <span className="cal-status upcoming">A pagar</span>
             <span className="cal-status overdue">Vencido</span>
             <span className="cal-status in upcoming">A receber</span>
+            <span className="cal-status in overdue">Não recebido</span>
             <span className="cal-status paid">Pago ou recebido</span>
           </p>
             </div>
