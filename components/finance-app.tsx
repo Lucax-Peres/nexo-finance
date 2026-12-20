@@ -109,6 +109,8 @@ import {
   entryType,
   extraFilterCount,
   filterEntries,
+  dayLabel,
+  dayTotal,
   groupByDay,
   hasAnyFilter,
   parseReais,
@@ -2152,19 +2154,6 @@ export default function FinanceApp({
       </th>
     );
   }
-  const dayLabel = (date: string) => {
-    if (date === currentDate()) return "Hoje";
-    const yesterday = new Date(`${currentDate()}T12:00:00Z`);
-    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
-    if (date === yesterday.toISOString().slice(0, 10)) return "Ontem";
-    const label = new Date(`${date}T12:00:00Z`).toLocaleDateString("pt-BR", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      timeZone: "UTC",
-    });
-    return label.charAt(0).toUpperCase() + label.slice(1);
-  };
   function transactionsTable(txs: Transaction[], limit?: number) {
     // The full list is split by day whenever it is ordered by date.
     const grouped = !limit && sort.key === "date";
@@ -2218,26 +2207,30 @@ export default function FinanceApp({
           </thead>
           <tbody>
             {items.map((t) => {
-              if ("rows" in t)
+              if ("rows" in t) {
+                // The date only; the total sits in the amount column, and only
+                // when the day has two entries or more.
+                const total = dayTotal(t);
                 return (
                   <tr key={`day-${t.date}`} className="tx-day">
-                    <td colSpan={7}>
-                      <div>
-                        <strong>{dayLabel(t.date)}</strong>
-                        <span>
-                          {t.rows.length}{" "}
-                          {t.rows.length === 1 ? "lançamento" : "lançamentos"}
-                          {t.expenses > 0 && (
-                            <b className="neg"> · −{money(t.expenses)}</b>
-                          )}
-                          {t.income > 0 && (
-                            <b className="pos"> · +{money(t.income)}</b>
-                          )}
-                        </span>
-                      </div>
+                    <td colSpan={3}>
+                      <strong>{dayLabel(t.date, currentDate())}</strong>
                     </td>
+                    <td aria-hidden="true" />
+                    <td aria-hidden="true" />
+                    <td className={cn("tx-day-total", total !== null && total > 0 && "pos")}>
+                      {total !== null && (
+                        <>
+                          <span className="sr-only">Total do dia: </span>
+                          {total > 0 ? "+" : ""}
+                          {money(total)}
+                        </>
+                      )}
+                    </td>
+                    <td aria-hidden="true" />
                   </tr>
                 );
+              }
               const c = state.categories.find((c) => c.id === t.category);
               const Icon =
                 categoryIcons[t.category] ??

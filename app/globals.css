@@ -3490,10 +3490,6 @@ tbody tr.row-selected {
     order: 6;
     font-size: 12px;
   }
-  .tx-table .cell-actions {
-    order: 7;
-    margin-left: auto;
-  }
 
   /* Janelas sobem de baixo, como no app do celular. */
   .modal-backdrop {
@@ -5991,12 +5987,6 @@ tbody tr.row-selected {
   background: rgb(var(--accent-soft));
   color: rgb(var(--text));
 }
-.tx-day .neg {
-  color: rgb(var(--expense));
-}
-.tx-day .pos {
-  color: rgb(var(--income));
-}
 .th-sort {
   display: inline-flex;
   align-items: center;
@@ -6022,34 +6012,6 @@ tbody tr.row-selected {
 th:hover .th-idle,
 .th-sort:focus-visible .th-idle {
   opacity: 0.7;
-}
-.table-scroll tbody tr.tx-day {
-  cursor: default;
-}
-.table-scroll tbody tr.tx-day:hover {
-  background: none;
-}
-.tx-day td {
-  padding: 18px 18px 8px;
-  background: rgb(var(--bg));
-}
-.tx-day div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-.tx-day strong {
-  color: rgb(var(--text));
-  font-size: 13px;
-  font-weight: 600;
-}
-.tx-day span {
-  color: rgb(var(--text-2));
-  font-size: 12px;
-}
-.tx-day b {
-  font-weight: 600;
 }
 .tx-table mark {
   padding: 0 1px;
@@ -6097,9 +6059,6 @@ th:hover .th-idle,
   .tx-table th:first-child input,
   .tx-table td:first-child input {
     display: block;
-  }
-  .tx-table .tx-day td {
-    padding: 16px var(--gutter) 8px;
   }
   /* On right-aligned columns the arrow goes first, so the label lines up with the amounts. */
   .tx-table th.align-right .th-sort {
@@ -6252,21 +6211,6 @@ th:hover .th-idle,
   }
   .tx-panel .tx-table .cell-check {
     left: var(--gutter);
-  }
-  .tx-table tr.tx-day {
-    display: block;
-    padding: 14px var(--gutter) 8px;
-    background: rgb(var(--bg));
-  }
-  .tx-table tr.tx-day::before,
-  .tx-table tr.tx-day::after {
-    display: none;
-  }
-  .tx-table tr.tx-day td {
-    display: block;
-    padding: 0;
-    border: 0;
-    background: none;
   }
 }
 
@@ -12500,16 +12444,6 @@ svg.lucide {
   .tx-table td:nth-child(4) {
     display: none;
   }
-}
-.tx-day span,
-.tx-day b {
-  white-space: nowrap;
-}
-.tx-day strong {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 /* Saldo: a linha do mês só aparece quando o cartão tem largura para ela,
    num canto, sem passar por cima do texto (consulta de contêiner). */

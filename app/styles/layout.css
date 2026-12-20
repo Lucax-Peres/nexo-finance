@@ -730,26 +730,38 @@
 .recent tbody tr:hover {
   background: rgb(var(--text) / 0.025);
 }
-/* O dia: um cabeçalho discreto, sem faixa de fundo. */
-.tx-day td {
+/*
+ * O dia: um divisor só com a data. O total, quando o dia tem dois lançamentos
+ * ou mais, fica na coluna do valor: uma borda direita só para valores e
+ * totais; o botão de excluir fica fora dela, na coluna de ações.
+ */
+.table-scroll tbody tr.tx-day {
+  cursor: default;
+}
+.table-scroll tbody tr.tx-day:hover {
+  background: none;
+}
+.tx-table .tx-day td {
+  padding-top: 16px;
+  padding-bottom: 4px;
+  border-bottom: 0;
   background: none;
 }
 .tx-day strong {
   color: rgb(var(--text-2));
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.01em;
+  white-space: nowrap;
 }
-.tx-day span {
-  color: rgb(var(--text-3));
-  font-size: 12px;
-}
-.tx-day b,
-.tx-day .neg {
+.tx-day-total {
   color: rgb(var(--text-2));
+  font-size: 12px;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
 }
-.tx-day .pos {
+.tx-day-total.pos {
   color: rgb(var(--income));
 }
 
@@ -789,11 +801,6 @@
     width: 1%;
     padding-left: 8px;
   }
-  /* O dia abre o grupo; a linha fina de baixo da última linha o fecha. */
-  .tx-table .tx-day td {
-    padding: 16px var(--gutter) 4px;
-    border-bottom: 0;
-  }
 }
 /* O topo agora tem 64px: o cabeçalho da tabela gruda logo abaixo dele. */
 @media (min-width: 1200px) {
@@ -816,9 +823,35 @@
     padding-top: 12px;
     padding-bottom: 12px;
   }
+  /* O divisor do dia: a data à esquerda, o total à direita, sem as células vazias. */
   .tx-table tr.tx-day {
-    padding-top: 24px;
-    background: none;
+    justify-content: space-between;
+    padding: 20px var(--gutter) 6px;
+    border-bottom: 1px solid rgb(var(--border));
+  }
+  .tx-table tr.tx-day::before,
+  .tx-table tr.tx-day::after,
+  .tx-table tr.tx-day td:empty {
+    display: none;
+  }
+  .tx-table .tx-day td {
+    padding: 0;
+  }
+  /* Excluir no celular: deslizar o cartão para a esquerda ou abrir o
+     lançamento. O botão continua para o teclado e o leitor de tela, fora da
+     vista até receber o foco; assim o valor fica sozinho à direita. */
+  .tx-table .cell-actions {
+    position: absolute;
+    right: var(--gutter);
+    bottom: 8px;
+  }
+  .tx-table .cell-actions .delete-button:not(:focus-visible) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .tx-table .cell-amount {
     font-size: var(--text-base);

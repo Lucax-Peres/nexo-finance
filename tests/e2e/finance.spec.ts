@@ -731,6 +731,19 @@ test("transações: filtros por tipo, valor e busca, ordenação e agrupamento p
   );
   // Ordered by date, the list is split by day.
   await expect(page.locator(".tx-day").getByText("Hoje")).toBeVisible();
+  // Three entries today: the divider shows the day's total (1.000 in, 350 out),
+  // and it ends on the same right edge as the amounts below it.
+  await expect(page.locator(".tx-day .tx-day-total")).toHaveText(/\+R\$\s?650,00$/);
+  const textRight = (selector: string) =>
+    page.evaluate((selector) => {
+      const cell = document.querySelector(selector)!;
+      const range = document.createRange();
+      range.selectNode([...cell.childNodes].filter((n) => n.nodeType === 3).at(-1)!);
+      return range.getBoundingClientRect().right;
+    }, selector);
+  expect(
+    Math.abs((await textRight(".tx-day .tx-day-total")) - (await textRight(".tx-table .cell-amount"))),
+  ).toBeLessThan(1);
   await page.getByLabel("Ordenar lançamentos").selectOption("amount-desc");
   await expect(names).toHaveText(["Salário", "Mercado grande", "Pix amigo"]);
   await expect(page.locator(".tx-day")).toHaveCount(0);
