@@ -96,6 +96,36 @@ tbody tr.row-new {
   outline-offset: 2px;
 }
 
+/* Entrada da Visão geral: a grade não entra como um bloco só; os painéis
+   chegam um depois do outro, 6px de baixo para cima, logo depois do título
+   e dos filtros. "backwards" só segura o primeiro quadro: ao terminar,
+   nenhum transform fica aplicado. */
+.page-view > .overview-grid {
+  animation: none;
+}
+.overview-grid > * {
+  animation: overview-in var(--dur-3) var(--ease-out) backwards;
+  animation-delay: 80ms;
+}
+.overview-grid > :nth-child(2) {
+  animation-delay: 130ms;
+}
+.overview-grid > :nth-child(3) {
+  animation-delay: 180ms;
+}
+.overview-grid > :nth-child(4) {
+  animation-delay: 230ms;
+}
+.overview-grid > :nth-child(n + 5) {
+  animation-delay: 280ms;
+}
+@keyframes overview-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
 /* Números animados mantêm largura estável enquanto contam. */
 .hero-amount,
 .kpi-value,
@@ -114,5 +144,8 @@ tbody tr.row-new {
   ::view-transition-old(page-content),
   ::view-transition-new(page-content) {
     animation: none !important;
+  }
+  .overview-grid > * {
+    animation: none;
   }
 }
