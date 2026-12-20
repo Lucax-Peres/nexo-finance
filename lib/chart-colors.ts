@@ -1,5 +1,5 @@
 import type { Theme } from "./theme";
-import { palette, type Role } from "./palette";
+import { earlierSeries, palette, type Role } from "./palette";
 import { parseHex, rgbToOklch } from "./oklch";
 
 /**
@@ -44,6 +44,8 @@ export function categoryRole(category?: { id?: string; color?: string }): Role {
   if (!color || !/^#([0-9a-f]{3}){1,2}$/.test(color)) return "text-3";
   const exact = series.find((s) => s.hex === color);
   if (exact) return exact.r;
+  const earlier = earlierSeries[color];
+  if (earlier) return earlier;
   const o = oklab(color);
   if (o.c < 0.03) return "text-3";
   const distance = (s: (typeof series)[number]) => Math.hypot(s.l - o.l, s.a - o.a, s.b - o.b);
@@ -55,6 +57,27 @@ export const defaultCategoryColor = (id: string) => palette.dark[builtIn[id] ?? 
 
 /** Starting colour of the picker for a new category (a spending series). */
 export const newCategoryColor = palette.dark["chart-4"];
+
+const swatchNames: Record<string, string> = {
+  "chart-2": "Verde-azulado",
+  "chart-3": "Ocre",
+  "chart-4": "Azul-petróleo",
+  "chart-5": "Azul-tinta",
+  "chart-6": "Oliva",
+  "chart-7": "Argila",
+  "chart-8": "Cáqui",
+};
+/**
+ * The colours a new category can take: the seven spending series, since any
+ * other colour would be drawn as the nearest of them anyway. `color` is what
+ * is stored (the dark hex, like the built-in defaults); `role` draws the
+ * swatch in the theme on screen.
+ */
+export const categorySwatches = spending.map((role) => ({
+  role,
+  name: swatchNames[role],
+  color: palette.dark[role],
+}));
 
 /**
  * Colours for the Recharts charts, which take them as SVG attributes (where

@@ -68,7 +68,9 @@ function CountUp({ value }: { value: number }) {
 const rise = (order: number): CSSProperties =>
   ({ "--rise": `${order * 90}ms` }) as CSSProperties;
 
-type Slide = { id: string; label: string; tone: string; body: ReactNode };
+/** Each tone has a `.recap-frame[data-tone]` rule in app/globals.css. */
+type Tone = "accent" | "green" | "amber" | "olive" | "blue" | "rose";
+type Slide = { id: string; label: string; tone: Tone; body: ReactNode };
 
 function slidesOf(
   recap: MonthRecap,
@@ -82,7 +84,7 @@ function slidesOf(
     {
       id: "cover",
       label: `Seu ${name}`,
-      tone: "cyan",
+      tone: "accent",
       body: (
         <div className="recap-cover">
           <span className="recap-orb" aria-hidden="true">
@@ -175,7 +177,7 @@ function slidesOf(
     {
       id: "categories",
       label: "Categorias que mais mudaram",
-      tone: "purple",
+      tone: "olive",
       body: (
         <div className="recap-moves">
           <small style={rise(0)}>Comparado com {before}</small>

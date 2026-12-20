@@ -27,6 +27,7 @@ import {
   Trophy,
 } from "@/components/icons";
 import { cn } from "./ui/button";
+import { Stat, StatStrip } from "./stat";
 import {
   cdiPercentToAnnual,
   compareProducts,
@@ -261,37 +262,36 @@ export default function InvestPage() {
 
   return (
     <div className="invest-page">
-      <section className="indicator-grid" aria-label="Indicadores do mercado">
+      <StatStrip label="Indicadores do mercado" className="indicator-grid">
         {indicatorCards.map((card) => {
           const reading = live[card.key];
           // A rate the Banco Central did not return is left out, not shown empty.
           if (!reading && status === "ready") return null;
           return (
-            <article
+            <Stat
               key={card.key}
+              as="article"
               className={cn("indicator", status === "loading" && "loading")}
-            >
-              <span className="indicator-label">
-                <card.icon size={15} /> {card.label}
-              </span>
-              <strong>
-                {reading
+              icon={<card.icon size={14} />}
+              label={card.label}
+              value={
+                reading
                   ? card.format(reading)
                   : status === "loading"
                     ? "…"
-                    : "—"}
-              </strong>
-              <small>
-                {reading
+                    : "—"
+              }
+              meta={
+                reading
                   ? card.note(reading)
                   : status === "loading"
                     ? "Consultando o Banco Central"
-                    : "Indisponível agora"}
-              </small>
-            </article>
+                    : "Indisponível agora"
+              }
+            />
           );
         })}
-      </section>
+      </StatStrip>
       <p className="indicator-source">
         <Info size={13} />
         {status === "error"

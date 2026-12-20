@@ -17,7 +17,7 @@ import {
   orderedCategories,
   parentProblem,
 } from "../lib/categories";
-import { categoryRole, newCategoryColor } from "../lib/chart-colors";
+import { categoryRole, categorySwatches, newCategoryColor } from "../lib/chart-colors";
 import { palette, type Role } from "../lib/palette";
 import {
   axisTicks,
@@ -259,4 +259,25 @@ test("gráficos: categoria de gasto nunca usa a cor de entrada", () => {
     }
   assert.equal(categoryRole({ id: "x", color: newCategoryColor }), "chart-4");
   assert.equal(categoryRole(undefined), "text-3");
+  // Colours stored with the earlier palette keep their series.
+  const earlier: [string, Role][] = [
+    ["#E39A7F", "chart-2"], ["#A4492F", "chart-2"], ["#D9B26A", "chart-3"], ["#9DB4C6", "chart-4"],
+    ["#B79AB8", "chart-5"], ["#A9B88A", "chart-6"], ["#D4A5A0", "chart-7"], ["#9A5A56", "chart-7"],
+    ["#C9B99A", "chart-8"],
+  ];
+  for (const [color, r] of earlier) assert.equal(categoryRole({ id: "x", color }), r, color);
+  // Built-in categories are drawn by id, whatever colour was stored with them.
+  assert.equal(categoryRole({ id: "food", color: "#E39A7F" }), "chart-2");
+});
+
+test("categorias: o seletor de cor oferece só as sete séries de gasto", () => {
+  assert.deepEqual(
+    categorySwatches.map((s) => s.role),
+    ["chart-2", "chart-3", "chart-4", "chart-5", "chart-6", "chart-7", "chart-8"],
+  );
+  for (const s of categorySwatches) {
+    assert.equal(categoryRole({ id: "x", color: s.color }), s.role, s.name);
+    assert.ok(s.name.length > 0);
+  }
+  assert.ok(categorySwatches.some((s) => s.color === newCategoryColor), "a cor inicial está entre as opções");
 });

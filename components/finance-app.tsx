@@ -31,7 +31,7 @@ import {
   Upload,
   ChartNoAxesCombined,
   Tags,
-  Sparkles,
+  Filter,
   Settings,
   LogOut,
   Plus,
@@ -197,7 +197,7 @@ import { fullMonth, spendingByGroup, waterfallSteps } from "@/lib/chart-data";
 import { BRAND, BrandMark } from "./brand";
 import { monthDues, openBills } from "@/lib/dues";
 import { useTheme } from "@/lib/theme";
-import { chartColors, newCategoryColor } from "@/lib/chart-colors";
+import { categorySwatches, chartColors, newCategoryColor } from "@/lib/chart-colors";
 import ThemeToggle from "./theme-toggle";
 import NotificationLinks from "./notification-links";
 import { MonthRecapCard, MonthRecapLauncher } from "./month-recap";
@@ -2389,7 +2389,7 @@ export default function FinanceApp({
                   </td>
                   <td
                     className={cn(
-                      "align-right amount cell-amount num",
+                      "align-right amount cell-amount",
                       t.amount > 0 && "positive",
                     )}
                   >
@@ -4155,7 +4155,7 @@ export default function FinanceApp({
                     {state.rules.map((r) => (
                       <div key={r.id}>
                         <span className="rule-icon">
-                          <Sparkles size={16} />
+                          <Filter size={16} />
                         </span>
                         <div>
                           <small>Quando a descrição contém</small>
@@ -4704,10 +4704,23 @@ export default function FinanceApp({
                 Ex.: “Delivery” dentro de Alimentação. Nos gráficos, a
                 subcategoria soma no grupo e pode ser vista em detalhe.
               </p>
-              <label>
-                Cor
-                <input type="color" name="color" defaultValue={newCategoryColor} />
-              </label>
+              <fieldset className="swatch-picker">
+                <legend>Cor</legend>
+                <div>
+                  {categorySwatches.map((s) => (
+                    <label key={s.role} className="swatch" title={s.name}>
+                      <input
+                        type="radio"
+                        name="color"
+                        value={s.color}
+                        defaultChecked={s.color === newCategoryColor}
+                        aria-label={s.name}
+                      />
+                      <span aria-hidden style={{ background: `rgb(var(--${s.role}))` }} />
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               <Button className="form-submit" disabled={busy}>
                 Criar categoria <Plus size={16} />
               </Button>
@@ -4730,7 +4743,7 @@ export default function FinanceApp({
                 Maiúsculas e acentos não fazem diferença.
               </p>
               <Button className="form-submit" disabled={busy}>
-                Criar regra <Sparkles size={16} />
+                Criar regra <Filter size={16} />
               </Button>
             </form>
           )}

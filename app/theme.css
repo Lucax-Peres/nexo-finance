@@ -15,6 +15,9 @@
   --accent-strong: 179 214 193;
   --accent-soft: 33 50 41;
   --on-accent: 16 20 15;
+  --accent-fill: 47 94 71;
+  --accent-fill-strong: 56 107 82;
+  --on-accent-fill: 250 247 241;
   --income: 143 193 164;
   --income-soft: 33 50 41;
   --expense: 227 154 127;
@@ -26,13 +29,13 @@
   --focus: 179 214 193;
   --shadow: 0 0 0;
   --chart-1: 143 193 164;
-  --chart-2: 227 154 127;
-  --chart-3: 217 178 106;
-  --chart-4: 157 180 198;
-  --chart-5: 183 154 184;
-  --chart-6: 169 184 138;
-  --chart-7: 212 165 160;
-  --chart-8: 201 185 154;
+  --chart-2: 98 173 165;
+  --chart-3: 189 141 72;
+  --chart-4: 60 119 132;
+  --chart-5: 99 110 160;
+  --chart-6: 139 157 93;
+  --chart-7: 156 110 93;
+  --chart-8: 197 180 159;
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -50,6 +53,9 @@
   --accent-strong: 22 67 47;
   --accent-soft: 220 232 224;
   --on-accent: 246 242 234;
+  --accent-fill: 31 91 69;
+  --accent-fill-strong: 22 67 47;
+  --on-accent-fill: 246 242 234;
   --income: 31 91 69;
   --income-soft: 220 232 224;
   --expense: 164 73 47;
@@ -61,13 +67,13 @@
   --focus: 31 91 69;
   --shadow: 59 42 26;
   --chart-1: 31 91 69;
-  --chart-2: 164 73 47;
-  --chart-3: 138 95 20;
-  --chart-4: 63 90 110;
-  --chart-5: 122 74 110;
-  --chart-6: 95 112 64;
-  --chart-7: 154 90 86;
-  --chart-8: 125 107 74;
+  --chart-2: 46 124 117;
+  --chart-3: 139 93 15;
+  --chart-4: 2 74 86;
+  --chart-5: 56 65 112;
+  --chart-6: 93 109 46;
+  --chart-7: 107 65 49;
+  --chart-8: 147 131 111;
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) {
@@ -86,6 +92,9 @@
     --accent-strong: 22 67 47;
     --accent-soft: 220 232 224;
     --on-accent: 246 242 234;
+    --accent-fill: 31 91 69;
+    --accent-fill-strong: 22 67 47;
+    --on-accent-fill: 246 242 234;
     --income: 31 91 69;
     --income-soft: 220 232 224;
     --expense: 164 73 47;
@@ -97,12 +106,12 @@
     --focus: 31 91 69;
     --shadow: 59 42 26;
     --chart-1: 31 91 69;
-    --chart-2: 164 73 47;
-    --chart-3: 138 95 20;
-    --chart-4: 63 90 110;
-    --chart-5: 122 74 110;
-    --chart-6: 95 112 64;
-    --chart-7: 154 90 86;
-    --chart-8: 125 107 74;
+    --chart-2: 46 124 117;
+    --chart-3: 139 93 15;
+    --chart-4: 2 74 86;
+    --chart-5: 56 65 112;
+    --chart-6: 93 109 46;
+    --chart-7: 107 65 49;
+    --chart-8: 147 131 111;
   }
 }

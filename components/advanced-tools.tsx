@@ -20,6 +20,7 @@ import { brl } from "@/lib/money";
 import { palette } from "@/lib/palette";
 import { resultText } from "@/lib/glossary";
 import SummaryLine from "./summary-line";
+import { Stat, StatStrip } from "./stat";
 // Hidden as "R$ •••" in discreet mode.
 const money = (n: number) => brl(n || 0);
 const monthNames = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -324,18 +325,20 @@ export default function AdvancedTools({
                 </tbody>
               </table>
             </div>
-            <div className="advanced-stats">
-              <article>
-                <span>Descrições recorrentes observadas</span>
-                <strong>{money(recurring.total)}</strong>
-                <small>Presentes em três meses ou mais</small>
-              </article>
-              <article>
-                <span>Demais despesas do mês</span>
-                <strong>{money(recurring.occasional)}</strong>
-                <small>Inclui compras parceladas</small>
-              </article>
-            </div>
+            <StatStrip as="div" label="Recorrentes e demais despesas" className="advanced-stats">
+              <Stat
+                as="article"
+                label="Descrições recorrentes observadas"
+                value={money(recurring.total)}
+                meta="Presentes em três meses ou mais"
+              />
+              <Stat
+                as="article"
+                label="Demais despesas do mês"
+                value={money(recurring.occasional)}
+                meta="Inclui compras parceladas"
+              />
+            </StatStrip>
             {recurring.items.length > 0 && (
               <div className="table-scroll">
                 <table className="recurring-observed">

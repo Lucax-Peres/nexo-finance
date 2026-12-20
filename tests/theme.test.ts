@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { contrast, parseHex, type Rgb } from "../lib/oklch";
+import { contrast, parseHex, rgbToOklch, type Rgb } from "../lib/oklch";
 import { palette, roles, type Role } from "../lib/palette";
 
 const theme = readFileSync("app/theme.css", "utf8");
@@ -114,6 +114,66 @@ test("paleta: contraste de texto (WCAG)", () => {
       for (const [fg, n] of min) assert.ok(cr(p[fg], p[bg]) >= n, `${t}: ${fg} sobre ${bg} = ${cr(p[fg], p[bg]).toFixed(2)}`);
     }
     assert.ok(cr(p["on-accent"], p.accent) >= 4.5, `${t}: on-accent sobre accent`);
+    for (const fill of ["accent-fill", "accent-fill-strong"] as const)
+      assert.ok(cr(p["on-accent-fill"], p[fill]) >= 4.5, `${t}: on-accent-fill sobre ${fill} = ${cr(p["on-accent-fill"], p[fill]).toFixed(2)}`);
+  }
+});
+
+test("paleta: no escuro o botão cheio é verde fundo, não a sálvia do texto", () => {
+  const d = palette.dark;
+  // The fill is darker than the text-and-lines accent and carries light text.
+  assert.ok(parseHex(d["accent-fill"]).rgb.every((v, i) => v < parseHex(d.accent).rgb[i]), "accent-fill mais escuro que accent");
+  assert.ok(cr(d["on-accent-fill"], d["accent-fill"]) >= 4.5);
+  // In light the fill is the bottle green itself.
+  assert.equal(palette.light["accent-fill"], palette.light.accent);
+});
+
+/** Distance in OKLab, where 0.02 is about the smallest step the eye tells apart. */
+const oklabGap = (a: string, b: string) => {
+  const [x, y] = [a, b].map((h) => {
+    const { l, c, h: hue } = rgbToOklch(rgb(h));
+    const r = (hue * Math.PI) / 180;
+    return [l, c * Math.cos(r), c * Math.sin(r)];
+  });
+  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+};
+
+test("paleta: cada série se distingue das outras e de entrada, aviso, despesa e Outros", () => {
+  // 0.07 in OKLab: well past a just-noticeable step, so two slices of the donut
+  // or two bars never read as the same colour. chart-1 is the income green
+  // itself; terracotta (expense) is never a category.
+  const floor = 0.07;
+  for (const t of themes) {
+    const p = palette[t];
+    const series = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `chart-${n}` as Role);
+    const others: Role[] = ["income", "info", "expense", "text-3"];
+    for (const [i, a] of series.entries()) {
+      for (const b of series.slice(i + 1))
+        assert.ok(oklabGap(p[a], p[b]) >= floor, `${t}: ${a}~${b} = ${oklabGap(p[a], p[b]).toFixed(3)}`);
+      for (const b of others) {
+        if (a === "chart-1" && b === "income") continue;
+        assert.ok(oklabGap(p[a], p[b]) >= floor, `${t}: ${a}~${b} = ${oklabGap(p[a], p[b]).toFixed(3)}`);
+      }
+    }
+  }
+});
+
+test("paleta: nenhuma série roxa ou rosa (lilás, malva, ameixa)", () => {
+  for (const t of themes)
+    for (let n = 1; n <= 8; n++) {
+      const { c, h } = rgbToOklch(rgb(palette[t][`chart-${n}` as Role]));
+      assert.ok(c < 0.03 || (h >= 10 && h < 285), `${t}: chart-${n} matiz ${h.toFixed(0)}`);
+    }
+});
+
+test("paleta: séries escuras = séries claras com mais luz, mesmo croma e matiz", () => {
+  for (let n = 2; n <= 8; n++) {
+    const r = `chart-${n}` as Role;
+    const light = rgbToOklch(rgb(palette.light[r])), dark = rgbToOklch(rgb(palette.dark[r]));
+    assert.ok(dark.l > light.l, `chart-${n}: mais claro no escuro`);
+    assert.ok(Math.abs(dark.c - light.c) <= 0.006, `chart-${n}: croma ${light.c.toFixed(3)} → ${dark.c.toFixed(3)}`);
+    const dh = Math.abs(((dark.h - light.h + 540) % 360) - 180);
+    assert.ok(dh <= 3, `chart-${n}: matiz ${light.h.toFixed(0)} → ${dark.h.toFixed(0)}`);
   }
 });
 
@@ -129,12 +189,47 @@ test("paleta: texto sobre fundos suaves", () => {
   }
 });
 
-test("paleta: séries de gráfico se distinguem do fundo", () => {
-  for (const t of themes)
+/** `top` at `alpha` over `under`, as the browser composites it. */
+const over = (top: string, alpha: number, under: string): Rgb => {
+  const [a, b] = [rgb(top), rgb(under)];
+  return a.map((v, i) => Math.round(v * alpha + b[i] * (1 - alpha))) as Rgb;
+};
+
+test("paleta: séries de gráfico se distinguem de todo fundo em que aparecem", () => {
+  // 3:1 for a graphic, plus a little margin. The series are drawn on:
+  // surface (charts, legends), surface-2 (recurring icon tile, progress
+  // track, the split bar), bg (the recap's biggest category) and their own
+  // 7–8% tint over surface (transaction icon). A pressed category chip
+  // draws its icon in accent instead.
+  const min = 3.1;
+  for (const t of themes) {
+    const p = palette[t];
     for (let n = 1; n <= 8; n++) {
-      const c = palette[t][`chart-${n}` as Role];
-      assert.ok(cr(c, palette[t].surface) >= 3, `${t}: chart-${n} = ${cr(c, palette[t].surface).toFixed(2)}`);
+      const c = p[`chart-${n}` as Role];
+      const grounds: [string, Rgb][] = [
+        ["surface", rgb(p.surface)],
+        ["surface-2", rgb(p["surface-2"])],
+        ["bg", rgb(p.bg)],
+        ["tinta própria 8%", over(c, 0.085, p.surface)],
+      ];
+      for (const [name, g] of grounds) {
+        const k = contrast(rgb(c), g);
+        assert.ok(k >= min, `${t}: chart-${n} sobre ${name} = ${k.toFixed(2)}`);
+      }
     }
+  }
+});
+
+test("paleta: texto sobre as séries que viram fundo", () => {
+  // chart-5 fills the "Desejos" part of the split bar and the second
+  // partner's initial (cream text), and tints the tags (info text).
+  for (const t of themes) {
+    const p = palette[t];
+    const fill = cr(p["on-accent-fill"], p["chart-5"]);
+    assert.ok(fill >= 4.5, `${t}: on-accent-fill sobre chart-5 = ${fill.toFixed(2)}`);
+    const tag = contrast(rgb(p.info), over(p["chart-5"], 0.14, p.surface));
+    assert.ok(tag >= 4.5, `${t}: info sobre a etiqueta = ${tag.toFixed(2)}`);
+  }
 });
 
 test("tema: theme.css está em dia com a paleta", () => {
