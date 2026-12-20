@@ -184,3 +184,64 @@ test("um aviso só no topo quando há vencimento e espaço local", async ({ page
   await expect(banner).toHaveCount(0);
   await expect(page.locator(".demo-banner")).toContainText("Espaço local");
 });
+
+for (const local of [true, false])
+test(`aviso do topo no celular: o × não cobre o texto longo (${local ? "modo local" : "conta"})`, async ({ page }) => {
+  const day = (k: number) => {
+    const d = new Date(`${today}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + k);
+    return d.toISOString().slice(0, 10);
+  };
+  const pay = (id: string, name: string, date: string) => ({ id, name, amount: 10000, date, paid: false });
+  const data = household();
+  data.planning.payments = [
+    // The longest name first, so it is the one the banner names.
+    { ...pay("p1", "Financiamento do apartamento", today), amount: 900000 },
+    pay("p2", "Internet", today),
+    pay("p3", "Telefone", today),
+    pay("p4", "Condomínio do prédio", day(1)),
+    pay("p5", "Seguro do carro", day(-3)),
+  ];
+  await page.setViewportSize({ width: 360, height: 800 });
+  {
+    await seed(page, data, local ? {} : { "nexo-local-banner": "off" });
+    await page.goto("/");
+    const banner = page.locator(".due-banner");
+    await expect(banner).toContainText("Financiamento do apartamento");
+    const hits = await banner.evaluate((b) => {
+      const x = b.querySelector(".due-banner-close")!.getBoundingClientRect();
+      const meets = (r: DOMRect) =>
+        r.right > x.left && r.left < x.right && r.bottom > x.top && r.top < x.bottom;
+      const range = document.createRange();
+      range.selectNodeContents(b.querySelector(":scope > p:not(.due-banner-local)")!);
+      return {
+        text: [...range.getClientRects()].some(meets),
+        open: meets(b.querySelector(".due-banner-open")!.getBoundingClientRect()),
+      };
+    });
+    expect(hits).toEqual({ text: false, open: false });
+    await expect(banner.locator(".due-banner-local")).toHaveCount(local ? 1 : 0);
+  }
+});
+
+test("aviso do topo: o Tab segue a ordem da esquerda para a direita", async ({ page }) => {
+  await seed(page, household());
+  await page.goto("/");
+  const banner = page.locator(".due-banner");
+  await expect(banner).toContainText("Espaço local");
+  const names = ["Ver avisos", "Acessar minha conta", "Dispensar este aviso"];
+  // Tab from the first link walks the rest in order.
+  await banner.getByRole("button", { name: names[0] }).focus();
+  for (const name of names.slice(1)) {
+    await page.keyboard.press("Tab");
+    await expect(banner.getByRole("button", { name })).toBeFocused();
+  }
+  // On the computer the three sit on one line, left to right in that order.
+  const boxes = await Promise.all(
+    names.map(async (name) => (await banner.getByRole("button", { name }).boundingBox())!),
+  );
+  for (let i = 1; i < boxes.length; i++) {
+    expect(Math.abs(boxes[i].y + boxes[i].height / 2 - (boxes[0].y + boxes[0].height / 2))).toBeLessThan(4);
+    expect(boxes[i].x).toBeGreaterThan(boxes[i - 1].x + boxes[i - 1].width);
+  }
+});

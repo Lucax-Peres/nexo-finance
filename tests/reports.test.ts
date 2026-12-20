@@ -19,6 +19,7 @@ import {
 } from "../lib/categories";
 import { categoryRole, categorySwatches, newCategoryColor } from "../lib/chart-colors";
 import { palette, type Role } from "../lib/palette";
+import { parseHex, rgbToOklch } from "../lib/oklch";
 import {
   axisTicks,
   categoryVsAverage,
@@ -267,7 +268,16 @@ test("gráficos: categoria de gasto nunca usa a cor de entrada", () => {
   ];
   for (const [color, r] of earlier) assert.equal(categoryRole({ id: "x", color }), r, color);
   // Built-in categories are drawn by id, whatever colour was stored with them.
-  assert.equal(categoryRole({ id: "food", color: "#E39A7F" }), "chart-2");
+  assert.equal(categoryRole({ id: "food", color: "#E39A7F" }), "chart-3");
+});
+
+test("categorias: Moradia e Alimentação, as duas maiores fatias, em matizes distantes", () => {
+  // Petrol and teal read as one band in the donut; one of the two goes warm.
+  for (const t of ["dark", "light"] as const) {
+    const hue = (id: string) => rgbToOklch(parseHex(palette[t][categoryRole({ id })]).rgb).h;
+    const d = Math.abs(hue("home") - hue("food")) % 360;
+    assert.ok(Math.min(d, 360 - d) >= 90, `${t}: ${Math.min(d, 360 - d).toFixed(0)}°`);
+  }
 });
 
 test("categorias: o seletor de cor oferece só as sete séries de gasto", () => {

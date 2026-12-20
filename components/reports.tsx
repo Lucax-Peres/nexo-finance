@@ -243,8 +243,6 @@ export function YearPortrait({
                   className={[
                     "year-month",
                     m.empty && "empty",
-                    flag === "melhor" && "best",
-                    flag === "pior" && "worst",
                     m.month === today.slice(0, 7) && "current",
                     active === m.month && "active",
                   ]

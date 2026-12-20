@@ -77,6 +77,16 @@ async function framingProblems(page: Page) {
       let frame: Element | null = isFrame(el) ? el : el.parentElement;
       while (frame && frame !== main && !isFrame(frame)) frame = frame.parentElement;
       if (!frame || frame === main) continue;
+      // Text wholly cut off by an ancestor that clips its overflow is not
+      // painted (the agenda's type on a hidden second line), so it touches nothing.
+      let clipped = false;
+      for (let a: Element | null = el; a && a !== frame && !clipped; a = a.parentElement) {
+        const acs = getComputedStyle(a);
+        if (acs.overflowX === "visible" && acs.overflowY === "visible") continue;
+        const c = a.getBoundingClientRect();
+        clipped = r.bottom <= c.top || r.top >= c.bottom || r.right <= c.left || r.left >= c.right;
+      }
+      if (clipped) continue;
       const f = frame.getBoundingClientRect();
       const min = f.height < 48 ? 2 : 10;
       const gaps = [r.left - f.left, f.right - r.right, r.top - f.top, f.bottom - r.bottom];

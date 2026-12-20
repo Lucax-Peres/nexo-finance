@@ -373,7 +373,7 @@
 }
 .kpi-value {
   color: rgb(var(--text));
-  font-size: var(--text-lg);
+  font-size: 20px;
   line-height: 1.25;
   white-space: nowrap;
 }
@@ -417,8 +417,10 @@
 .kpi:has(.kpi-link) {
   transition: background-color var(--dur-1) var(--ease-out);
 }
-.kpi:has(.kpi-link):hover {
-  background: rgb(var(--text) / 0.03);
+@media (hover: hover) {
+  .kpi:has(.kpi-link):hover {
+    background: rgb(var(--text) / 0.03);
+  }
 }
 .kpi-link:focus-visible {
   outline-offset: -2px;
@@ -626,7 +628,7 @@
     border-left: 0;
   }
   .hero-kpis .kpi .kpi-value {
-    font-size: var(--text-lg);
+    font-size: 20px;
   }
   .kpi-label,
   .kpi-hint {
@@ -637,7 +639,7 @@
     padding: 16px 24px;
   }
   .hero .allowance-value {
-    font-size: var(--text-lg);
+    font-size: 20px;
   }
   .hero .allowance-text small {
     font-size: 12px;
@@ -697,14 +699,18 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-.tx-table tbody tr:not(.tx-day):hover,
-.recent tbody tr:hover {
-  background: rgb(var(--text) / 0.025);
+/* Só com mouse: no toque o fundo grudaria na linha tocada. */
+@media (hover: hover) {
+  .tx-table tbody tr:not(.tx-day):hover,
+  .recent tbody tr:hover {
+    background: rgb(var(--text) / 0.025);
+  }
 }
 /*
- * O dia: um divisor só com a data. O total, quando o dia tem dois lançamentos
- * ou mais, fica na coluna do valor: uma borda direita só para valores e
- * totais; o botão de excluir fica fora dela, na coluna de ações.
+ * O dia: um divisor baixo (28px no computador), só com a data em 12px. O
+ * total, quando o dia tem dois lançamentos ou mais, fica na coluna do valor:
+ * uma borda direita só para valores e totais; o botão de excluir fica fora
+ * dela, na coluna de ações.
  */
 .table-scroll tbody tr.tx-day {
   cursor: default;
@@ -713,10 +719,11 @@
   background: none;
 }
 .tx-table .tx-day td {
-  padding-top: 16px;
-  padding-bottom: 4px;
+  padding-top: 10px;
+  padding-bottom: 2px;
   border-bottom: 0;
   background: none;
+  line-height: 16px;
 }
 .tx-day strong {
   color: rgb(var(--text-2));
@@ -745,6 +752,9 @@
   .tx-table td {
     padding-top: 8px;
     padding-bottom: 8px;
+  }
+  /* Cada lançamento numa linha de 48px; o divisor do dia fica com a própria altura. */
+  .tx-table tr:not(.tx-day) td {
     height: 48px;
   }
   .recent td {
@@ -797,7 +807,7 @@
   /* O divisor do dia: a data à esquerda, o total à direita, sem as células vazias. */
   .tx-table tr.tx-day {
     justify-content: space-between;
-    padding: 20px var(--gutter) 6px;
+    padding: 12px var(--gutter) 4px;
     border-bottom: 1px solid rgb(var(--border));
   }
   .tx-table tr.tx-day::before,
@@ -823,9 +833,6 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-  }
-  .tx-table .cell-amount {
-    font-size: var(--text-base);
   }
 }
 
@@ -1012,8 +1019,12 @@
 .calendar-mark.in::before {
   background: rgb(var(--income));
 }
+/* Entrada que não veio: anel de 8px (miolo vazio de 5px), não um ponto. */
 .calendar-mark.in.overdue::before {
-  background: rgb(var(--warning));
+  width: 8px;
+  height: 8px;
+  background: none;
+  box-shadow: inset 0 0 0 1.5px rgb(var(--income));
 }
 .calendar-mark.paid,
 .calendar-mark.warranty {
@@ -1046,6 +1057,10 @@
   .calendar-mark::before {
     width: 5px;
     height: 5px;
+  }
+  .calendar-mark.in.overdue::before {
+    width: 7px;
+    height: 7px;
   }
 }
 .cal-money {

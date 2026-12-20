@@ -31,8 +31,9 @@ const reais = (cents: number) =>
   (cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const date = (value: number) =>
   new Date(value).toLocaleString("pt-BR", { timeZone: "America/Cuiaba" });
-const sections = [
-  ["analysis", "Comparar e prever"],
+// [id, label, shorter label for phones (the full one stays the accessible name)]
+const sections: [string, string, string?][] = [
+  ["analysis", "Comparar e prever", "Comparar"],
   ["reconcile", "Conciliação"],
   ["receipt", "Comprovantes"],
   ["history", "Histórico"],
@@ -251,7 +252,7 @@ export default function AdvancedTools({
   return (
     <div className="advanced-tools">
       <nav className="advanced-tabs" aria-label="Ferramentas da central">
-        {sections.map(([id, label]) => (
+        {sections.map(([id, label, short]) => (
           <button
             key={id}
             aria-pressed={tab === id}
@@ -261,7 +262,16 @@ export default function AdvancedTools({
               setPending(null);
             }}
           >
-            {label}
+            {short ? (
+              <>
+                <span className="label-long">{label}</span>
+                <span className="label-short" aria-hidden="true">
+                  {short}
+                </span>
+              </>
+            ) : (
+              label
+            )}
           </button>
         ))}
       </nav>

@@ -2710,7 +2710,9 @@ export default function FinanceApp({
             </div>
           )}
           {showDueBanner && (
-            // One banner on top: what is due, and the local space note under it.
+            // One banner on top: what is due with its link, then the local
+            // space note. DOM order is the reading order (and the Tab order);
+            // on phones the note wraps to its own row and × sits top right.
             <div className={cn("due-banner", showLocalBanner && "with-local")}>
               <span className="due-banner-icon">
                 <BellRing size={17} />
@@ -2721,13 +2723,6 @@ export default function FinanceApp({
                 onClick={() => showModal("alerts")}
               >
                 Ver avisos <ChevronRight size={14} />
-              </button>
-              <button
-                className="due-banner-close"
-                aria-label="Dispensar este aviso"
-                onClick={dismissBanner}
-              >
-                <X size={15} />
               </button>
               {showLocalBanner && (
                 <p className="due-banner-local">
@@ -2742,6 +2737,13 @@ export default function FinanceApp({
                   </button>
                 </p>
               )}
+              <button
+                className="due-banner-close"
+                aria-label="Dispensar este aviso"
+                onClick={dismissBanner}
+              >
+                <X size={15} />
+              </button>
             </div>
           )}
           <div key={page} className="page-view">
@@ -4170,7 +4172,14 @@ export default function FinanceApp({
                           <Filter size={16} />
                         </span>
                         <div>
-                          <small>Quando a descrição contém</small>
+                          <small>
+                            <span className="label-long">
+                              Quando a descrição contém
+                            </span>
+                            <span className="label-short" aria-hidden="true">
+                              Contém
+                            </span>
+                          </small>
                           <strong>“{r.keyword}”</strong>
                         </div>
                         <ArrowRight size={16} />

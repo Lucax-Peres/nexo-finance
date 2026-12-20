@@ -89,11 +89,11 @@ const kindLabel: Record<CalendarEntry["kind"], string> = {
 const signed = (e: CalendarEntry) =>
   e.kind === "inflow" ? `+${money(e.amount)}` : money(e.amount);
 /**
- * An amount inside a grid cell: "R$" in its own span, which a narrow cell
- * hides (container query), so the figures stay whole at 11px.
+ * An amount inside a grid cell, as one flex item (the cell's gap would split
+ * sign, "R$" and number apart). "R$" sits in its own span, which a narrow
+ * cell hides (container query in layout.css), so the figures stay whole at
+ * 11px.
  */
-// One flex item (the cell's gap would split sign, "R$" and number apart);
-// "R$" can be dropped in narrow cells (layout.css).
 const cellMoney = (text: string) => {
   const m = text.match(/^([+−-]?)(R\$\s?)(.*)$/);
   return (
@@ -786,8 +786,10 @@ export default function CalendarTools({
               {e.name}
               {e.personal && <em className="calendar-mine">Só meu</em>}
             </strong>
+            {/* The type drops out when the line is too short (globals.css). */}
             <small className={statusClass(e)}>
-              {statusText(e)} · {kindLabel[e.kind]}
+              {statusText(e)}
+              <span className="cal-kind"> · {kindLabel[e.kind]}</span>
             </small>
           </span>
         </button>
@@ -859,6 +861,7 @@ export default function CalendarTools({
             <span className="cal-status upcoming">A pagar</span>
             <span className="cal-status overdue">Vencido</span>
             <span className="cal-status in upcoming">A receber</span>
+            <span className="cal-status in overdue">Não recebido</span>
             <span className="cal-status paid">Pago ou recebido</span>
           </p>
             </div>
@@ -945,8 +948,9 @@ export default function CalendarTools({
         </div>
       )}
       {/* Computer: the month grid on the left; the day and the month's
-          agenda on the right, following the scroll. Up to 1100px (phones,
-          tablets): the small heat map, the day under it, the agenda by week. */}
+          agenda on the right, following the scroll. Up to 1180px (phones,
+          tablets and the computer with the menu open): the small heat map,
+          the day under it, the agenda by week. */}
       <div className="calendar-layout">
         <div className="cal-main">
           {!empty && (

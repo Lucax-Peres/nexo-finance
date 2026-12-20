@@ -6,12 +6,14 @@ import { parseHex, rgbToOklch } from "./oklch";
  * Each built-in category is drawn with one chart series of the palette.
  * Income ("Rendimentos") takes chart-1, which is the accent and income green;
  * spending categories use the other seven series, so spending never reads as
- * money coming in. "Outros" is the neutral ink.
+ * money coming in. "Outros" is the neutral ink. Moradia (petrol) and
+ * Alimentação, usually the two largest slices of the donut, sit far apart in
+ * hue: food takes the warm ochre, not the teal next to petrol.
  */
 const builtIn: Record<string, Role> = {
   income: "chart-1",
-  food: "chart-2",
-  transport: "chart-3",
+  food: "chart-3",
+  transport: "chart-2",
   home: "chart-4",
   shopping: "chart-5",
   health: "chart-6",
