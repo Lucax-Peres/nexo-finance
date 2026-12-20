@@ -339,12 +339,7 @@
 th,
 .tx-table thead th,
 .recent thead th,
-.tx-stat dt,
 .filter-label,
-.couple-eyebrow,
-.couple-member dt,
-.couple-history h3,
-.couple-section-body h3,
 .sim-figures dt,
 .alerts-group h3,
 .device-settings h3,
@@ -363,9 +358,6 @@ th,
 /* Dias da semana: só a inicial maiúscula. */
 .calendar-weekdays span {
   text-transform: capitalize;
-}
-.couple-table thead th {
-  color: rgb(var(--text));
 }
 
 /* ===== Títulos de subseção ===== */
