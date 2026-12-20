@@ -114,14 +114,16 @@
 
 /* ===== Botões ===== */
 
-/* Desabilitado: claramente apagado, sem parecer um botão quebrado. */
+/* Desabilitado: claramente apagado, sem parecer um botão quebrado. O
+   principal vira um fundo afundado e liso, sem contorno, nos dois temas: com
+   contorno, no escuro, ele se confundia com um botão de contorno comum. */
 .btn:disabled {
   cursor: not-allowed;
   opacity: 1;
 }
 .btn-primary:disabled,
 .btn-primary:disabled:hover {
-  border-color: rgb(var(--border));
+  border-color: transparent;
   background: rgb(var(--sunken));
   color: rgb(var(--text-3));
 }
