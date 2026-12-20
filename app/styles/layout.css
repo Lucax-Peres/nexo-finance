@@ -832,7 +832,8 @@
 /* ===================================================================
    Calendário
    Computador: a grade do mês à esquerda; à direita, o dia escolhido e a
-   agenda do mês, acompanhando a rolagem. Até 1100px (celular, tablet): o
+   agenda do mês, acompanhando a rolagem. Até 1180px (celular, tablet e o
+   computador com o menu aberto, onde as células não cabem os valores): o
    mapa pequeno, o dia logo embaixo dele e a agenda por semana.
    =================================================================== */
 .calendar-layout {
@@ -853,7 +854,7 @@
   gap: 16px;
   padding: 16px;
 }
-@media (min-width: 1101px) {
+@media (min-width: 1181px) {
   /* Topo de 64px e 16px de folga; o que não couber rola dentro da coluna. */
   .cal-aside {
     position: sticky;
@@ -870,13 +871,13 @@
 }
 /* Computador estreito: a agenda da direita deixa o ícone do tipo e dá a
    largura ao nome. */
-@media (min-width: 1101px) and (max-width: 1250px) {
+@media (min-width: 1181px) and (max-width: 1250px) {
   .cal-agenda .cal-icon {
     display: none;
   }
 }
-/* Até 1100px a grade não cabe ao lado da agenda: o formato do celular. */
-@media (max-width: 1100px) {
+/* Até 1180px a grade não cabe ao lado da agenda: o formato do celular. */
+@media (max-width: 1180px) {
   .calendar-layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1033,11 +1034,22 @@
 .calendar-mark.is-dragging {
   opacity: 0.4;
 }
-/* Numa célula estreita o "R$" sai e os algarismos ficam inteiros. */
+/* Numa célula estreita o "R$" sai, o ponto e o respiro encolhem e os
+   algarismos ficam inteiros. */
 @container (max-width: 78px) {
   .cal-cur {
     display: none;
   }
+  .calendar-mark {
+    gap: 3px;
+  }
+  .calendar-mark::before {
+    width: 5px;
+    height: 5px;
+  }
+}
+.cal-money {
+  white-space: nowrap;
 }
 .calendar-more {
   color: rgb(var(--text-2));

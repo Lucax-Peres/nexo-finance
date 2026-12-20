@@ -92,16 +92,22 @@ const signed = (e: CalendarEntry) =>
  * An amount inside a grid cell: "R$" in its own span, which a narrow cell
  * hides (container query), so the figures stay whole at 11px.
  */
+// One flex item (the cell's gap would split sign, "R$" and number apart);
+// "R$" can be dropped in narrow cells (layout.css).
 const cellMoney = (text: string) => {
   const m = text.match(/^([+−-]?)(R\$\s?)(.*)$/);
-  return m ? (
-    <>
-      {m[1]}
-      <span className="cal-cur">{m[2]}</span>
-      {m[3]}
-    </>
-  ) : (
-    text
+  return (
+    <span className="cal-money">
+      {m ? (
+        <>
+          {m[1]}
+          <span className="cal-cur">{m[2]}</span>
+          {m[3]}
+        </>
+      ) : (
+        text
+      )}
+    </span>
   );
 };
 const launchedAmount = (t: Transaction) =>
