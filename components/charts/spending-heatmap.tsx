@@ -135,16 +135,16 @@ export function SpendingHeatmap({
             <div>
               <dt>Dias com gasto</dt>
               <dd>
-                <span className="num">{spent.length}</span> de {elapsed.length}
+                {spent.length} de {elapsed.length}
               </dd>
             </div>
             <div>
               <dt>Média nesses dias</dt>
-              <dd className="num">{brl(Math.round(total / spent.length))}</dd>
+              <dd>{brl(Math.round(total / spent.length))}</dd>
             </div>
             <div>
               <dt>Dias sem gastar</dt>
-              <dd className="num">{quiet}</dd>
+              <dd>{quiet}</dd>
             </div>
             <div>
               <dt>Dia da semana que mais pesa</dt>

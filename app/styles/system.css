@@ -173,10 +173,6 @@
 .panel-link:hover {
   background: none;
 }
-/* Nomes citados num texto não são links: ficam em tinta, em negrito. */
-.tag-empty b {
-  color: rgb(var(--text));
-}
 
 /* ===== Avisos do topo ===== */
 
