@@ -12022,6 +12022,20 @@ svg.lucide {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+/* A primeira e a última coluna começam e terminam na borda do conteúdo do
+   cartão, como o título e os textos acima. */
+.advanced-tools td:first-child,
+.advanced-tools th:first-child {
+  padding-left: 0;
+}
+.advanced-tools td:last-child,
+.advanced-tools th:last-child {
+  padding-right: 0;
+}
+/* Resultado negativo na cor de despesa (o positivo usa .positive). */
+.advanced-tools td.negative {
+  color: rgb(var(--expense));
+}
 @media (max-width: 760px) {
   .advanced-tools .table-scroll table {
     min-width: 520px;
@@ -12222,9 +12236,10 @@ input[type="number"] {
 .panel > .panel-heading:last-child {
   padding-bottom: 22px;
 }
-/* Avisos de "vazio" soltos dentro de um quadro. */
-.panel > p.muted,
-.panel > .muted:last-child {
+/* Avisos de "vazio" soltos dentro de um quadro. Os cartões de ferramentas e
+   ajustes já têm o respiro em volta: o aviso começa na borda do conteúdo. */
+.panel:not(.settings-card) > p.muted,
+.panel:not(.settings-card) > .muted:last-child {
   margin: 0;
   padding: 14px 22px 22px;
 }
