@@ -189,12 +189,47 @@ test("paleta: texto sobre fundos suaves", () => {
   }
 });
 
-test("paleta: séries de gráfico se distinguem do fundo", () => {
-  for (const t of themes)
+/** `top` at `alpha` over `under`, as the browser composites it. */
+const over = (top: string, alpha: number, under: string): Rgb => {
+  const [a, b] = [rgb(top), rgb(under)];
+  return a.map((v, i) => Math.round(v * alpha + b[i] * (1 - alpha))) as Rgb;
+};
+
+test("paleta: séries de gráfico se distinguem de todo fundo em que aparecem", () => {
+  // 3:1 for a graphic, plus a little margin. The series are drawn on:
+  // surface (charts, legends), surface-2 (recurring icon tile, progress
+  // track, the split bar), bg (the recap's biggest category) and their own
+  // 7–8% tint over surface (transaction icon). A pressed category chip
+  // draws its icon in accent instead.
+  const min = 3.1;
+  for (const t of themes) {
+    const p = palette[t];
     for (let n = 1; n <= 8; n++) {
-      const c = palette[t][`chart-${n}` as Role];
-      assert.ok(cr(c, palette[t].surface) >= 3, `${t}: chart-${n} = ${cr(c, palette[t].surface).toFixed(2)}`);
+      const c = p[`chart-${n}` as Role];
+      const grounds: [string, Rgb][] = [
+        ["surface", rgb(p.surface)],
+        ["surface-2", rgb(p["surface-2"])],
+        ["bg", rgb(p.bg)],
+        ["tinta própria 8%", over(c, 0.085, p.surface)],
+      ];
+      for (const [name, g] of grounds) {
+        const k = contrast(rgb(c), g);
+        assert.ok(k >= min, `${t}: chart-${n} sobre ${name} = ${k.toFixed(2)}`);
+      }
     }
+  }
+});
+
+test("paleta: texto sobre as séries que viram fundo", () => {
+  // chart-5 fills the "Desejos" part of the split bar and the second
+  // partner's initial (cream text), and tints the tags (info text).
+  for (const t of themes) {
+    const p = palette[t];
+    const fill = cr(p["on-accent-fill"], p["chart-5"]);
+    assert.ok(fill >= 4.5, `${t}: on-accent-fill sobre chart-5 = ${fill.toFixed(2)}`);
+    const tag = contrast(rgb(p.info), over(p["chart-5"], 0.14, p.surface));
+    assert.ok(tag >= 4.5, `${t}: info sobre a etiqueta = ${tag.toFixed(2)}`);
+  }
 });
 
 test("tema: theme.css está em dia com a paleta", () => {

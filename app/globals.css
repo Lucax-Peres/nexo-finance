@@ -3810,7 +3810,7 @@ tbody tr.row-selected {
 }
 .due-icon.bill {
   background: rgb(var(--info-soft));
-  color: rgb(var(--chart-5));
+  color: rgb(var(--info));
 }
 .due-icon.card {
   background: rgb(var(--warning-soft));
@@ -14955,6 +14955,10 @@ input[type="number"] {
 }
 .entry-category-chips button svg {
   color: var(--chip-ink, rgb(var(--accent)));
+}
+/* Escolhida: o ícone em accent, que lê sobre o fundo verde da escolha. */
+.entry-category-chips button[aria-pressed="true"] svg {
+  color: rgb(var(--accent));
 }
 .entry-category-chips button:hover,
 .entry-category-more:hover {

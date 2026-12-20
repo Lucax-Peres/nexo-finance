@@ -34,7 +34,7 @@ export const roles: Role[] = [
  * slab, so the fill is a deep green with cream text.
  *
  * chart-1 is the income green. chart-2..8 are the spending series: teal,
- * ochre, steel blue, ink blue, olive, clay and khaki. The dark set is the
+ * ochre, petrol, ink blue, olive, clay and khaki. The dark set is the
  * light set with lightness raised by 0.16 in OKLCH, chroma and hue kept. No
  * purple and no terracotta (that is `expense`); every series stays at least
  * 0.07 apart in OKLab from the others and from income, info, expense and the
@@ -64,7 +64,7 @@ export const palette: Record<"dark" | "light", Record<Role, string>> = {
     "on-accent": "#10140F",
     "accent-fill": "#2F5E47",
     "accent-fill-strong": "#386B52",
-    "on-accent-fill": "#F3EEE4",
+    "on-accent-fill": "#FAF7F1",
     income: "#8FC1A4",
     "income-soft": "#213229",
     expense: "#E39A7F",
@@ -78,8 +78,8 @@ export const palette: Record<"dark" | "light", Record<Role, string>> = {
     "chart-1": "#8FC1A4",
     "chart-2": "#62ADA5",
     "chart-3": "#BD8D48",
-    "chart-4": "#7F9DC2",
-    "chart-5": "#616A89",
+    "chart-4": "#3C7784",
+    "chart-5": "#636EA0",
     "chart-6": "#8B9D5D",
     "chart-7": "#9C6E5D",
     "chart-8": "#C5B49F",
@@ -115,8 +115,8 @@ export const palette: Record<"dark" | "light", Record<Role, string>> = {
     "chart-1": "#1F5B45",
     "chart-2": "#2E7C75",
     "chart-3": "#8B5D0F",
-    "chart-4": "#516D90",
-    "chart-5": "#363E5A",
+    "chart-4": "#024A56",
+    "chart-5": "#384170",
     "chart-6": "#5D6D2E",
     "chart-7": "#6B4131",
     "chart-8": "#93836F",
