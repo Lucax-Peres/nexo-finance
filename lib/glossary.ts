@@ -22,12 +22,19 @@ export function summaryParts(totals: {
   expenses: number;
   balance: number;
 }) {
+  const part = (id: string, label: string, cents: number) => ({
+    id,
+    label,
+    cents,
+    text: `${label} ${brl(cents)}`,
+  });
   return [
-    { id: "out", text: `Saiu ${brl(totals.expenses)}` },
-    { id: "in", text: `Entrou ${brl(totals.income)}` },
-    {
-      id: totals.balance < 0 ? "result neg" : "result",
-      text: resultText(totals.balance),
-    },
+    part("out", "Saiu", totals.expenses),
+    part("in", "Entrou", totals.income),
+    part(
+      totals.balance < 0 ? "result neg" : "result",
+      totals.balance < 0 ? "Faltou" : "Sobrou",
+      Math.abs(totals.balance),
+    ),
   ];
 }

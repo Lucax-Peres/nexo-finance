@@ -1,0 +1,118 @@
+/* Movimento: números que contam, troca de mês, folhas, retorno ao salvar.
+   Só transform e opacidade; cores apenas por papéis. */
+
+/* Troca de mês: o conteúdo desliza 12px e esmaece. Mês seguinte entra pela
+   direita, anterior pela esquerda: igual ao gesto de deslizar. */
+::view-transition-old(page-content),
+::view-transition-new(page-content) {
+  animation-duration: var(--dur-3);
+  animation-timing-function: var(--ease-out);
+}
+html[data-month-step="next"]::view-transition-old(page-content) {
+  animation-name: month-shift-out-left;
+}
+html[data-month-step="next"]::view-transition-new(page-content) {
+  animation-name: month-shift-in-right;
+}
+html[data-month-step="prev"]::view-transition-old(page-content) {
+  animation-name: month-shift-out-right;
+}
+html[data-month-step="prev"]::view-transition-new(page-content) {
+  animation-name: month-shift-in-left;
+}
+@keyframes month-shift-out-left {
+  to {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+@keyframes month-shift-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+@keyframes month-shift-out-right {
+  to {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+@keyframes month-shift-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+
+/* Folhas: sobem em --dur-2; janelas centrais e o fundo entram suaves. */
+.modal-backdrop {
+  animation: fade-in var(--dur-2) var(--ease-out) backwards;
+}
+.modal {
+  animation: modal-in var(--dur-2) var(--ease-out) backwards;
+}
+@media (max-width: 760px) {
+  .modal {
+    animation: sheet-in var(--dur-2) var(--ease-out) backwards;
+  }
+}
+
+/* Retorno ao salvar: a linha nova nasce com fundo accent-soft e o fundo
+   se desfaz em --dur-3 (sem brilho, só a cor de fundo). */
+tbody tr.row-new {
+  --row-hold: 1400ms; /* tempo com o fundo cheio antes de desfazer */
+  background-color: rgb(var(--accent-soft));
+  animation: row-settle var(--dur-3) var(--ease-out) var(--row-hold) forwards;
+}
+@keyframes row-settle {
+  to {
+    background-color: transparent;
+  }
+}
+
+/* Botões: afundam ao toque; o foco visível segue o papel focus. */
+.btn:active:not(:disabled),
+.segmented button:active,
+.nav-item:active {
+  transform: scale(0.98);
+}
+.btn,
+.segmented button,
+.nav-item {
+  transition:
+    transform var(--dur-1) var(--ease-out),
+    background var(--dur-2) var(--ease-out),
+    background-color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out),
+    filter var(--dur-2) var(--ease-out);
+}
+.btn:focus-visible,
+.segmented button:focus-visible,
+.nav-item:focus-visible {
+  outline: 2px solid rgb(var(--focus));
+  outline-offset: 2px;
+}
+
+/* Números animados mantêm largura estável enquanto contam. */
+.hero-amount,
+.kpi-value,
+.summary-line {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  ::view-transition-old(page-content),
+  ::view-transition-new(page-content) {
+    animation: none !important;
+  }
+}
