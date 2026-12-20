@@ -20,7 +20,7 @@ import {
   Sparkles,
   Trash2,
   TriangleAlert,
-} from "@/components/icons";
+} from "lucide-react";
 import { Button, cn } from "./ui/button";
 import { AmountInput } from "./amount-input";
 import { categoryIcon } from "./category-icons";
@@ -525,7 +525,7 @@ export default function EntryForm({
                 key={c.id}
                 aria-pressed={category === c.id}
                 title={categoryLabel(c, categories)}
-                style={{ ["--chip-ink" as string]: ink(c) }}
+                style={{ ["--chip-ink" as string]: ink(c.color) }}
                 onClick={() => {
                   categoryTouched.current = true;
                   setCategory(c.id);

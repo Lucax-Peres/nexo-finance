@@ -1,5 +1,5 @@
 import { test, expect, request as requestFactory } from "@playwright/test";
-import { e2ePort, origin } from "./origin";
+const origin = "http://127.0.0.1:3001";
 test("API: autenticação, privacidade, persistência, deduplicação e logout reais", async ({
   request,
 }) => {
@@ -1290,7 +1290,7 @@ test("API: comprovante segue a visibilidade do lançamento; nota fiscal só .gov
   await a.delete(`/api/receipts/${shared}`);
 
   expect(
-    (await a.post("/api/nfce", { data: { text: `https://127.0.0.1:${e2ePort}/api/health` } })).status(),
+    (await a.post("/api/nfce", { data: { text: "https://127.0.0.1:3001/api/health" } })).status(),
   ).toBe(400);
   expect(
     (await a.post("/api/nfce", { data: { text: "http://169.254.169.254/latest" } })).status(),

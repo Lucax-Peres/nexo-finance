@@ -1,6 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { CalendarDays, Pencil } from "@/components/icons";
+import { CalendarDays, Pencil } from "lucide-react";
 import { Button, cn } from "./ui/button";
 import type { State, Transaction } from "@/lib/domain";
 import {

@@ -8,7 +8,7 @@ import {
   PiggyBank,
   Repeat,
   ShieldCheck,
-} from "@/components/icons";
+} from "lucide-react";
 import { Button } from "./ui/button";
 import type { State } from "@/lib/domain";
 import {

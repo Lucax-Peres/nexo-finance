@@ -1,6 +1,4 @@
 import { summaryParts } from "@/lib/glossary";
-import { brl } from "@/lib/money";
-import AnimatedNumber from "./animated-number";
 
 /**
  * A page's one summary line: "Saiu R$ … · Entrou R$ … · Sobrou R$ …". The
@@ -21,8 +19,7 @@ export default function SummaryLine({
       <span className="summary-items">
         {summaryParts(totals).map((part) => (
           <span key={part.id} className={part.id}>
-            {part.label}{" "}
-            <AnimatedNumber cents={part.cents} format={brl} />
+            {part.text}
           </span>
         ))}
         {extra && <span>{extra}</span>}

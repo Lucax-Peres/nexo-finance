@@ -18,7 +18,7 @@ export function BrandMark({ size = 32, className }: { size?: number; className?:
       <path
         d="M12 27 32 12l20 15"
         fill="none"
-        stroke="var(--brand-roof)"
+        stroke="var(--brand-roof, #5ee0cf)"
         strokeWidth="6"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -28,12 +28,12 @@ export function BrandMark({ size = 32, className }: { size?: number; className?:
         cy="38.5"
         r="9.5"
         fill="none"
-        stroke="var(--brand-o)"
+        stroke="var(--brand-o, #edf7ff)"
         strokeWidth="5.5"
       />
       <path
         d="M16 54h32"
-        stroke="var(--brand-roof)"
+        stroke="var(--brand-roof, #5ee0cf)"
         strokeWidth="5"
         strokeLinecap="round"
       />

@@ -1,34 +1,5 @@
 "use client";
 import { useEffect, useRef, type CSSProperties } from "react";
-import { palette } from "@/lib/palette";
-
-/**
- * The mascot's inks, from the palette. It is an illustration: the same in
- * both themes, drawn with the dark theme's light tones and the light theme's
- * deep ones.
- */
-const d = palette.dark,
-  l = palette.light;
-const ink = {
-  goldPale: l["warning-soft"],
-  gold: d.warning,
-  goldDeep: l.warning,
-  mintPale: d["accent-strong"],
-  mint: d.income,
-  mintDeep: l.income,
-  mintDark: l["accent-strong"],
-  tealPale: d["accent-strong"],
-  teal: d.accent,
-  tealDeep: l.accent,
-  light: d.text,
-  screen: d["surface-2"],
-  screenDeep: d.sunken,
-  hat: d["border-strong"],
-  hatDeep: d.surface,
-  lilac: d["chart-5"],
-  lilacDeep: l["chart-5"],
-  blush: d["chart-7"],
-};
 
 export type BankerMood = "idle" | "typing" | "shy" | "busy" | "nope";
 
@@ -75,7 +46,7 @@ function Coin() {
         cy="20"
         r="19"
         fill="url(#bk-gold)"
-        stroke={ink.goldDeep}
+        stroke="#c47f1c"
         strokeWidth="1.5"
       />
       <circle
@@ -83,7 +54,7 @@ function Coin() {
         cy="20"
         r="14"
         fill="none"
-        stroke={ink.goldPale}
+        stroke="#fff6d8"
         strokeOpacity="0.55"
         strokeWidth="1.2"
       />
@@ -93,7 +64,7 @@ function Coin() {
         textAnchor="middle"
         fontSize="12.5"
         fontWeight="800"
-        fill={ink.goldDeep}
+        fill="#8a5410"
       >
         R$
       </text>
@@ -110,7 +81,7 @@ function Bill() {
         height="38"
         rx="6"
         fill="url(#bk-mint)"
-        stroke={ink.mintDeep}
+        stroke="#0e8a5f"
         strokeWidth="1.5"
       />
       <rect
@@ -120,16 +91,16 @@ function Bill() {
         height="28"
         rx="3"
         fill="none"
-        stroke={ink.mintDeep}
+        stroke="#0e8a5f"
         strokeOpacity="0.45"
       />
       <circle
         cx="36"
         cy="20"
         r="9.5"
-        fill={ink.mintDeep}
+        fill="#0e8a5f"
         fillOpacity="0.2"
-        stroke={ink.mintDeep}
+        stroke="#0e8a5f"
         strokeOpacity="0.6"
       />
       <text
@@ -138,12 +109,12 @@ function Bill() {
         textAnchor="middle"
         fontSize="10.5"
         fontWeight="800"
-        fill={ink.mintDark}
+        fill="#0b6748"
       >
         R$
       </text>
-      <circle cx="12" cy="20" r="2" fill={ink.mintDeep} fillOpacity="0.5" />
-      <circle cx="60" cy="20" r="2" fill={ink.mintDeep} fillOpacity="0.5" />
+      <circle cx="12" cy="20" r="2" fill="#0e8a5f" fillOpacity="0.5" />
+      <circle cx="60" cy="20" r="2" fill="#0e8a5f" fillOpacity="0.5" />
     </svg>
   );
 }
@@ -197,33 +168,33 @@ export default function BankerStage({
       <svg width="0" height="0" className="banker-defs">
         <defs>
           <linearGradient id="bk-gold" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor={ink.goldPale} />
-            <stop offset="1" stopColor={ink.gold} />
+            <stop offset="0" stopColor="#ffe9a8" />
+            <stop offset="1" stopColor="#f2a437" />
           </linearGradient>
           <linearGradient id="bk-mint" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor={ink.mintPale} />
-            <stop offset="1" stopColor={ink.mint} />
+            <stop offset="0" stopColor="#8af5c8" />
+            <stop offset="1" stopColor="#2fbf86" />
           </linearGradient>
           <linearGradient id="bk-head" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={ink.tealPale} />
-            <stop offset="1" stopColor={ink.teal} />
+            <stop offset="0" stopColor="#86f6e9" />
+            <stop offset="1" stopColor="#25bdb0" />
           </linearGradient>
           <linearGradient id="bk-body" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={ink.tealPale} />
-            <stop offset="1" stopColor={ink.teal} />
+            <stop offset="0" stopColor="#5fe9da" />
+            <stop offset="1" stopColor="#1aa79c" />
           </linearGradient>
           <linearGradient id="bk-dark" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={ink.screen} />
-            <stop offset="1" stopColor={ink.screenDeep} />
+            <stop offset="0" stopColor="#17283d" />
+            <stop offset="1" stopColor="#0a1423" />
           </linearGradient>
           <linearGradient id="bk-hat" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor={ink.hat} />
-            <stop offset="1" stopColor={ink.hatDeep} />
+            <stop offset="0" stopColor="#2a3d5c" />
+            <stop offset="1" stopColor="#0d1728" />
           </linearGradient>
           <radialGradient id="bk-jet">
-            <stop offset="0" stopColor={ink.tealPale} />
-            <stop offset="0.5" stopColor={ink.teal} />
-            <stop offset="1" stopColor={ink.teal} stopOpacity="0" />
+            <stop offset="0" stopColor="#d9fffb" />
+            <stop offset="0.5" stopColor="#31d7cb" />
+            <stop offset="1" stopColor="#31d7cb" stopOpacity="0" />
           </radialGradient>
           <clipPath id="bk-eye-l">
             <circle cx="166" cy="182" r="22" />
@@ -285,7 +256,7 @@ export default function BankerStage({
               ry="10"
               fill="url(#bk-jet)"
             />
-            <path d="M174 392h52l-9 16h-34z" fill={ink.tealDeep} />
+            <path d="M174 392h52l-9 16h-34z" fill="#12798a" />
 
             <g className="bk-arm-left">
               <path
@@ -309,7 +280,7 @@ export default function BankerStage({
                       height="70"
                       rx="5"
                       fill="url(#bk-mint)"
-                      stroke={ink.mintDeep}
+                      stroke="#0e8a5f"
                       strokeWidth="1.5"
                     />
                     <rect
@@ -319,16 +290,16 @@ export default function BankerStage({
                       height="60"
                       rx="3"
                       fill="none"
-                      stroke={ink.mintDeep}
+                      stroke="#0e8a5f"
                       strokeOpacity="0.45"
                     />
                     <circle
                       cx="80"
                       cy="298"
                       r="9"
-                      fill={ink.mintDeep}
+                      fill="#0e8a5f"
                       fillOpacity="0.2"
-                      stroke={ink.mintDeep}
+                      stroke="#0e8a5f"
                       strokeOpacity="0.6"
                     />
                     <text
@@ -337,7 +308,7 @@ export default function BankerStage({
                       textAnchor="middle"
                       fontSize="9.5"
                       fontWeight="800"
-                      fill={ink.mintDark}
+                      fill="#0b6748"
                     >
                       R$
                     </text>
@@ -348,8 +319,8 @@ export default function BankerStage({
                 cx="80"
                 cy="346"
                 r="17"
-                fill={ink.light}
-                stroke={ink.tealDeep}
+                fill="#f1fffd"
+                stroke="#12798a"
                 strokeWidth="3"
               />
             </g>
@@ -366,8 +337,8 @@ export default function BankerStage({
                 cx="320"
                 cy="244"
                 r="17"
-                fill={ink.light}
-                stroke={ink.tealDeep}
+                fill="#f1fffd"
+                stroke="#12798a"
                 strokeWidth="3"
               />
             </g>
@@ -378,7 +349,7 @@ export default function BankerStage({
                   cy="213"
                   r="13"
                   fill="url(#bk-gold)"
-                  stroke={ink.goldDeep}
+                  stroke="#c47f1c"
                   strokeWidth="1.5"
                 />
                 <text
@@ -387,14 +358,14 @@ export default function BankerStage({
                   textAnchor="middle"
                   fontSize="9"
                   fontWeight="800"
-                  fill={ink.goldDeep}
+                  fill="#8a5410"
                 >
                   R$
                 </text>
               </g>
             </g>
 
-            <rect x="182" y="248" width="36" height="20" fill={ink.tealDeep} />
+            <rect x="182" y="248" width="36" height="20" fill="#12798a" />
             <rect
               x="120"
               y="262"
@@ -402,7 +373,7 @@ export default function BankerStage({
               height="134"
               rx="44"
               fill="url(#bk-body)"
-              stroke={ink.tealDeep}
+              stroke="#12798a"
               strokeWidth="3"
             />
             <rect
@@ -417,8 +388,8 @@ export default function BankerStage({
               cx="200"
               cy="336"
               r="25"
-              fill={ink.screenDeep}
-              stroke={ink.gold}
+              fill="#0a1423"
+              stroke="#f8b86c"
               strokeWidth="3"
             />
             {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
@@ -428,7 +399,7 @@ export default function BankerStage({
                 y1="315"
                 x2="200"
                 y2="319"
-                stroke={ink.gold}
+                stroke="#f8b86c"
                 strokeOpacity="0.7"
                 strokeWidth="2"
                 strokeLinecap="round"
@@ -443,48 +414,48 @@ export default function BankerStage({
                   y1="336"
                   x2="200"
                   y2="321"
-                  stroke={ink.goldPale}
+                  stroke="#ffd98a"
                   strokeWidth="4"
                   strokeLinecap="round"
                   transform={`rotate(${angle} 200 336)`}
                 />
               ))}
-              <circle cx="200" cy="336" r="7" fill={ink.gold} />
+              <circle cx="200" cy="336" r="7" fill="#f8b86c" />
             </g>
             <circle
               className="bk-led one"
               cx="176"
               cy="385"
               r="4"
-              fill={ink.screenDeep}
+              fill="#0a1423"
             />
             <circle
               className="bk-led two"
               cx="200"
               cy="385"
               r="4"
-              fill={ink.screenDeep}
+              fill="#0a1423"
             />
             <circle
               className="bk-led three"
               cx="224"
               cy="385"
               r="4"
-              fill={ink.screenDeep}
+              fill="#0a1423"
             />
 
             <g className="bk-tie">
               <path
                 d="M200 272l-28-15v30z"
-                fill={ink.lilac}
-                stroke={ink.lilacDeep}
+                fill="#a69aef"
+                stroke="#6f61cf"
                 strokeWidth="2"
                 strokeLinejoin="round"
               />
               <path
                 d="M200 272l28-15v30z"
-                fill={ink.lilac}
-                stroke={ink.lilacDeep}
+                fill="#a69aef"
+                stroke="#6f61cf"
                 strokeWidth="2"
                 strokeLinejoin="round"
               />
@@ -492,8 +463,8 @@ export default function BankerStage({
                 cx="200"
                 cy="272"
                 r="7"
-                fill={ink.lilac}
-                stroke={ink.lilacDeep}
+                fill="#8577e0"
+                stroke="#6f61cf"
                 strokeWidth="2"
               />
             </g>
@@ -503,16 +474,16 @@ export default function BankerStage({
                 cx="106"
                 cy="186"
                 r="15"
-                fill={ink.teal}
-                stroke={ink.tealDeep}
+                fill="#1aa79c"
+                stroke="#12798a"
                 strokeWidth="3"
               />
               <circle
                 cx="294"
                 cy="186"
                 r="15"
-                fill={ink.teal}
-                stroke={ink.tealDeep}
+                fill="#1aa79c"
+                stroke="#12798a"
                 strokeWidth="3"
               />
               <rect
@@ -522,7 +493,7 @@ export default function BankerStage({
                 height="138"
                 rx="54"
                 fill="url(#bk-head)"
-                stroke={ink.tealDeep}
+                stroke="#12798a"
                 strokeWidth="3"
               />
               <rect
@@ -534,13 +505,13 @@ export default function BankerStage({
                 fill="url(#bk-dark)"
               />
 
-              <circle cx="166" cy="182" r="22" fill={ink.light} />
-              <circle cx="234" cy="182" r="22" fill={ink.light} />
+              <circle cx="166" cy="182" r="22" fill="#f4fbff" />
+              <circle cx="234" cy="182" r="22" fill="#f4fbff" />
               <g className="bk-pupils">
-                <circle cx="166" cy="182" r="12" fill={ink.screenDeep} />
-                <circle cx="170" cy="177" r="4" fill={ink.light} />
-                <circle cx="234" cy="182" r="12" fill={ink.screenDeep} />
-                <circle cx="238" cy="177" r="4" fill={ink.light} />
+                <circle cx="166" cy="182" r="12" fill="#0a1423" />
+                <circle cx="170" cy="177" r="4" fill="#fff" />
+                <circle cx="234" cy="182" r="12" fill="#0a1423" />
+                <circle cx="238" cy="177" r="4" fill="#fff" />
               </g>
               <g clipPath="url(#bk-eye-l)">
                 <rect
@@ -549,7 +520,7 @@ export default function BankerStage({
                   y="160"
                   width="44"
                   height="44"
-                  fill={ink.teal}
+                  fill="#25bdb0"
                 />
               </g>
               <g clipPath="url(#bk-eye-r)">
@@ -559,7 +530,7 @@ export default function BankerStage({
                   y="160"
                   width="44"
                   height="44"
-                  fill={ink.teal}
+                  fill="#25bdb0"
                 />
               </g>
 
@@ -567,15 +538,15 @@ export default function BankerStage({
                 cx="234"
                 cy="182"
                 r="26"
-                fill={ink.light}
+                fill="#fff"
                 fillOpacity="0.06"
-                stroke={ink.gold}
+                stroke="#f8b86c"
                 strokeWidth="3"
               />
               <path
                 d="M257 196q20 22 8 58"
                 fill="none"
-                stroke={ink.gold}
+                stroke="#f8b86c"
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeDasharray="1 5"
@@ -586,7 +557,7 @@ export default function BankerStage({
                 cy="210"
                 rx="7"
                 ry="4"
-                fill={ink.blush}
+                fill="#f47ba0"
                 fillOpacity="0.55"
               />
               <ellipse
@@ -594,14 +565,14 @@ export default function BankerStage({
                 cy="210"
                 rx="7"
                 ry="4"
-                fill={ink.blush}
+                fill="#f47ba0"
                 fillOpacity="0.55"
               />
               <path
                 className="bk-smile"
                 d="M187 214q13 10 26 0"
                 fill="none"
-                stroke={ink.tealPale}
+                stroke="#63ecdc"
                 strokeWidth="4"
                 strokeLinecap="round"
               />
@@ -609,7 +580,7 @@ export default function BankerStage({
                 className="bk-frown"
                 d="M188 221q12-9 24 0"
                 fill="none"
-                stroke={ink.tealPale}
+                stroke="#63ecdc"
                 strokeWidth="4"
                 strokeLinecap="round"
               />
@@ -622,7 +593,7 @@ export default function BankerStage({
                   height="74"
                   rx="10"
                   fill="url(#bk-hat)"
-                  stroke={ink.screenDeep}
+                  stroke="#07101d"
                   strokeWidth="2"
                 />
                 <rect
@@ -631,16 +602,16 @@ export default function BankerStage({
                   width="8"
                   height="34"
                   rx="4"
-                  fill={ink.light}
+                  fill="#fff"
                   fillOpacity="0.1"
                 />
-                <rect x="142" y="97" width="116" height="15" fill={ink.gold} />
+                <rect x="142" y="97" width="116" height="15" fill="#f8b86c" />
                 <circle
                   cx="236"
                   cy="104.5"
                   r="9"
                   fill="url(#bk-gold)"
-                  stroke={ink.goldDeep}
+                  stroke="#c47f1c"
                   strokeWidth="1.5"
                 />
                 <rect
@@ -650,7 +621,7 @@ export default function BankerStage({
                   height="14"
                   rx="7"
                   fill="url(#bk-hat)"
-                  stroke={ink.screenDeep}
+                  stroke="#07101d"
                   strokeWidth="2"
                 />
               </g>

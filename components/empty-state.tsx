@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Icon } from "@/components/icons";
+import type { LucideIcon } from "lucide-react";
 import { cn } from "./ui/button";
 
 /**
@@ -13,7 +13,7 @@ export default function EmptyState({
   actions,
   className,
 }: {
-  icon: Icon;
+  icon: LucideIcon;
   title: string;
   children: ReactNode;
   actions?: ReactNode;

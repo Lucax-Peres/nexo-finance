@@ -6,8 +6,8 @@ export type ThemePref = "system" | "light" | "dark";
 export type Theme = "light" | "dark";
 
 import { themeChrome as chrome } from "./theme-boot";
-import { palette } from "./palette";
-import { categoryRole } from "./chart-colors";
+import { hex, lightCounterpart, parseHex } from "./oklch";
+import { awayFromIncome } from "./chart-colors";
 
 const prefersLight = () =>
   typeof window !== "undefined" &&
@@ -85,11 +85,29 @@ export function useThemeSync() {
   return pref as ThemePref;
 }
 
+const inkCache = new Map<string, string>();
 /**
- * The colour of a category in the theme on screen: a series of the palette
- * (lib/chart-colors.ts), never the raw colour stored with the category.
+ * Category colours come from the data (pastels made for the dark theme). On
+ * the light theme they are drawn with a deeper version of the same hue, the
+ * same OKLCH mapping as the stylesheet, so icons, rings and bars stay legible.
  */
 export function useInk() {
   const theme = useTheme();
-  return (category?: { id?: string; color?: string }) => palette[theme][categoryRole(category)];
+  return (color?: string, fallback = "#8899aa") => {
+    const value = color && /^#[0-9a-fA-F]{6}$/.test(color) ? color : fallback;
+    if (theme === "dark") return value;
+    let ink = inkCache.get(value);
+    if (!ink) {
+      ink = hex(lightCounterpart(parseHex(value).rgb));
+      inkCache.set(value, ink);
+    }
+    return ink;
+  };
+}
+
+/** Category colours inside charts: as `useInk`, kept away from the income hue. */
+export function useChartInk() {
+  const ink = useInk();
+  return (color?: string, fallback?: string) =>
+    ink(color && awayFromIncome(color), fallback);
 }

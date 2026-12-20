@@ -13,7 +13,7 @@ import {
   UserMinus,
   UserPlus,
   X,
-} from "@/components/icons";
+} from "lucide-react";
 import { Button, cn } from "./ui/button";
 import { Avatar } from "./user-panel";
 

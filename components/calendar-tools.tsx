@@ -1,6 +1,7 @@
 "use client";
 import {
   useEffect,
+  type CSSProperties,
   Fragment,
   useRef,
   useState,
@@ -22,8 +23,8 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
-  type Icon,
-} from "@/components/icons";
+  type LucideIcon,
+} from "lucide-react";
 import MoveSheet from "./move-sheet";
 import { moveEntry, whyNotMovable, whyTransactionFixed } from "@/lib/move";
 import { Button } from "./ui/button";
@@ -51,9 +52,6 @@ import {
 import CalendarFeed from "./calendar-feed";
 import EmptyState from "./empty-state";
 import SummaryLine from "./summary-line";
-import { Stat, StatStrip } from "./stat";
-import { heatmapDays } from "@/lib/chart-data";
-import { calendarHeatAlphas, heatLevels } from "@/lib/heatmap-levels";
 import { parseAmount } from "@/lib/import";
 import { brl } from "@/lib/money";
 
@@ -88,28 +86,6 @@ const kindLabel: Record<CalendarEntry["kind"], string> = {
 };
 const signed = (e: CalendarEntry) =>
   e.kind === "inflow" ? `+${money(e.amount)}` : money(e.amount);
-/**
- * An amount inside a grid cell, as one flex item (the cell's gap would split
- * sign, "R$" and number apart). "R$" sits in its own span, which a narrow
- * cell hides (container query in layout.css), so the figures stay whole at
- * 11px.
- */
-const cellMoney = (text: string) => {
-  const m = text.match(/^([+−-]?)(R\$\s?)(.*)$/);
-  return (
-    <span className="cal-money">
-      {m ? (
-        <>
-          {m[1]}
-          <span className="cal-cur">{m[2]}</span>
-          {m[3]}
-        </>
-      ) : (
-        text
-      )}
-    </span>
-  );
-};
 const launchedAmount = (t: Transaction) =>
   t.amount > 0 ? `+${money(t.amount)}` : money(-t.amount);
 const launchedCount = (count: number) =>
@@ -130,7 +106,7 @@ const monthTitle = (month: string) =>
     year: "numeric",
     timeZone: "UTC",
   });
-const kindIcon: Record<CalendarEntry["kind"] | "warranty", Icon> = {
+const kindIcon: Record<CalendarEntry["kind"] | "warranty", LucideIcon> = {
   payment: CalendarClock,
   bill: Repeat,
   card: CreditCard,
@@ -147,9 +123,15 @@ function KindIcon({ kind }: { kind: CalendarEntry["kind"] | "warranty" }) {
     </span>
   );
 }
-/** Status as a dot plus text (`.cal-status`): ochre to pay, green to receive. */
-const statusClass = (e: CalendarEntry) =>
-  `cal-status ${e.status}${e.kind === "inflow" ? " in" : ""}`;
+function StatusPill({ entry }: { entry: CalendarEntry }) {
+  return (
+    <span
+      className={`cal-pill ${entry.status}${entry.kind === "inflow" ? " in" : ""}`}
+    >
+      {statusText(entry)}
+    </span>
+  );
+}
 /** Day number and weekday stacked, used as the lead of dated rows. */
 export function DateBadge({ date, today }: { date: string; today?: boolean }) {
   return (
@@ -240,16 +222,10 @@ export default function CalendarTools({
       t.amount < 0
     )
       spentByDay.set(t.date, (spentByDay.get(t.date) ?? 0) - t.amount);
-  // Five levels by quartile of the days with spending, as in Relatórios
-  // ("Gastos por dia"), so the key under the grid means the same thing.
   const heatMax = Math.max(0, ...spentByDay.values()),
-    levels = new Map(
-      heatmapDays(
-        month,
-        [...spentByDay].map(([date, cents]) => ({ date, cents })),
-      ).map((d) => [d.date, d.level]),
-    ),
-    heatLevel = (date: string) => (heatOn ? (levels.get(date) ?? 0) : 0),
+    // Square root: one big day (the rent) does not wash out all the others.
+    heatOf = (date: string) =>
+      heatMax ? Math.sqrt((spentByDay.get(date) ?? 0) / heatMax) : 0,
     topDay = [...spentByDay].sort((a, b) => b[1] - a[1])[0];
   // Keep the selection inside the month being shown.
   const selected = picked?.startsWith(month)
@@ -786,10 +762,9 @@ export default function CalendarTools({
               {e.name}
               {e.personal && <em className="calendar-mine">Só meu</em>}
             </strong>
-            {/* The type drops out when the line is too short (globals.css). */}
-            <small className={statusClass(e)}>
-              {statusText(e)}
-              <span className="cal-kind"> · {kindLabel[e.kind]}</span>
+            <small>
+              <StatusPill entry={e} />
+              {kindLabel[e.kind]}
             </small>
           </span>
         </button>
@@ -816,6 +791,7 @@ export default function CalendarTools({
                 ? rows[0].description
                 : launchedCount(rows.length)}
             </strong>
+            <small>Lançado</small>
           </span>
         </button>
         <span className={`calendar-amount ${net > 0 ? "in" : ""}`}>
@@ -856,13 +832,23 @@ export default function CalendarTools({
             />
             <span className="cal-switch" aria-hidden="true" />
             Mapa de gastos
+            {heatOn && heatMax > 0 && (
+              <span className="heat-scale" aria-hidden="true">
+                <small>menos</small>
+                {[0.15, 0.4, 0.7, 1].map((v) => (
+                  <i key={v} style={{ "--heat": v } as CSSProperties} />
+                ))}
+                <small>mais</small>
+              </span>
+            )}
           </label>
           <p className="calendar-legend">
-            <span className="cal-status upcoming">A pagar</span>
-            <span className="cal-status overdue">Vencido</span>
-            <span className="cal-status in upcoming">A receber</span>
-            <span className="cal-status in overdue">Não recebido</span>
-            <span className="cal-status paid">Pago ou recebido</span>
+            <span className="payment">Agendado</span>
+            <span className="bill">Conta recorrente</span>
+            <span className="card">Fatura</span>
+            <span className="inflow">Entrada</span>
+            {showLaunched && <span className="launched">Lançado</span>}
+            <span className="warranty">Garantia</span>
           </p>
             </div>
           </details>
@@ -921,9 +907,52 @@ export default function CalendarTools({
           antes de vencer e já conta tudo na previsão do mês.
         </EmptyState>
       ) : (
-        happened.length > 0 && (
-          <SummaryLine totals={monthTotals} className="cal-summary-line" />
-        )
+      <>
+      {happened.length > 0 && (
+        <SummaryLine totals={monthTotals} className="cal-summary-line" />
+      )}
+      <section className="calendar-summary" aria-label="Resumo do mês">
+        <div className={overdue.length ? "cal-stat late" : "cal-stat due"}>
+          <span className="cal-stat-icon" aria-hidden="true">
+            {overdue.length ? (
+              <AlertTriangle size={17} />
+            ) : (
+              <CalendarClock size={17} />
+            )}
+          </span>
+          <small>A pagar no mês</small>
+          <strong>{money(openTotal)}</strong>
+          <span
+            className="cal-progress"
+            role="img"
+            aria-label={`${paidShare}% das contas do mês pagas`}
+          >
+            <i style={{ width: `${paidShare}%` }} />
+          </span>
+          <span className="cal-stat-note">
+            {overdue.length
+              ? `${overdue.length} ${overdue.length === 1 ? "vencida" : "vencidas"} · ${money(overdue.reduce((s, e) => s + e.amount, 0))}`
+              : open.length + plannedOut.length
+                ? `${open.length + plannedOut.length} em aberto · ${paidShare}% pago`
+                : paidTotal
+                  ? "Todas as contas do mês pagas"
+                  : "Nada a pagar"}
+          </span>
+        </div>
+        <div className="cal-stat expected">
+          <span className="cal-stat-icon" aria-hidden="true">
+            <CheckCircle2 size={17} />
+          </span>
+          <small>A receber no mês</small>
+          <strong className="inflow">{money(receivableTotal)}</strong>
+          <span className="cal-stat-note">
+            {incomingOpen.length + plannedIn.length
+              ? `${incomingOpen.length + plannedIn.length} ${incomingOpen.length + plannedIn.length === 1 ? "entrada prevista" : "entradas previstas"}`
+              : "Nenhuma entrada prevista"}
+          </span>
+        </div>
+      </section>
+      </>
       )}
       {plannedRows.length > 0 && (
         <div className="cal-planned" role="note">
@@ -947,106 +976,119 @@ export default function CalendarTools({
           </Button>
         </div>
       )}
-      {/* Computer: the month grid on the left; the day and the month's
-          agenda on the right, following the scroll. Up to 1180px (phones,
-          tablets and the computer with the menu open): the small heat map,
-          the day under it, the agenda by week. */}
+      {/* Phones: the month as one small grid to pick a day, tinted by spending. */}
+      {(
+        <section className="panel cal-heat" aria-labelledby="cal-heat-title">
+          <header>
+            <h2 id="cal-heat-title">
+              {heatOn && heatMax > 0 ? "Mapa de gastos" : monthTitle(month)}
+            </h2>
+            {heatOn && topDay && (
+              <span>
+                Dia que mais saiu: <b>{topDay[0].slice(8)}/{topDay[0].slice(5, 7)}</b> ·{" "}
+                {money(topDay[1])}
+              </span>
+            )}
+          </header>
+          <div className="cal-heat-grid">
+            {weekdays.map((d, i) => (
+              <span key={`w-${i}`} className="cal-heat-weekday" aria-hidden="true">
+                {d.slice(0, 1)}
+              </span>
+            ))}
+            {Array.from({ length: offset }, (_, i) => (
+              <span key={`b-${i}`} aria-hidden="true" />
+            ))}
+            {days.map((date) => (
+              <button
+                key={date}
+                type="button"
+                className={[
+                  "cal-heat-day",
+                  date === today && "today",
+                  date === selected && "selected",
+                  date > today && "future",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                style={{ "--heat": heatOn ? heatOf(date) : 0 } as CSSProperties}
+                aria-pressed={date === selected}
+                aria-label={`${longDate(date)}${itemsLabel(entries.filter((e) => e.date === date).length)}${heatOn ? `: ${spentByDay.get(date) ? `saiu ${money(spentByDay.get(date)!)}` : "nada saiu"}` : ""}`}
+                onClick={() => pickDay(date, true)}
+              >
+                {Number(date.slice(8))}
+                {entries.some((e) => e.date === date) && (
+                  <i className="cal-heat-dot" aria-hidden="true" />
+                )}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      <section className="panel calendar-weeks" aria-label="Semanas do mês">
+        <div className="cal-weeks-tools">
+          <h2>Agenda do mês</h2>
+          {displayMenu}
+        </div>
+        {weeks.map((week) => {
+          const items = entries.filter((e) => week.includes(e.date)),
+            weekLaunched = week.filter((date) => launchedOn(date).length),
+            weekWarranties = warranties.filter((w) => week.includes(w.date)),
+            current = week.includes(today),
+            first = week[0].slice(8).replace(/^0/, ""),
+            last = longDate(week[week.length - 1]);
+          // Weeks with nothing scheduled or launched are left out.
+          if (!items.length && !weekLaunched.length && !weekWarranties.length)
+            return null;
+          return (
+            <div
+              key={week[0]}
+              className={current ? "calendar-week current" : "calendar-week"}
+            >
+              <h3>
+                {first === last.split(" ")[0] ? last : `${first} a ${last}`}
+                {current && <span>Esta semana</span>}
+              </h3>
+              {(items.length > 0 ||
+                weekLaunched.length > 0 ||
+                weekWarranties.length > 0) && (
+                <ul className="calendar-list">
+                  {week.map((date) => (
+                    <Fragment key={date}>
+                      {entries
+                        .filter((e) => e.date === date)
+                        .map((e) => entryRow(e, true, true))}
+                      {weekWarranties
+                        .filter((w) => w.date === date)
+                        .map((w) => (
+                          <li key={w.id} className="calendar-entry warranty">
+                            <button
+                              type="button"
+                              className="calendar-jump"
+                              onClick={() => pickDay(w.date, true)}
+                            >
+                              <DateBadge
+                                date={w.date}
+                                today={w.date === today}
+                              />
+                              <span className="calendar-jump-text">
+                                <strong>Garantia: {w.name}</strong>
+                                <small>Termina neste dia</small>
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      {weekLaunched.includes(date) && launchedRow(date)}
+                    </Fragment>
+                  ))}
+                </ul>
+              )}
+            </div>
+          );
+        })}
+      </section>
       <div className="calendar-layout">
         <div className="cal-main">
-          {!empty && (
-            <StatStrip label="Resumo do mês" className="calendar-summary">
-              <Stat
-                className={overdue.length ? "cal-stat late" : "cal-stat due"}
-                tone={overdue.length ? "expense" : undefined}
-                icon={
-                  overdue.length ? (
-                    <AlertTriangle size={14} />
-                  ) : (
-                    <CalendarClock size={14} />
-                  )
-                }
-                label="A pagar no mês"
-                value={money(openTotal)}
-                meta={
-                  overdue.length
-                    ? `${overdue.length} ${overdue.length === 1 ? "vencida" : "vencidas"} · ${money(overdue.reduce((s, e) => s + e.amount, 0))}`
-                    : open.length + plannedOut.length
-                      ? `${open.length + plannedOut.length} em aberto · ${paidShare}% pago`
-                      : paidTotal
-                        ? "Todas as contas do mês pagas"
-                        : "Nada a pagar"
-                }
-              />
-              <Stat
-                className="cal-stat expected"
-                tone="income"
-                icon={<CheckCircle2 size={14} />}
-                label="A receber no mês"
-                value={money(receivableTotal)}
-                valueClassName="inflow"
-                meta={
-                  incomingOpen.length + plannedIn.length
-                    ? `${incomingOpen.length + plannedIn.length} ${incomingOpen.length + plannedIn.length === 1 ? "entrada prevista" : "entradas previstas"}`
-                    : "Nenhuma entrada prevista"
-                }
-              />
-            </StatStrip>
-          )}
-          <section className="panel cal-heat" aria-labelledby="cal-heat-title">
-            <header>
-              <h2 id="cal-heat-title">
-                {heatOn && heatMax > 0 ? "Mapa de gastos" : monthTitle(month)}
-              </h2>
-              {heatOn && topDay && (
-                <span>
-                  Dia que mais saiu: <b>{topDay[0].slice(8)}/{topDay[0].slice(5, 7)}</b> ·{" "}
-                  {money(topDay[1])}
-                </span>
-              )}
-            </header>
-            <div className="cal-heat-grid">
-              {weekdays.map((d, i) => (
-                <span key={`w-${i}`} className="cal-heat-weekday" aria-hidden="true">
-                  {d.slice(0, 1)}
-                </span>
-              ))}
-              {Array.from({ length: offset }, (_, i) => (
-                <span key={`b-${i}`} aria-hidden="true" />
-              ))}
-              {days.map((date) => (
-                <button
-                  key={date}
-                  type="button"
-                  className={[
-                    "cal-heat-day",
-                    date === today && "today",
-                    date === selected && "selected",
-                    date > today && "future",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                  data-level={date > today ? undefined : heatLevel(date)}
-                  aria-pressed={date === selected}
-                  aria-label={`${longDate(date)}${itemsLabel(entries.filter((e) => e.date === date).length)}${heatOn ? `: ${spentByDay.get(date) ? `saiu ${money(spentByDay.get(date)!)}` : "nada saiu"}` : ""}`}
-                  onClick={() => pickDay(date, true)}
-                >
-                  {Number(date.slice(8))}
-                  {entries.some((e) => e.date === date) && (
-                    <i className="cal-heat-dot" aria-hidden="true" />
-                  )}
-                </button>
-              ))}
-            </div>
-            {heatOn && heatMax > 0 && (
-              <div className="heat-scale" aria-hidden="true">
-                <span>Menos</span>
-                {heatLevels.map((_, level) => (
-                  <i key={level} data-level={level} />
-                ))}
-                <span>Mais</span>
-              </div>
-            )}
-          </section>
           <section className="panel calendar-panel">
             <header className="cal-panel-head">
               <h2>{monthTitle(month)}</h2>
@@ -1077,26 +1119,28 @@ export default function CalendarTools({
                   dayWarranty = warranties.filter((w) => w.date === date),
                   weekday = new Date(`${date}T12:00:00Z`).getUTCDay(),
                   net = netOf(dayRows),
-                  level = heatLevel(date),
-                  // What is still to happen: the amount and a status dot; the
-                  // name is in the day panel (and in the title, on hover).
-                  marks = [
+                  // Scheduled first, then warranties, then what was launched.
+                  chips = [
                     ...items.map((e) => ({
                       key: e.id,
-                      tone: `${e.status}${e.kind === "inflow" ? " in" : ""}`,
-                      label: signed(e),
-                      name: `${e.name} · ${statusText(e)}`,
+                      tone: `${e.kind} ${e.status}`,
+                      name: e.name,
                       drag: entryKey(e),
                     })),
                     ...dayWarranty.map((w) => ({
                       key: w.id,
                       tone: "warranty",
-                      label: "Garantia",
-                      name: `Garantia: ${w.name}`,
+                      name: w.name,
                       drag: null,
                     })),
+                    ...dayRows.map((r) => ({
+                      key: r.id,
+                      tone: `launched${r.amount > 0 ? " in" : ""}${isPlannedLaunch(r, today) ? " planned" : ""}`,
+                      name: r.description,
+                      drag: txKey(r),
+                    })),
                   ];
-                // A div acting as a button: the marks inside can be dragged.
+                // A div acting as a button: the chips inside can be dragged.
                 return (
                   <div
                     key={date}
@@ -1108,12 +1152,17 @@ export default function CalendarTools({
                       dropDay === date && "drop-target",
                       date === selected && "selected",
                       date === today && "today",
+                      date < today && "past",
                       (weekday === 0 || weekday === 6) && "weekend",
-                      level > 0 && "heat",
+                      heatOn && heatOf(date) > 0 && "heat",
                     ]
                       .filter(Boolean)
                       .join(" ")}
-                    data-level={level || undefined}
+                    style={
+                      heatOn && heatOf(date) > 0
+                        ? ({ "--heat": heatOf(date) } as CSSProperties)
+                        : undefined
+                    }
                     aria-pressed={date === selected}
                     aria-label={`${longDate(date)}${itemsLabel(
                       items.length + dayRows.length + dayWarranty.length,
@@ -1129,61 +1178,95 @@ export default function CalendarTools({
                     <span className="calendar-number">
                       {Number(date.slice(8))}
                     </span>
-                    {marks.slice(0, 3).map((m) => (
+                    {chips.slice(0, 3).map((c) => (
                       <span
-                        key={m.key}
+                        key={c.key}
                         className={[
-                          "calendar-mark",
-                          m.tone,
-                          m.drag && "draggable",
-                          dragging === m.drag && "is-dragging",
+                          "calendar-chip",
+                          c.tone,
+                          c.drag && "draggable",
+                          dragging === c.drag && "is-dragging",
                         ]
                           .filter(Boolean)
                           .join(" ")}
-                        title={m.drag ? `${m.name}: arraste para outro dia` : m.name}
-                        {...(m.drag ? dragProps(m.drag, m.name) : {})}
+                        title={c.drag ? `${c.name}: arraste para outro dia` : c.name}
+                        {...(c.drag ? dragProps(c.drag, c.name) : {})}
                       >
-                        {cellMoney(m.label)}
+                        {c.name}
                       </span>
                     ))}
-                    {marks.length > 3 && (
+                    {chips.length > 3 && (
                       <span className="calendar-more">
-                        +{marks.length - 3}{" "}
-                        {marks.length - 3 === 1 ? "item" : "itens"}
+                        +{chips.length - 3}{" "}
+                        {chips.length - 3 === 1 ? "item" : "itens"}
                       </span>
                     )}
                     {dayRows.length > 0 && (
                       <span
-                        className={[
-                          "calendar-launched",
-                          net > 0 && "in",
-                          dayRows.some((r) => isPlannedLaunch(r, today)) &&
-                            "planned",
-                        ]
-                          .filter(Boolean)
-                          .join(" ")}
+                        className={`calendar-launched ${net > 0 ? "in" : "out"}`}
                       >
-                        {cellMoney(signedNet(net))}
+                        {signedNet(net)}
+                        {dayRows.length > 1 && <small>{dayRows.length}</small>}
+                      </span>
+                    )}
+                    {items.length > 0 && (
+                      <span className="calendar-dots" aria-hidden="true">
+                        {items.slice(0, 3).map((e) => (
+                          <i key={e.id} className={`${e.kind} ${e.status}`} />
+                        ))}
                       </span>
                     )}
                   </div>
                 );
               })}
             </div>
-            <footer className="cal-grid-foot">
-              <p className="cal-drag-hint">
-                Arraste um item para outro dia para mudar a data.
-              </p>
-              {heatOn && heatMax > 0 && (
-                <div className="cal-heat-key" aria-hidden="true">
-                  <span>Menos</span>
-                  {calendarHeatAlphas.map((_, level) => (
-                    <i key={level} data-level={level} />
-                  ))}
-                  <span>Mais</span>
-                </div>
-              )}
-            </footer>
+            <p className="cal-drag-hint">
+              Arraste um item para outro dia para mudar a data.
+            </p>
+          </section>
+          <section className="panel calendar-month-list">
+            <header className="cal-panel-head">
+              <h2>Agenda do mês</h2>
+              <span>{monthTitle(month)}</span>
+            </header>
+            {agenda.length ? (
+              <ol className="cal-agenda">
+                {agenda.map(([date, items]) => (
+                  <li
+                    key={date}
+                    className={[
+                      "cal-agenda-day",
+                      date === today && "today",
+                      date < today && "past",
+                      dropDay === date && "drop-target",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    {...dropProps(date)}
+                  >
+                    <button
+                      type="button"
+                      className="cal-agenda-date"
+                      aria-label={`Ver ${longDate(date)}`}
+                      onClick={() => pickDay(date)}
+                    >
+                      <DateBadge date={date} today={date === today} />
+                    </button>
+                    <ul className="calendar-list">
+                      {items.map((e) => entryRow(e, false, false))}
+                    </ul>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <div className="cal-empty">
+                <CalendarCheck2 size={20} aria-hidden="true" />
+                <p>
+                  Nada marcado neste mês. Escolha um dia no calendário para
+                  agendar.
+                </p>
+              </div>
+            )}
           </section>
         </div>
         <div className="cal-aside">
@@ -1346,22 +1429,8 @@ export default function CalendarTools({
                 <span>{signedNet(netOf(dayLaunched))}</span>
               </h3>
               <ul className="calendar-list">
-                {dayLaunched.map((t) => {
-                  // Launched entries are dragged from here to another day
-                  // (the grid shows only the day's net, not each entry).
-                  const key = txKey(t);
-                  return (
-                  <li
-                    key={t.id}
-                    className={[
-                      "calendar-entry launched",
-                      key && "movable",
-                      dragging === key && "is-dragging",
-                    ]
-                      .filter(Boolean)
-                      .join(" ")}
-                    {...(key ? dragProps(key, t.description) : {})}
-                  >
+                {dayLaunched.map((t) => (
+                  <li key={t.id} className="calendar-entry launched">
                     <span
                       className={`cal-icon launched ${t.amount > 0 ? "in" : ""}`}
                       aria-hidden="true"
@@ -1403,7 +1472,7 @@ export default function CalendarTools({
                     )}
                     {isPlannedLaunch(t, today) && (
                       <div className="calendar-planned-row">
-                        <span className="cal-status today">
+                        <span className="cal-pill today">
                           {t.amount > 0
                             ? "Ainda não recebido"
                             : "Ainda não pago"}
@@ -1421,8 +1490,7 @@ export default function CalendarTools({
                       </div>
                     )}
                   </li>
-                  );
-                })}
+                ))}
               </ul>
             </div>
           )}
@@ -1525,112 +1593,6 @@ export default function CalendarTools({
           </form>
           )}
         </section>
-          <section className="panel calendar-month-list">
-            <header className="cal-panel-head">
-              <h2>Agenda do mês</h2>
-              <span>{monthTitle(month)}</span>
-            </header>
-            {agenda.length ? (
-              <ol className="cal-agenda">
-                {agenda.map(([date, items]) => (
-                  <li
-                    key={date}
-                    className={[
-                      "cal-agenda-day",
-                      date === today && "today",
-                      date < today && "past",
-                      dropDay === date && "drop-target",
-                    ]
-                      .filter(Boolean)
-                      .join(" ")}
-                    {...dropProps(date)}
-                  >
-                    <button
-                      type="button"
-                      className="cal-agenda-date"
-                      aria-label={`Ver ${longDate(date)}`}
-                      onClick={() => pickDay(date)}
-                    >
-                      <DateBadge date={date} today={date === today} />
-                    </button>
-                    <ul className="calendar-list">
-                      {items.map((e) => entryRow(e, false, false))}
-                    </ul>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <div className="cal-empty">
-                <CalendarCheck2 size={20} aria-hidden="true" />
-                <p>
-                  Nada marcado neste mês. Escolha um dia no calendário para
-                  agendar.
-                </p>
-              </div>
-            )}
-          </section>
-          <section className="panel calendar-weeks" aria-label="Semanas do mês">
-            <div className="cal-weeks-tools">
-              <h2>Agenda do mês</h2>
-              {displayMenu}
-            </div>
-            {weeks.map((week) => {
-              const items = entries.filter((e) => week.includes(e.date)),
-                weekLaunched = week.filter((date) => launchedOn(date).length),
-                weekWarranties = warranties.filter((w) => week.includes(w.date)),
-                current = week.includes(today),
-                first = week[0].slice(8).replace(/^0/, ""),
-                last = longDate(week[week.length - 1]);
-              // Weeks with nothing scheduled or launched are left out.
-              if (!items.length && !weekLaunched.length && !weekWarranties.length)
-                return null;
-              return (
-                <div
-                  key={week[0]}
-                  className={current ? "calendar-week current" : "calendar-week"}
-                >
-                  <h3>
-                    {first === last.split(" ")[0] ? last : `${first} a ${last}`}
-                    {current && <span>Esta semana</span>}
-                  </h3>
-                  {(items.length > 0 ||
-                    weekLaunched.length > 0 ||
-                    weekWarranties.length > 0) && (
-                    <ul className="calendar-list">
-                      {week.map((date) => (
-                        <Fragment key={date}>
-                          {entries
-                            .filter((e) => e.date === date)
-                            .map((e) => entryRow(e, true, true))}
-                          {weekWarranties
-                            .filter((w) => w.date === date)
-                            .map((w) => (
-                              <li key={w.id} className="calendar-entry warranty">
-                                <button
-                                  type="button"
-                                  className="calendar-jump"
-                                  onClick={() => pickDay(w.date, true)}
-                                >
-                                  <DateBadge
-                                    date={w.date}
-                                    today={w.date === today}
-                                  />
-                                  <span className="calendar-jump-text">
-                                    <strong>Garantia: {w.name}</strong>
-                                    <small>Termina neste dia</small>
-                                  </span>
-                                </button>
-                              </li>
-                            ))}
-                          {weekLaunched.includes(date) && launchedRow(date)}
-                        </Fragment>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              );
-            })}
-          </section>
         </div>
       </div>
       {privateMode && <CalendarFeed />}

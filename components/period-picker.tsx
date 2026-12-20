@@ -1,5 +1,5 @@
 "use client";
-import { ChevronDown, ChevronLeft, ChevronRight } from "@/components/icons";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { periodLabel, periodMonths, shiftMonth } from "@/lib/period";
 
 const fullLabel = (month: string) => {

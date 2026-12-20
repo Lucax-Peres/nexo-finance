@@ -212,7 +212,7 @@ export default function PersonalBudgetView({
                 <h2>{bucketLabels[id]}</h2>
                 <span className="subtle-chip">{draft.split[id]}%</span>
               </div>
-              <p className="pb-hint">{hints[id]}</p>
+              <p className="muted pb-hint">{hints[id]}</p>
               {draft.income ? (
                 <>
                   <div className="pb-numbers">
@@ -226,7 +226,7 @@ export default function PersonalBudgetView({
                     <i
                       style={{
                         width: `${Math.min(100, ratio * 100)}%`,
-                        background: over ? "rgb(var(--expense))" : undefined,
+                        background: over ? "#f47b91" : undefined,
                       }}
                     />
                   </div>
@@ -275,7 +275,7 @@ export default function PersonalBudgetView({
           {categories.map((c) => (
             <label key={c.id} className="pb-category">
               <span>
-                <i style={{ background: ink(c) }} />
+                <i style={{ background: ink(c.color) }} />
                 {c.name}
               </span>
               <select

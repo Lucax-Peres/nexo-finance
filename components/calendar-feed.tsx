@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { CalendarPlus, Copy, Link2Off, RefreshCw } from "@/components/icons";
+import { CalendarPlus, Copy, Link2Off, RefreshCw } from "lucide-react";
 import { Button } from "./ui/button";
 
 async function call(method: "GET" | "POST" | "DELETE") {
