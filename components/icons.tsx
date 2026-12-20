@@ -19,6 +19,7 @@ import { BookmarkSimpleIcon as PBookmarkSimple } from "@phosphor-icons/react/dis
 import { CalculatorIcon as PCalculator } from "@phosphor-icons/react/dist/ssr/Calculator";
 import { CalendarBlankIcon as PCalendarBlank } from "@phosphor-icons/react/dist/ssr/CalendarBlank";
 import { CalendarCheckIcon as PCalendarCheck } from "@phosphor-icons/react/dist/ssr/CalendarCheck";
+import { CalendarDotsIcon as PCalendarDots } from "@phosphor-icons/react/dist/ssr/CalendarDots";
 import { CalendarPlusIcon as PCalendarPlus } from "@phosphor-icons/react/dist/ssr/CalendarPlus";
 import { CameraIcon as PCamera } from "@phosphor-icons/react/dist/ssr/Camera";
 import { CarIcon as PCar } from "@phosphor-icons/react/dist/ssr/Car";
@@ -32,7 +33,6 @@ import { CheckIcon as PCheck } from "@phosphor-icons/react/dist/ssr/Check";
 import { CheckCircleIcon as PCheckCircle } from "@phosphor-icons/react/dist/ssr/CheckCircle";
 import { CircleHalfIcon as PCircleHalf } from "@phosphor-icons/react/dist/ssr/CircleHalf";
 import { CircleNotchIcon as PCircleNotch } from "@phosphor-icons/react/dist/ssr/CircleNotch";
-import { ClockClockwiseIcon as PClockClockwise } from "@phosphor-icons/react/dist/ssr/ClockClockwise";
 import { ConfettiIcon as PConfetti } from "@phosphor-icons/react/dist/ssr/Confetti";
 import { CopyIcon as PCopy } from "@phosphor-icons/react/dist/ssr/Copy";
 import { CreditCardIcon as PCreditCard } from "@phosphor-icons/react/dist/ssr/CreditCard";
@@ -64,7 +64,6 @@ import { MicrophoneIcon as PMicrophone } from "@phosphor-icons/react/dist/ssr/Mi
 import { MoneyIcon as PMoney } from "@phosphor-icons/react/dist/ssr/Money";
 import { MoonIcon as PMoon } from "@phosphor-icons/react/dist/ssr/Moon";
 import { NoteIcon as PNote } from "@phosphor-icons/react/dist/ssr/Note";
-import { PackageIcon as PPackage } from "@phosphor-icons/react/dist/ssr/Package";
 import { PaperPlaneTiltIcon as PPaperPlaneTilt } from "@phosphor-icons/react/dist/ssr/PaperPlaneTilt";
 import { PaperclipIcon as PPaperclip } from "@phosphor-icons/react/dist/ssr/Paperclip";
 import { PencilSimpleIcon as PPencilSimple } from "@phosphor-icons/react/dist/ssr/PencilSimple";
@@ -77,6 +76,7 @@ import { ReceiptIcon as PReceipt } from "@phosphor-icons/react/dist/ssr/Receipt"
 import { RepeatIcon as PRepeat } from "@phosphor-icons/react/dist/ssr/Repeat";
 import { RepeatOnceIcon as PRepeatOnce } from "@phosphor-icons/react/dist/ssr/RepeatOnce";
 import { ScalesIcon as PScales } from "@phosphor-icons/react/dist/ssr/Scales";
+import { SealCheckIcon as PSealCheck } from "@phosphor-icons/react/dist/ssr/SealCheck";
 import { ShieldCheckIcon as PShieldCheck } from "@phosphor-icons/react/dist/ssr/ShieldCheck";
 import { ShoppingBagIcon as PShoppingBag } from "@phosphor-icons/react/dist/ssr/ShoppingBag";
 import { SignInIcon as PSignIn } from "@phosphor-icons/react/dist/ssr/SignIn";
@@ -124,10 +124,19 @@ type Glyph = ComponentType<{
   className?: string;
 } & SVGAttributes<SVGSVGElement>>;
 
-/** An app icon: size and color follow the surrounding text unless told otherwise. */
+/**
+ * An app icon: size and color follow the surrounding text unless told
+ * otherwise. Decorative unless it gets an aria-label: then screen readers
+ * skip it (an explicit aria-hidden still wins).
+ */
 const icon = (Glyph: Glyph, name: string): Icon => {
   const Wrapped: Icon = ({ strokeWidth, size = 24, ...rest }) => (
-    <Glyph size={size} weight={weightFor(strokeWidth)} {...rest} />
+    <Glyph
+      size={size}
+      weight={weightFor(strokeWidth)}
+      aria-hidden={rest["aria-label"] ? undefined : true}
+      {...rest}
+    />
   );
   Wrapped.displayName = name;
   return Wrapped;
@@ -151,7 +160,7 @@ export const Bookmark = icon(PBookmarkSimple, "Bookmark");
 export const Calculator = icon(PCalculator, "Calculator");
 export const CalendarCheck = icon(PCalendarCheck, "CalendarCheck");
 export const CalendarCheck2 = icon(PCalendarCheck, "CalendarCheck2");
-export const CalendarClock = icon(PClockClockwise, "CalendarClock");
+export const CalendarClock = icon(PCalendarDots, "CalendarClock");
 export const CalendarDays = icon(PCalendarBlank, "CalendarDays");
 export const CalendarPlus = icon(PCalendarPlus, "CalendarPlus");
 export const Camera = icon(PCamera, "Camera");
@@ -193,7 +202,7 @@ export const Mail = icon(PEnvelopeSimple, "Mail");
 export const Menu = icon(PList, "Menu");
 export const Mic = icon(PMicrophone, "Mic");
 export const Moon = icon(PMoon, "Moon");
-export const PackageCheck = icon(PPackage, "PackageCheck");
+export const PackageCheck = icon(PSealCheck, "PackageCheck");
 export const Paperclip = icon(PPaperclip, "Paperclip");
 export const PartyPopper = icon(PConfetti, "PartyPopper");
 export const Pencil = icon(PPencilSimple, "Pencil");

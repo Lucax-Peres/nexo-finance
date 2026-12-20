@@ -35,3 +35,21 @@ test("ícones: lucide-react saiu do package.json", () => {
   assert.equal(pkg.dependencies["lucide-react"], undefined);
   assert.ok(pkg.dependencies["@phosphor-icons/react"]);
 });
+
+test("ícones: decorativos por padrão, nomeados quando têm aria-label", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { Bell, CalendarClock, PackageCheck } = await import("../components/icons");
+  const plain = renderToStaticMarkup(createElement(Bell));
+  assert.match(plain, /aria-hidden="true"/);
+  const named = renderToStaticMarkup(createElement(Bell, { "aria-label": "Avisos" }));
+  assert.doesNotMatch(named, /aria-hidden/);
+  assert.match(named, /aria-label="Avisos"/);
+  const shown = renderToStaticMarkup(createElement(Bell, { "aria-hidden": false }));
+  assert.match(shown, /aria-hidden="false"/);
+  // The calendar cue stays on "scheduled", the check stays on "bought".
+  const src = readFileSync("components/icons.tsx", "utf8");
+  assert.match(src, /CalendarClock = icon\(PCalendar\w+,/);
+  assert.match(src, /PackageCheck = icon\(P\w*Check,/);
+  assert.ok(CalendarClock && PackageCheck);
+});

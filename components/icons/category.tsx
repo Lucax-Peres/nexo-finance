@@ -43,7 +43,7 @@ export const home = draw(
     <path d="M3.5 11.5 12 4l8.5 7.5" />
     <path d="M5.5 10v10h13V10" />
     <path d="M10 20v-5a2 2 0 0 1 4 0v5" />
-    <path d="M16.5 7V4.5" />
+    <path d="M16.5 8V4.5" />
   </>,
 );
 
