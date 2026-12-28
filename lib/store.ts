@@ -9,7 +9,7 @@ import {
 import { personalBudgetSchema } from "./personal-budget";
 import { personalScheduleSchema } from "./planning";
 import { savedFiltersSchema } from "./transaction-filters";
-import { forecastAssumptionsSchema } from "./month-end";
+import { forecastAssumptionsSchema, splitAssumptions } from "./month-end";
 import { pixKeysSchema } from "./pix";
 export type Membership = {
   user_id: string;
@@ -47,6 +47,11 @@ export async function readStateWithIds(
   const pixKeys = pixKeysSchema.safeParse(config.pixKeys);
   delete config.pixKeys;
   delete config.coupleNames;
+  // The household's forecast switches; each member's private ones are added below.
+  const householdForecast = forecastAssumptionsSchema.safeParse(
+    config.forecastAssumptions,
+  );
+  delete config.forecastAssumptions;
   if (member.slot !== 0 && pixKeys.success && pixKeys.data.length)
     config.pixKeys = pixKeys.data;
   const rows = await query<{
@@ -79,6 +84,38 @@ export async function readStateWithIds(
       ? JSON.parse(preferences.payload).forecastAssumptions
       : undefined,
   );
+  const transactions: Transaction[] = rows.map((r) => ({
+    ...JSON.parse(r.payload),
+    id: r.id,
+    owner: r.owner_id === null ? "shared" : "me",
+  }));
+  const shared = transactions.filter((t) => t.owner === "shared");
+  // Before the household kept them, each member saved every switch in their own
+  // preferences: their household part counts for both until someone saves again.
+  const householdOff = householdForecast.success
+    ? householdForecast.data.off
+    : (
+        await query<{ payload: string }>(
+          "SELECT payload FROM finance_preferences WHERE household_id=? ORDER BY user_id",
+          [member.household_id],
+          connection,
+        )
+      ).flatMap((p) => {
+        const saved = forecastAssumptionsSchema.safeParse(
+          JSON.parse(p.payload).forecastAssumptions,
+        );
+        return saved.success
+          ? splitAssumptions(saved.data.off, shared).household
+          : [];
+      });
+  const forecastOff = [
+    ...new Set([
+      ...householdOff,
+      ...(forecastAssumptions.success
+        ? splitAssumptions(forecastAssumptions.data.off, shared).personal
+        : []),
+    ]),
+  ];
   // Names only: the couple sees each other's name in the settlement screen.
   const members = await query<{ slot: number | string; name: string | null }>(
     'SELECT m.slot AS slot, u.name AS name FROM member m JOIN "user" u ON u.id=m.user_id WHERE m.household_id=? ORDER BY m.slot',
@@ -107,14 +144,12 @@ export async function readStateWithIds(
       ? { personalSchedule: personalSchedule.data }
       : {}),
     savedFilters: savedFilters.success ? savedFilters.data : [],
-    ...(forecastAssumptions.success
-      ? { forecastAssumptions: forecastAssumptions.data }
+    ...(forecastOff.length ||
+    householdForecast.success ||
+    forecastAssumptions.success
+      ? { forecastAssumptions: { off: forecastOff } }
       : {}),
-    transactions: rows.map((r) => ({
-      ...JSON.parse(r.payload),
-      id: r.id,
-      owner: r.owner_id === null ? "shared" : "me",
-    })),
+    transactions,
   };
 }
 export const readState = readStateWithIds;
@@ -204,20 +239,69 @@ export async function saveSettings(
     coupleNames: _coupleNames,
     ...settings
   } = state;
+  const [old] = await query<{ payload: string }>(
+    "SELECT payload FROM household_settings WHERE household_id=?",
+    [member.household_id],
+    connection,
+  );
+  const stored = old ? JSON.parse(old.payload) : {};
   // A guest never reads the Pix keys (see readStateWithIds): keep the stored ones.
   if (member.slot === 0) {
-    const [old] = await query<{ payload: string }>(
-      "SELECT payload FROM household_settings WHERE household_id=?",
-      [member.household_id],
-      connection,
-    );
-    const stored = old ? JSON.parse(old.payload).pixKeys : undefined;
-    if (stored) settings.pixKeys = stored;
+    if (stored.pixKeys) settings.pixKeys = stored.pixKeys;
     else delete settings.pixKeys;
   }
+  // The state carries the viewer's private forecast switches too, so the
+  // household's are kept as stored; saveForecastAssumptions changes them.
   await execute(
     "INSERT INTO household_settings(household_id,payload) VALUES (?,?) ON CONFLICT(household_id) DO UPDATE SET payload=excluded.payload",
-    [member.household_id, JSON.stringify(settings)],
+    [
+      member.household_id,
+      JSON.stringify({
+        ...settings,
+        ...(stored.forecastAssumptions
+          ? { forecastAssumptions: stored.forecastAssumptions }
+          : {}),
+      }),
+    ],
+    connection,
+  );
+}
+/**
+ * Saves the forecast switches the viewer sees: the household's part for both
+ * members, the part from the viewer's personal entries in their preferences.
+ */
+export async function saveForecastAssumptions(
+  member: Membership,
+  off: string[],
+  connection?: Connection,
+) {
+  const shared = (
+    await query<{ payload: string }>(
+      "SELECT payload FROM finance_transaction WHERE household_id=? AND owner_id IS NULL AND deleted_at=0",
+      [member.household_id],
+      connection,
+    )
+  ).map((r) => JSON.parse(r.payload) as Transaction);
+  const { household, personal } = splitAssumptions(off, shared);
+  const [old] = await query<{ payload: string }>(
+    "SELECT payload FROM household_settings WHERE household_id=?",
+    [member.household_id],
+    connection,
+  );
+  await execute(
+    "INSERT INTO household_settings(household_id,payload) VALUES (?,?) ON CONFLICT(household_id) DO UPDATE SET payload=excluded.payload",
+    [
+      member.household_id,
+      JSON.stringify({
+        ...(old ? JSON.parse(old.payload) : {}),
+        forecastAssumptions: { off: household },
+      }),
+    ],
+    connection,
+  );
+  await savePreferences(
+    member,
+    { forecastAssumptions: { off: personal } },
     connection,
   );
 }

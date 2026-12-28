@@ -6,6 +6,7 @@ import {
   saveSettings,
   setDeleted,
   savePreferences,
+  saveForecastAssumptions,
   restoreTransactions,
   restoreConfiguration,
   setTransactionOwner,
@@ -231,7 +232,7 @@ const mutation = z.discriminatedUnion("action", [
     parent: z.string().max(80).nullable(),
   }),
   z.object({ action: z.literal("savedFilters"), filters: savedFiltersSchema }),
-  // Private to the viewer, like saved filters.
+  // The household's switches are shared; one from personal entries stays private.
   z.object({
     action: z.literal("forecastAssumptions"),
     assumptions: forecastAssumptionsSchema,
@@ -588,11 +589,7 @@ export async function POST(req: Request) {
           connection,
         );
       } else if (body.action === "forecastAssumptions") {
-        await savePreferences(
-          member,
-          { forecastAssumptions: body.assumptions },
-          connection,
-        );
+        await saveForecastAssumptions(member, body.assumptions.off, connection);
       } else if (body.action === "categoryParent") {
         const category = state.categories.find((c) => c.id === body.id);
         if (!category) return json({ error: "Categoria inválida." }, 400);

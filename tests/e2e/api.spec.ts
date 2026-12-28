@@ -1499,16 +1499,20 @@ test("API: etiquetas, observação, subcategorias e filtros salvos (só de quem 
   expect(partner.savedFilters ?? []).toEqual([]);
   expect(JSON.stringify(partner)).not.toContain("Viagem secreta");
 
-  // Forecast switches are private too: a detected income may be personal.
+  // Forecast switches: the household's (the day-to-day estimate) are the same
+  // for both; one with no shared entry behind it may be personal and stays private.
   res = await post(a, {
     action: "forecastAssumptions",
     assumptions: { off: ["in:salario secreto", "daily"] },
   });
   expect(res.status(), await res.text()).toBe(200);
-  expect((await read(a)).forecastAssumptions?.off).toEqual(["in:salario secreto", "daily"]);
+  expect((await read(a)).forecastAssumptions?.off).toEqual(["daily", "in:salario secreto"]);
   const other = await read(b);
-  expect(other.forecastAssumptions).toBeUndefined();
+  expect(other.forecastAssumptions?.off).toEqual(["daily"]);
   expect(JSON.stringify(other)).not.toContain("salario secreto");
+  // B turns the estimate back on: A's forecast follows, A's private switch stays.
+  expect((await post(b, { action: "forecastAssumptions", assumptions: { off: [] } })).status()).toBe(200);
+  expect((await read(a)).forecastAssumptions?.off).toEqual(["in:salario secreto"]);
   expect(
     (
       await post(a, {
