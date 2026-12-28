@@ -764,6 +764,23 @@ export default function FinanceApp({
     () => refreshStateRef.current(true),
     [],
   );
+  // What the other member (or this person's other device) records shows up
+  // here too: when the window comes back into focus, and every minute while
+  // the screen is on. A tab left open on the computer never goes hidden, so
+  // the return refresh in AppGuard alone would keep it on old numbers.
+  useEffect(() => {
+    if (mode !== "private") return;
+    const refresh = () => {
+      if (document.visibilityState === "visible")
+        void refreshStateRef.current();
+    };
+    const timer = window.setInterval(refresh, 60_000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [mode]);
   usePullToRefresh(pullIndicator, mode === "private" && !modal, pullRefresh);
   useMonthSwipe(
     mainArea,

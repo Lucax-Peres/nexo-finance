@@ -1841,3 +1841,59 @@ test("retrospectiva: “Seu mês” nos primeiros dias, seis cartões com toque 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("o que o outro aparelho lança aparece aqui: ao voltar para a janela e a cada minuto", async ({
+  page,
+  browser,
+}) => {
+  const origin = { Origin: "http://127.0.0.1:3001" };
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": "203.0.113.91" });
+  await page.clock.install();
+  expect(
+    (
+      await page.request.post("/api/auth/sign-in/email", {
+        headers: origin,
+        data: { email: "test-a@example.test", password: "TestOnly-Long-Password-2026" },
+      })
+    ).ok(),
+  ).toBeTruthy();
+  await page.goto("/?private=1");
+  await expect(page.locator(".avatar-button")).toBeVisible();
+  const other = await browser.newContext({
+    baseURL: "http://127.0.0.1:3001",
+    extraHTTPHeaders: { "x-forwarded-for": "203.0.113.92", ...origin },
+  });
+  expect(
+    (
+      await other.request.post("/api/auth/sign-in/email", {
+        data: { email: "test-b@example.test", password: "TestOnly-Long-Password-2026" },
+      })
+    ).ok(),
+  ).toBeTruthy();
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" });
+  const add = async (description: string) => {
+    const res = await other.request.post("/api/finance", {
+      data: {
+        action: "transactions",
+        transactions: [
+          { id: description, date: today, description, amount: -1234, category: "other", owner: "shared", account: "Conta principal", externalId: `outro-aparelho:${description}` },
+        ],
+      },
+    });
+    expect(res.ok(), await res.text()).toBeTruthy();
+  };
+  // Back to the window (another app, another tab): the other phone's entry shows.
+  await add("Lançado no outro celular");
+  await expect(page.getByText("Lançado no outro celular").first()).toBeHidden();
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.getByText("Lançado no outro celular").first()).toBeVisible();
+  // Left open on the screen: it catches up within a minute.
+  await add("Lançado com a tela parada");
+  await page.clock.runFor(61_000);
+  await expect(page.getByText("Lançado com a tela parada").first()).toBeVisible();
+  // Clean up for the other tests.
+  const state = await (await other.request.get("/api/finance")).json();
+  for (const t of state.transactions.filter((t: { externalId?: string }) => t.externalId?.startsWith("outro-aparelho:")))
+    await other.request.post("/api/finance", { data: { action: "delete", id: t.id } });
+  await other.close();
+});
