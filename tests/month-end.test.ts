@@ -10,6 +10,7 @@ import {
   forecastTone,
   monthEndForecast,
   seriesKey,
+  splitAssumptions,
 } from "../lib/month-end";
 import { monthTimeline } from "../lib/reports";
 import { settingsOf } from "../lib/history";
@@ -407,8 +408,25 @@ test("premissas desligadas: renda, conta detectada e dia a dia saem da conta", (
   assert.ok(off.daily > on.daily);
   assert.equal(off.incomeKnown, false);
   assert.ok(forecastAssumptionsSchema.safeParse(s.forecastAssumptions).success);
-  // Private to the viewer: never part of the household settings.
+  // Kept apart from the settings history: the store saves them on their own.
   assert.equal("forecastAssumptions" in settingsOf(s), false);
+});
+
+test("premissas: dia a dia e séries da casa valem para os dois; série só de lançamento pessoal fica com quem desligou", () => {
+  const shared = [
+    tx("a", "2026-10-05", -150000, { description: "Aluguel Casa" }),
+    tx("s", "2026-10-05", 300000, { description: "Salário" }),
+  ];
+  assert.deepEqual(
+    splitAssumptions(
+      ["daily", "out:aluguel casa", "in:salario#2", "in:freela secreto", "daily"],
+      shared,
+    ),
+    {
+      household: ["daily", "out:aluguel casa", "in:salario#2"],
+      personal: ["in:freela secreto"],
+    },
+  );
 });
 
 test("cor do resultado: verde sobra, âmbar se a renda não entrou, vermelho só se falta mesmo", () => {

@@ -11,13 +11,31 @@ export const daysInMonth = (month: string) => {
 
 /**
  * The forecast assumptions the viewer switched off ("daily", or the id of a
- * detected income or bill). Private to the viewer: a detected item may come
- * from their personal entries, so its name never goes to household settings.
+ * detected income or bill). The household's ones are shared by both members;
+ * one from personal entries stays private (see splitAssumptions).
  */
 export const forecastAssumptionsSchema = z.object({
   off: z.array(z.string().trim().min(1).max(120)).max(100),
 });
 export type ForecastAssumptions = z.infer<typeof forecastAssumptionsSchema>;
+
+/**
+ * Who a switched-off assumption belongs to. The day-to-day estimate and the
+ * series seen in the household's shared entries are the household's: both
+ * members get the same forecast. A series found only in someone's personal
+ * entries stays theirs, since its id carries a description the other member
+ * must not see.
+ */
+export function splitAssumptions(off: string[], shared: Transaction[]) {
+  const keys = new Set(shared.map((t) => seriesKey(t.description)));
+  const household: string[] = [],
+    personal: string[] = [];
+  for (const id of new Set(off)) {
+    const key = id.replace(/^(in|out):/, "").replace(/#\d+$/, "");
+    (id === "daily" || keys.has(key) ? household : personal).push(id);
+  }
+  return { household, personal };
+}
 
 /**
  * Spending that is a fixed commitment rather than day-to-day: linked to a
