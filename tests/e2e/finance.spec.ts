@@ -1841,3 +1841,127 @@ test("retrospectiva: “Seu mês” nos primeiros dias, seis cartões com toque 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("o que o outro aparelho lança aparece aqui: ao voltar para a janela e a cada minuto", async ({
+  page,
+  browser,
+}) => {
+  const origin = { Origin: "http://127.0.0.1:3001" };
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": "203.0.113.91" });
+  await page.clock.install();
+  expect(
+    (
+      await page.request.post("/api/auth/sign-in/email", {
+        headers: origin,
+        data: { email: "test-a@example.test", password: "TestOnly-Long-Password-2026" },
+      })
+    ).ok(),
+  ).toBeTruthy();
+  await page.goto("/?private=1");
+  await expect(page.locator(".avatar-button")).toBeVisible();
+  const other = await browser.newContext({
+    baseURL: "http://127.0.0.1:3001",
+    extraHTTPHeaders: { "x-forwarded-for": "203.0.113.92", ...origin },
+  });
+  expect(
+    (
+      await other.request.post("/api/auth/sign-in/email", {
+        data: { email: "test-b@example.test", password: "TestOnly-Long-Password-2026" },
+      })
+    ).ok(),
+  ).toBeTruthy();
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" });
+  const add = async (description: string) => {
+    const res = await other.request.post("/api/finance", {
+      data: {
+        action: "transactions",
+        transactions: [
+          { id: description, date: today, description, amount: -1234, category: "other", owner: "shared", account: "Conta principal", externalId: `outro-aparelho:${description}` },
+        ],
+      },
+    });
+    expect(res.ok(), await res.text()).toBeTruthy();
+  };
+  // Back to the window (another app, another tab): the other phone's entry shows.
+  await add("Lançado no outro celular");
+  await expect(page.getByText("Lançado no outro celular").first()).toBeHidden();
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.getByText("Lançado no outro celular").first()).toBeVisible();
+  // Left open on the screen: it catches up within a minute.
+  await add("Lançado com a tela parada");
+  await page.clock.runFor(61_000);
+  await expect(page.getByText("Lançado com a tela parada").first()).toBeVisible();
+  // Clean up for the other tests.
+  const state = await (await other.request.get("/api/finance")).json();
+  for (const t of state.transactions.filter((t: { externalId?: string }) => t.externalId?.startsWith("outro-aparelho:")))
+    await other.request.post("/api/finance", { data: { action: "delete", id: t.id } });
+  await other.close();
+});
+
+test("salvar de novo depois de perder a resposta não duplica; o erro aparece à vista; igual a um existente é avisado", async ({
+  page,
+}) => {
+  const origin = { Origin: "http://127.0.0.1:3001" };
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": "203.0.113.93" });
+  await page.setViewportSize({ width: 390, height: 664 });
+  expect(
+    (
+      await page.request.post("/api/auth/sign-in/email", {
+        headers: origin,
+        data: { email: "test-a@example.test", password: "TestOnly-Long-Password-2026" },
+      })
+    ).ok(),
+  ).toBeTruthy();
+  await page.goto("/?private=1");
+  await expect(page.locator(".avatar-button")).toBeVisible();
+  const saved = async (description: string) =>
+    (await (await page.request.get("/api/finance")).json()).transactions.filter(
+      (t: { description: string }) => t.description === description,
+    );
+  const open = async (description: string, value: string) => {
+    await page.getByRole("button", { name: "Novo lançamento", exact: true }).first().click();
+    const d = page.getByRole("dialog", { name: "Novo lançamento" });
+    await d.getByLabel("Valor (R$)").fill(value);
+    await d.getByLabel("Descrição", { exact: true }).fill(description);
+    return d;
+  };
+
+  // The server saves, but the answer never reaches the phone.
+  let lose = true;
+  await page.route("**/api/finance", async (route) => {
+    if (route.request().method() !== "POST" || !lose) return route.continue();
+    lose = false;
+    await route.fetch();
+    await route.abort("connectionreset");
+  });
+  const d = await open("Panela de pressão", "189,90");
+  await d.getByRole("button", { name: "Salvar lançamento" }).click();
+  // The failure is on screen, next to where the person is looking.
+  await expect(d.getByRole("alert")).toBeInViewport();
+  expect(await saved("Panela de pressão")).toHaveLength(1);
+  // Trying again in the same window keeps one entry.
+  await d.getByRole("button", { name: "Salvar lançamento" }).click();
+  await expect(d).toBeHidden();
+  expect(await saved("Panela de pressão")).toHaveLength(1);
+  await expect(page.getByText("Panela de pressão").first()).toBeVisible();
+
+  // The same purchase again, in a new window: it says so next to the button.
+  const again = await open("panela de pressão", "189,90");
+  await expect(again.getByRole("status")).toContainText("Já existe “Panela de pressão” de R$ 189,90");
+  // Seen together with the button that saves.
+  await again.getByRole("button", { name: "Salvar lançamento" }).scrollIntoViewIfNeeded();
+  await expect(again.getByRole("status")).toBeInViewport();
+  // Saving on purpose records a second one.
+  await again.getByRole("button", { name: "Salvar lançamento" }).click();
+  await expect(again).toBeHidden();
+  expect(
+    (await (await page.request.get("/api/finance")).json()).transactions.filter(
+      (t: { description: string }) => t.description.toLowerCase() === "panela de pressão",
+    ),
+  ).toHaveLength(2);
+
+  // Clean up for the other tests.
+  const state = await (await page.request.get("/api/finance")).json();
+  for (const t of state.transactions.filter((t: { description: string }) => t.description.toLowerCase() === "panela de pressão"))
+    await page.request.post("/api/finance", { headers: origin, data: { action: "delete", id: t.id } });
+});

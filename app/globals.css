@@ -8548,6 +8548,18 @@ th:hover .th-idle,
   color: var(--cyan);
 }
 
+/* Lançamento igual a um que já existe: dito na barra do botão, sem travar. */
+.entry-twin {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid rgb(var(--c-24443f));
+  border-radius: 10px;
+  background: rgb(var(--c-11292b));
+  color: rgb(var(--c-c8e9e2));
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 /* Assinatura do calendário (Google Agenda, iPhone). */
 .calendar-feed {
   display: grid;

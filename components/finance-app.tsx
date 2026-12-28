@@ -246,6 +246,9 @@ const bottomNav = [
   { id: "calendar", label: "Calendário", icon: CalendarDays },
 ];
 const storageKey = "nexo-local-v1";
+/** Scrolls a message that just appeared into view, wherever the person was. */
+const showMessage = (el: HTMLElement | null) =>
+  el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 const currentDate = () =>
   new Date().toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" });
 const currentMonth = () => currentDate().slice(0, 7);
@@ -764,6 +767,23 @@ export default function FinanceApp({
     () => refreshStateRef.current(true),
     [],
   );
+  // What the other member (or this person's other device) records shows up
+  // here too: when the window comes back into focus, and every minute while
+  // the screen is on. A tab left open on the computer never goes hidden, so
+  // the return refresh in AppGuard alone would keep it on old numbers.
+  useEffect(() => {
+    if (mode !== "private") return;
+    const refresh = () => {
+      if (document.visibilityState === "visible")
+        void refreshStateRef.current();
+    };
+    const timer = window.setInterval(refresh, 60_000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [mode]);
   usePullToRefresh(pullIndicator, mode === "private" && !modal, pullRefresh);
   useMonthSwipe(
     mainArea,
@@ -1139,7 +1159,7 @@ export default function FinanceApp({
   async function mutate(
     action: Record<string, unknown>,
     update: (s: State) => State,
-    onResult?: (result: { inserted?: number }) => void,
+    onResult?: (result: { inserted?: number; state?: State }) => void,
   ) {
     setBusy(true);
     setError("");
@@ -1929,8 +1949,11 @@ export default function FinanceApp({
           category: f.get("category"),
           owner: f.get("owner"),
           account: "Conta principal",
-          // Typed on purpose: identical or previously deleted entries must not make the save a no-op.
-          externalId: `manual:${crypto.randomUUID()}`,
+          // One id per opened window: trying again after an answer that got
+          // lost on the way finds the entry already saved instead of adding a
+          // copy. Another window gets another id, so identical entries can
+          // still be recorded on purpose.
+          externalId: `manual:${entry.key === "new" ? crypto.randomUUID() : entry.key}`,
           ...(entry.receiptId ? { receiptId: entry.receiptId } : {}),
           ...extrasFrom(f),
         }),
@@ -1979,7 +2002,8 @@ export default function FinanceApp({
         }
         return;
       }
-      let inserted: number | undefined;
+      let inserted: number | undefined,
+        already = false;
       const saved = await mutate(
         { action: "transactions", transactions: [tx] },
         (s) => ({
@@ -1988,9 +2012,13 @@ export default function FinanceApp({
         }),
         (result) => {
           inserted = result.inserted;
+          // Saved by an earlier try from this window.
+          already = Boolean(
+            result.state?.transactions.some((t) => t.externalId === tx.externalId),
+          );
         },
       );
-      if (saved && inserted === 0) {
+      if (saved && inserted === 0 && !already) {
         setError("O lançamento não foi salvo. Tente novamente.");
         return;
       }
@@ -2784,7 +2812,12 @@ export default function FinanceApp({
                 </div>
               )}
             {error && (
-              <div className="error-message" role="alert">
+              <div
+                key={error}
+                ref={showMessage}
+                className="error-message"
+                role="alert"
+              >
                 <Info size={16} />
                 {error}
               </div>
@@ -4475,7 +4508,14 @@ export default function FinanceApp({
           }}
         >
           {error && (
-            <p className="error-message" role="alert">
+            // A new message comes into view: on the phone the button that
+            // failed is at the bottom of the window, the message at the top.
+            <p
+              key={error}
+              ref={showMessage}
+              className="error-message"
+              role="alert"
+            >
               {error}
             </p>
           )}
