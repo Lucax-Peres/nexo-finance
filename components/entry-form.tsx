@@ -24,7 +24,7 @@ import {
 import { Button, cn } from "./ui/button";
 import { AmountInput } from "./amount-input";
 import { categoryIcon } from "./category-icons";
-import type { State, Transaction } from "@/lib/domain";
+import { normalize, type State, type Transaction } from "@/lib/domain";
 import { categoryLabel, orderedCategories } from "@/lib/categories";
 import {
   categoriesByUse,
@@ -304,6 +304,17 @@ export default function EntryForm({
 
   const side = sideOf(type),
     cents = typedCents(keys);
+  // An identical entry already recorded: usually a save that seemed to fail
+  // on another screen. Said next to the button, without blocking a repeat.
+  const twin =
+    editing || !cents || !description?.trim()
+      ? undefined
+      : state.transactions.find(
+          (t) =>
+            t.date === date &&
+            Math.abs(t.amount) === cents &&
+            normalize(t.description) === normalize(description),
+        );
   const ranked = useMemo(
     () => categoriesByUse(history, side, categories, today),
     [history, side, categories, today],
@@ -683,6 +694,12 @@ export default function EntryForm({
       </details>
       {children}
       <div className={cn("entry-submit", editing && "edit-actions")}>
+        {twin && (
+          <p className="entry-twin" role="status">
+            Já existe “{twin.description}” de {brl(cents)} em{" "}
+            {twin.date.split("-").reverse().join("/")}. Salvar lança outro igual.
+          </p>
+        )}
         {editing ? (
           <>
             <Button
