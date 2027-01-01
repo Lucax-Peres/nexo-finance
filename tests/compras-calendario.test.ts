@@ -17,6 +17,7 @@ import {
 import { upcomingDues } from "../lib/reminders";
 import {
   installmentPlan,
+  newGood,
   purchasesMonth,
   buyPurchase,
   householdGoods,
@@ -545,4 +546,34 @@ test("lançamentos de bens removidos ficam órfãos e são achados para sair dos
     tx({ date: "2026-12-02", amount: -5000, description: "Mercado" }),
   ];
   assert.deepEqual(orphanPurchaseEntries(s).map((t) => t.description), ["Escrivaninha"]);
+});
+
+test("bem adicionado direto entra nos bens, fora dos gastos, e conta no total", () => {
+  const planning = emptyPlanning();
+  const good = newGood(
+    "Geladeira",
+    { date: "2026-06-10", price: 350000, installments: 10, installmentsPaid: 4, firstDue: "2026-07-10", store: " Loja " },
+    "g",
+    "2026-12-15",
+  );
+  assert.equal(good.bought?.recorded, false);
+  assert.equal(good.bought?.installments, 10);
+  assert.equal(good.bought?.installmentsPaid, 4);
+  assert.equal(good.bought?.store, "Loja");
+  assert.equal(good.createdAt, "2026-12-15");
+  planning.purchases = [good, purchase({ id: "p", name: "Sofá", price: 200000, saved: 50000 })];
+  assert.equal(planningSchema.safeParse(planning).success, true);
+  const control = purchasesMonth(planning, "2026-12-15");
+  assert.equal(control.spent, 350000);
+  assert.equal(control.spentCount, 1);
+  assert.equal(control.remaining, 210000);
+  assert.equal(control.plannedTotal, 200000);
+  assert.equal(control.toSave, 150000);
+  // At once: no parts.
+  const once = newGood("Mesa", { date: "2026-12-01", price: 80000, installments: 1 }, "m", "2026-12-15");
+  assert.equal(once.bought?.installments, undefined);
+  assert.equal(purchasesMonth({ ...planning, purchases: [once] }, "2026-12-15").spent, 80000);
+  // Nothing yet: zeros, never NaN.
+  const empty = purchasesMonth(emptyPlanning(), "2026-12-15");
+  assert.deepEqual([empty.spent, empty.spentCount, empty.toSave], [0, 0, 0]);
 });

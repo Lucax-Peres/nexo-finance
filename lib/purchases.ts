@@ -185,31 +185,7 @@ export function buyPurchase(
     planning: {
       ...planning,
       purchases: (planning.purchases ?? []).map((p) =>
-        p.id === id
-          ? {
-              ...p,
-              bought: {
-                date: input.date,
-                price: input.price,
-                ...(input.store?.trim() ? { store: input.store.trim() } : {}),
-                ...(input.warrantyUntil ? { warrantyUntil: input.warrantyUntil } : {}),
-                ...(input.warrantyUntil && input.remindWarranty
-                  ? { remindWarranty: true }
-                  : {}),
-                recorded: record,
-                ...(parts > 1
-                  ? {
-                      installments: parts,
-                      installmentsPaid: Math.min(
-                        parts,
-                        Math.max(0, input.installmentsPaid ?? 0),
-                      ),
-                      firstDue: input.firstDue ?? addMonths(input.date, 1),
-                    }
-                  : {}),
-              },
-            }
-          : p,
+        p.id === id ? { ...p, bought: boughtFrom(input, record, parts) } : p,
       ),
     },
     transactions,
@@ -217,6 +193,57 @@ export function buyPurchase(
 }
 
 type Bought = NonNullable<Purchase["bought"]>;
+
+/**
+ * What a good keeps of its purchase: date, price, store, warranty, whether it
+ * was recorded in Transações and, paid in `parts` (2 or more), the control of
+ * the parts.
+ */
+function boughtFrom(
+  input: Pick<BuyInput, "date" | "price" | "store" | "warrantyUntil" | "remindWarranty" | "installmentsPaid" | "firstDue">,
+  record: boolean,
+  parts: number,
+): Bought {
+  return {
+    date: input.date,
+    price: input.price,
+    ...(input.store?.trim() ? { store: input.store.trim() } : {}),
+    ...(input.warrantyUntil ? { warrantyUntil: input.warrantyUntil } : {}),
+    ...(input.warrantyUntil && input.remindWarranty ? { remindWarranty: true } : {}),
+    recorded: record,
+    ...(parts > 1
+      ? {
+          installments: parts,
+          installmentsPaid: Math.min(parts, Math.max(0, input.installmentsPaid ?? 0)),
+          firstDue: input.firstDue ?? addMonths(input.date, 1),
+        }
+      : {}),
+  };
+}
+
+export type GoodInput = Pick<
+  BuyInput,
+  "date" | "price" | "store" | "warrantyUntil" | "remindWarranty" | "installments" | "installmentsPaid" | "firstDue"
+>;
+
+/**
+ * A good the couple already had (or bought outside the plans), added straight
+ * to the household's goods. It never counts as spending in Transações; paid
+ * in parts, the parts are controlled here like any other good.
+ */
+export function newGood(name: string, input: GoodInput, id: string, today: string): Purchase {
+  return {
+    id,
+    name: name.trim(),
+    price: input.price,
+    priority: "medium",
+    wantedBy: 0,
+    saved: input.price,
+    createdAt: today,
+    bought: boughtFrom(input, false, Math.min(48, Math.max(1, input.installments ?? 1))),
+  };
+}
+
 
 /**
  * An item paid in parts, month by month: the value of each part (cents split
@@ -259,16 +286,20 @@ export function installmentPlan(p: Purchase, today: string) {
 
 /**
  * The couple's monthly control of their purchases: what the parts due this
- * month add up to, what is still to pay and what is already paid, plus what is
- * set aside for the plans still to buy. Nothing here counts as spending in
+ * month add up to, what is still to pay and what is already paid, what all the
+ * goods cost, plus what is set aside for (and still missing from) the plans.
+ * Nothing here counts as spending in
  * Transações unless an item was recorded there.
  */
 export function purchasesMonth(planning: Planning | undefined, today: string) {
-  const plans = householdGoods(planning)
-    .map((p) => ({ p, plan: installmentPlan(p, today) }))
-    .filter((x): x is { p: Purchase & { bought: Bought }; plan: NonNullable<ReturnType<typeof installmentPlan>> } => Boolean(x.plan));
+  const goods = householdGoods(planning),
+    plans = goods
+      .map((p) => ({ p, plan: installmentPlan(p, today) }))
+      .filter((x): x is { p: Purchase & { bought: Bought }; plan: NonNullable<ReturnType<typeof installmentPlan>> } => Boolean(x.plan));
   const active = plans.filter((x) => !x.plan.done),
-    planned = plannedPurchases(planning);
+    planned = plannedPurchases(planning),
+    saved = planned.reduce((s, p) => s + Math.min(p.saved, p.price), 0),
+    plannedTotal = planned.reduce((s, p) => s + p.price, 0);
   return {
     dueThisMonth: active.reduce((s, x) => s + x.plan.thisMonth, 0),
     dueCount: active.reduce((s, x) => s + x.plan.thisMonthCount, 0),
@@ -276,8 +307,13 @@ export function purchasesMonth(planning: Planning | undefined, today: string) {
     remaining: active.reduce((s, x) => s + x.plan.remaining, 0),
     paid: plans.reduce((s, x) => s + x.plan.paidAmount, 0),
     activeCount: active.length,
-    saved: planned.reduce((s, p) => s + Math.min(p.saved, p.price), 0),
-    plannedTotal: planned.reduce((s, p) => s + p.price, 0),
+    saved,
+    plannedTotal,
+    // Everything the goods cost, parts still to pay included.
+    spent: goods.reduce((s, p) => s + p.bought.price, 0),
+    spentCount: goods.length,
+    // Still to set aside for the plans in line.
+    toSave: Math.max(0, plannedTotal - saved),
   };
 }
 
