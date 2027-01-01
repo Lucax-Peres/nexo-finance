@@ -1097,9 +1097,37 @@ test("planos de compra: planejar, guardar, comprar e ver nos bens da casa", asyn
   await expect(carGood.locator(".purchase-parts")).toContainText("falta R$ 7.000,00");
   await expect(page.locator(".purchases-stat", { hasText: "Falta pagar" })).toContainText("R$ 7.000,00");
 
+  // What the goods cost and the plans still in line, at the top.
+  const spent = page.locator(".purchases-stat", { hasText: "Já gasto em bens" });
+  await expect(spent).toContainText("R$ 10.580,00");
+  await expect(spent).toContainText("2 itens · R$ 7.000,00 ainda em parcelas");
+  await expect(page.locator(".purchases-stat", { hasText: "Orçamento dos planos" })).toContainText(
+    "Nada planejado ainda",
+  );
+  await expect(page.locator(".purchases-stat", { hasText: "Já pago" })).toHaveCount(0);
+
+  // A good already at home goes straight to the goods, not to the spending.
+  await page.getByRole("button", { name: "Adicionar bem" }).click();
+  const sheet = page.getByRole("dialog", { name: "Adicionar bem" });
+  await sheet.getByLabel("O que é").fill("Sofá antigo");
+  await expect(sheet.getByRole("switch")).toHaveCount(0);
+  await sheet.getByLabel("Valor pago (R$)").fill("0");
+  await sheet.getByRole("button", { name: "Adicionar aos bens" }).click();
+  await expect(sheet.getByRole("alert")).toHaveText("Informe o valor pago.");
+  await sheet.getByLabel("Valor pago (R$)").fill("2.000,00");
+  await sheet.getByRole("button", { name: "Adicionar aos bens" }).click();
+  await expect(sheet).toBeHidden();
+  const sofa = page.locator(".purchase-good", { hasText: "Sofá antigo" });
+  await expect(sofa).toContainText("R$ 2.000,00");
+  await expect(sofa).toContainText("Não conta como gasto");
+  await expect(spent).toContainText("R$ 12.580,00");
+  await expect(spent).toContainText("3 itens");
+
   // Neither purchase went to Transações.
   await page.getByRole("button", { name: "Transações", exact: true }).click();
   await page.getByLabel("Buscar lançamentos").fill("Air fryer");
+  await expect(page.locator(".tx-table .cell-amount")).toHaveCount(0);
+  await page.getByLabel("Buscar lançamentos").fill("Sofá antigo");
   await expect(page.locator(".tx-table .cell-amount")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -1442,6 +1470,9 @@ test("calendário: arrastar muda a data, desfazer volta, e conta mensal muda só
       }),
     );
   }, next);
+  // The whole month on screen: a test drag does not scroll the page (a person's
+  // does), and a month of 5 weeks has taller rows that push day 15 down.
+  await page.setViewportSize({ width: 1280, height: 1100 });
   await page.goto("/");
   await page.getByRole("button", { name: "Calendário", exact: true }).first().click();
   await page.getByLabel("Período").selectOption(next);

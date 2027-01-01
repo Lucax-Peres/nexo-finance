@@ -3,7 +3,6 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import {
   CalendarClock,
   Check,
-  CheckCircle2,
   ExternalLink,
   EyeOff,
   PackageCheck,
@@ -30,6 +29,7 @@ import {
   buyPurchase,
   householdGoods,
   installmentPlan,
+  newGood,
   plannedPurchases,
   priorityLabel,
   purchasesMonth,
@@ -164,6 +164,10 @@ function readFields(f: FormData) {
   };
 }
 
+/**
+ * Marks a plan as bought or, without `purchase`, adds a good the couple
+ * already has: then it asks what it is and never records it in Transações.
+ */
 function BuyForm({
   state,
   purchase,
@@ -173,12 +177,13 @@ function BuyForm({
   onCancel,
 }: {
   state: State;
-  purchase: Purchase;
+  purchase?: Purchase;
   today: string;
   busy: boolean;
-  onBuy: (input: BuyInput) => Promise<void>;
+  onBuy: (input: BuyInput, name: string) => Promise<void>;
   onCancel: () => void;
 }) {
+  const adding = !purchase;
   const cards = state.planning?.cards ?? [],
     [payment, setPayment] = useState("account"),
     [owner, setOwner] = useState<"shared" | "me">("shared"),
@@ -192,6 +197,8 @@ function BuyForm({
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     try {
+      const name = String(f.get("name") ?? purchase?.name ?? "").trim();
+      if (!name) throw Error("Informe o que é.");
       const price = parseAmount(f.get("price"));
       if (price <= 0) throw Error("Informe o valor pago.");
       const date = String(f.get("date"));
@@ -206,27 +213,30 @@ function BuyForm({
       if (parts > 1 && (paidCount < 0 || paidCount > parts))
         throw Error(`Parcelas pagas: de 0 a ${parts}.`);
       setError("");
-      await onBuy({
-        date,
-        price,
-        store: String(f.get("store") ?? "").trim() || undefined,
-        warrantyUntil,
-        remindWarranty: Boolean(warrantyUntil && f.get("remindWarranty")),
-        record,
-        installments: parts,
-        ...(parts > 1
-          ? {
-              firstDue: String(f.get("firstDue") || "") || addMonths(date, 1),
-              installmentsPaid: paidCount,
-            }
-          : {}),
-        owner,
-        ...(owner === "shared" && paidBy ? { paidBy } : {}),
-        payment:
-          record && payment !== "account"
-            ? { method: "card", cardId: payment, installments: parts }
-            : { method: "account" },
-      });
+      await onBuy(
+        {
+          date,
+          price,
+          store: String(f.get("store") ?? "").trim() || undefined,
+          warrantyUntil,
+          remindWarranty: Boolean(warrantyUntil && f.get("remindWarranty")),
+          record,
+          installments: parts,
+          ...(parts > 1
+            ? {
+                firstDue: String(f.get("firstDue") || "") || addMonths(date, 1),
+                installmentsPaid: paidCount,
+              }
+            : {}),
+          owner,
+          ...(owner === "shared" && paidBy ? { paidBy } : {}),
+          payment:
+            record && payment !== "account"
+              ? { method: "card", cardId: payment, installments: parts }
+              : { method: "account" },
+        },
+        name,
+      );
     } catch (failure) {
       setError(
         failure instanceof Error && failure.message
@@ -236,11 +246,27 @@ function BuyForm({
     }
   }
   return (
-    <form className="purchase-inline tool-form" onSubmit={submit}>
-      <h4>
-        <PackageCheck size={16} /> Marcar como comprado
-      </h4>
-      <div className="form-grid">
+    <form
+      className={adding ? "purchase-sheet-form tool-form" : "purchase-inline tool-form"}
+      onSubmit={submit}
+    >
+      {!adding && (
+        <h4>
+          <PackageCheck size={16} /> Marcar como comprado
+        </h4>
+      )}
+      <div className={cn("form-grid", adding && "purchase-fields")}>
+        {adding && (
+          <label className="wide">
+            O que é
+            <input
+              name="name"
+              required
+              maxLength={80}
+              placeholder="Ex.: Geladeira, sofá, TV da sala"
+            />
+          </label>
+        )}
         <label>
           Data da compra
           <input name="date" type="date" required max={today} defaultValue={today} />
@@ -251,7 +277,8 @@ function BuyForm({
             name="price"
             required
             inputMode="decimal"
-            defaultValue={reais(purchase.price)}
+            placeholder="0,00"
+            defaultValue={purchase ? reais(purchase.price) : undefined}
           />
         </label>
         <label>
@@ -321,23 +348,25 @@ function BuyForm({
           Lembrar o fim da garantia no Calendário
         </label>
       )}
-      <label className="purchase-record">
-        <input
-          type="checkbox"
-          role="switch"
-          checked={record}
-          onChange={(e) => setRecord(e.target.checked)}
-        />
-        <span className="cal-switch" aria-hidden="true" />
-        <span>
-          <strong>Lançar como gasto em Transações</strong>
-          <small>
-            {record
-              ? "A compra entra no saldo do mês e nas faturas, se for no cartão."
-              : "Desligado, a compra fica só aqui: não entra no saldo nem no Calendário."}
-          </small>
-        </span>
-      </label>
+      {!adding && (
+        <label className="purchase-record">
+          <input
+            type="checkbox"
+            role="switch"
+            checked={record}
+            onChange={(e) => setRecord(e.target.checked)}
+          />
+          <span className="cal-switch" aria-hidden="true" />
+          <span>
+            <strong>Lançar como gasto em Transações</strong>
+            <small>
+              {record
+                ? "A compra entra no saldo do mês e nas faturas, se for no cartão."
+                : "Desligado, a compra fica só aqui: não entra no saldo nem no Calendário."}
+            </small>
+          </span>
+        </label>
+      )}
       {record && (
         <div className="form-grid">
           <label>
@@ -379,7 +408,9 @@ function BuyForm({
             : `Entra em Transações na data da compra, pelo valor total${parts > 1 ? "; as parcelas ficam acompanhadas aqui" : ""}.`
           : parts > 1
             ? `As ${parts} parcelas ficam acompanhadas aqui, mês a mês.`
-            : "O item passa para os bens da casa."}
+            : adding
+              ? "Fica nos bens da casa, sem contar como gasto: não entra no saldo nem no Calendário."
+              : "O item passa para os bens da casa."}
       </p>
       {error && (
         <p className="error-message" role="alert">
@@ -391,7 +422,7 @@ function BuyForm({
           Cancelar
         </Button>
         <Button size="sm" disabled={busy}>
-          <Check size={15} /> Confirmar compra
+          <Check size={15} /> {adding ? "Adicionar aos bens" : "Confirmar compra"}
         </Button>
       </div>
     </form>
@@ -448,6 +479,7 @@ export default function PurchasesPage({
     [open, setOpen] = useState<{ id: string; panel: "save" | "buy" | "edit" | "warranty" } | null>(null),
     [error, setError] = useState(""),
     [adding, setAdding] = useState(false),
+    [addingGood, setAddingGood] = useState(false),
     [addError, setAddError] = useState("");
 
   const toggle = (id: string, panel: "save" | "buy" | "edit" | "warranty") =>
@@ -558,6 +590,14 @@ export default function PurchasesPage({
     }
   }
 
+  /** A good already at home goes straight to the goods; the sheet stays open to retry. */
+  async function addGood(input: BuyInput, name: string) {
+    const good = newGood(name, input, crypto.randomUUID(), today);
+    if (!(await savePurchases((list) => [...list, good], `“${good.name}” entrou nos bens da casa.`)))
+      throw Error("Não foi possível salvar. Tente de novo.");
+    setAddingGood(false);
+  }
+
   /** One more part paid (or one less, to undo a tap). */
   function markPart(p: Purchase, delta: 1 | -1) {
     const plan = installmentPlan(p, today);
@@ -655,6 +695,36 @@ export default function PurchasesPage({
     <div className="purchases-page">
       <section className="purchases-summary" aria-label="Controle do mês dos planos de compra">
         <Stat
+          icon={<PackageCheck size={18} />}
+          label="Já gasto em bens"
+          value={money(month.spent)}
+          detail={
+            month.spentCount
+              ? `${month.spentCount} ${month.spentCount === 1 ? "item" : "itens"} · ${
+                  month.remaining ? `${money(month.remaining)} ainda em parcelas` : "tudo quitado"
+                }`
+              : "Nenhum bem registrado"
+          }
+        />
+        <Stat
+          icon={<PiggyBank size={18} />}
+          label="Orçamento dos planos"
+          value={money(month.plannedTotal)}
+          detail={
+            month.plannedTotal
+              ? `${money(month.saved)} guardado · falta juntar ${money(month.toSave)}`
+              : "Nada planejado ainda"
+          }
+        >
+          <span className="purchase-bar" aria-hidden>
+            <i
+              style={{
+                width: `${month.plannedTotal ? Math.min(100, (month.saved / month.plannedTotal) * 100) : 0}%`,
+              }}
+            />
+          </span>
+        </Stat>
+        <Stat
           icon={<CalendarClock size={18} />}
           label="Parcelas deste mês"
           value={money(month.dueThisMonth)}
@@ -674,30 +744,6 @@ export default function PurchasesPage({
           value={money(month.remaining)}
           detail={`${month.activeCount} ${month.activeCount === 1 ? "compra parcelada" : "compras parceladas"}`}
         />
-        <Stat
-          icon={<CheckCircle2 size={18} />}
-          label="Já pago"
-          value={money(month.paid)}
-          detail="Das parcelas registradas aqui"
-        />
-        <Stat
-          icon={<PiggyBank size={18} />}
-          label="Guardado para os planos"
-          value={money(month.saved)}
-          detail={
-            month.plannedTotal
-              ? `de ${money(month.plannedTotal)} planejados`
-              : "Nada planejado ainda"
-          }
-        >
-          <span className="purchase-bar" aria-hidden>
-            <i
-              style={{
-                width: `${month.plannedTotal ? Math.min(100, (month.saved / month.plannedTotal) * 100) : 0}%`,
-              }}
-            />
-          </span>
-        </Stat>
       </section>
       {orphans.length > 0 && (
         <div className="cal-planned purchases-orphans" role="note">
@@ -753,6 +799,11 @@ export default function PurchasesPage({
             }}
           >
             <Plus size={15} /> Novo plano
+          </Button>
+        )}
+        {tab === "goods" && (
+          <Button onClick={() => setAddingGood(true)}>
+            <Plus size={15} /> Adicionar bem
           </Button>
         )}
       </div>
@@ -928,8 +979,9 @@ export default function PurchasesPage({
               <PackageCheck size={28} />
               <strong>Nenhum bem registrado.</strong>
               <p className="muted">
-                Quando marcarem uma compra como feita, ela aparece aqui com o
-                valor pago e a garantia.
+                Quando marcarem uma compra como feita, ou usarem Adicionar bem
+                para o que já têm em casa, ela aparece aqui com o valor pago e
+                a garantia.
               </p>
             </div>
           )}
@@ -1089,6 +1141,17 @@ export default function PurchasesPage({
             );
           })}
         </section>
+      )}
+      {addingGood && (
+        <Sheet title="Adicionar bem" onClose={() => setAddingGood(false)}>
+          <BuyForm
+            state={state}
+            today={today}
+            busy={busy}
+            onBuy={addGood}
+            onCancel={() => setAddingGood(false)}
+          />
+        </Sheet>
       )}
       {adding && (
         <Sheet title="Novo plano de compra" onClose={() => setAdding(false)}>
