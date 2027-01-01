@@ -288,8 +288,8 @@ export function installmentPlan(p: Purchase, today: string) {
  * The couple's monthly control of their purchases: what the parts due this
  * month add up to, what is still to pay and what is already paid, what all the
  * goods cost, plus what is set aside for (and still missing from) the plans.
- * Nothing here counts as spending in
- * Transações unless an item was recorded there.
+ * Nothing here counts as spending in Transações unless an item was recorded
+ * there.
  */
 export function purchasesMonth(planning: Planning | undefined, today: string) {
   const goods = householdGoods(planning),
