@@ -1442,6 +1442,9 @@ test("calendário: arrastar muda a data, desfazer volta, e conta mensal muda só
       }),
     );
   }, next);
+  // The whole month on screen: a test drag does not scroll the page (a person's
+  // does), and a month of 5 weeks has taller rows that push day 15 down.
+  await page.setViewportSize({ width: 1280, height: 1100 });
   await page.goto("/");
   await page.getByRole("button", { name: "Calendário", exact: true }).first().click();
   await page.getByLabel("Período").selectOption(next);
